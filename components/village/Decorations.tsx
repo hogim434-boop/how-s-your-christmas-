@@ -9,12 +9,14 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Kit } from "./Kit";
+import { SantaDoll } from "./SantaDoll";
+import { GallopingReindeer, type Gallop } from "./GallopingReindeer";
 import { hasUpgrade, upgradedGeometry, upgradedMaterial } from "./upgradedOrnaments";
-import { PopIn, RevealContext, RevealSparkles, blinkScale, useInstancedReveal, type Reveal } from "./reveal";
+import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, type Reveal } from "./reveal";
 import { BULB_COLORS, BulbString } from "./BulbString";
 import { InstancedKit, placement } from "./InstancedKit";
 import { NIGHT_GLOW, useNight } from "./nightContext";
-import { Fireworks } from "./Firework";
+import { VfxFireworks } from "./VfxFireworks";
 import { softDot } from "./particles";
 import { DECOR_STAGES, giftLayout, visibleStages, type DecorKey } from "@/lib/decor/decorTable";
 import {
@@ -161,7 +163,7 @@ function ornamentModel(kind: OrnamentKey, index: number): string {
  * self: 장식이 자기 색으로 스스로 빛나는 정도.
  * (장식 뒤에 둥근 빛 번짐 그림도 깔아 봤지만, 사용자 요청으로 뺐습니다)
  */
-const ORNAMENT_NIGHT = { self: 0.55 };
+export const ORNAMENT_NIGHT = { self: 0.55 };
 
 /** 끈 길이와 굵기, 색 */
 const CORD = { length: 0.28, radius: 0.014, color: "#d9b25a" };
@@ -408,31 +410,138 @@ function AmbientProps() {
   );
 }
 
-/** 썰매에 실린 선물 더미 (KayKit 선물 모델) */
+/** 썰매에 실린 선물 더미 (KayKit 선물 모델). 앞자리에 산타가 앉아서 선물은 뒤쪽으로 몰아 실었습니다 */
 function SledLoad() {
   return (
-    <group position={[0, 0.3, -0.2]}>
-      <Kit pack="kaykit" name="present_D_green" scale={0.9} position={[0, 0, -0.1]} />
-      <Kit pack="kaykit" name="present_A_red" scale={0.8} position={[0.1, 0.9, -0.1]} rotation={[0, 0.5, 0]} />
-      <Kit pack="kaykit" name="present_sphere_B_green" scale={0.8} position={[0.1, 0, 0.7]} />
+    <group position={[0, 0.3, -0.62]}>
+      <Kit pack="kaykit" name="present_D_green" scale={0.8} position={[0, 0, -0.1]} />
+      <Kit pack="kaykit" name="present_A_red" scale={0.7} position={[0.1, 0.8, -0.1]} rotation={[0, 0.5, 0]} />
+      <Kit pack="kaykit" name="present_sphere_B_green" scale={0.6} position={[-0.22, 0, 0.42]} />
     </group>
   );
 }
 
-/** 광장의 루돌프 썰매 (7단계): 루돌프·썰매는 Kenney, 선물 짐은 KayKit */
+/** 광장의 루돌프 썰매와 산타 (7단계): 루돌프·썰매는 Kenney, 선물 짐은 KayKit, 산타 인형은 직접 만든 것(SantaDoll.tsx) */
 const SANTA_ANGLE = -0.95; // 광장 왼쪽 앞
 const SANTA_RADIUS = 6.4;
-function SantaRudolph() {
+/**
+ * 썰매 비행 (12.25 연출). 11.29 사용자 요청: 더 역동적으로, 실제로 날아가는 것처럼 / 트리 근처가 아니라 하늘에서.
+ *  - height·wave  : 나는 높이의 가운데 값(트리 꼭대기보다 위)과, 한 바퀴에 두 번 오르내리는 폭 (솟구쳤다 내리꽂기)
+ *  - out·sway     : 광장 자리보다 얼마나 바깥으로 넓게 도는지와, 그 폭이 넓어졌다 좁아지는 정도
+ *                   (넓게 돌아서 화면 옆으로 빠져나갔다가 하늘 저편에서 다시 나타납니다)
+ *  - speed        : 한 바퀴 도는 빠르기(초당 라디안). 내려갈 때 빨라지고 올라갈 때 느려집니다
+ *  - climb        : 떠오르는 빠르기 (작을수록 길게 날아오름)
+ *  - bank         : 도는 쪽으로 몸을 기울이는 각도 / maxPitch: 고개를 들고 숙이는 최대 각도
+ *  - stride       : 루돌프가 발을 구르는 빠르기(초당 라디안, 9 ≈ 1초에 한 번 반)
+ *  - gallop       : 달리는 듯 위아래로 흔들리는 폭 / dust: 뒤로 반짝이 가루를 뿌리는 간격(초)
+ */
+const SANTA_FLIGHT = {
+  height: TREE_HEIGHT + 5.5,
+  wave: 2.4,
+  out: 4.2,
+  sway: 1.4,
+  speed: 0.8,
+  climb: 0.3,
+  bank: 0.34,
+  maxPitch: 0.6,
+  gallop: 0.12,
+  stride: 9,
+  dust: 0.09,
+};
+/** 썰매 꽁무니 자리 (썰매 기준). 여기서 반짝이 가루가 나옵니다 */
+const SLED_TAIL = new THREE.Vector3(0, 0.6, -1.4);
+function SantaRudolph({ flying }: { flying: boolean }) {
   const x = Math.sin(SANTA_ANGLE) * SANTA_RADIUS;
   const z = Math.cos(SANTA_ANGLE) * SANTA_RADIUS;
   // 광장 둘레를 따라(접선 방향) 서 있게 돌림
   const rotation = Math.atan2(Math.cos(SANTA_ANGLE), -Math.sin(SANTA_ANGLE));
+  // 비행은 묶음 두 겹으로 만듭니다.
+  //  - orbit(바깥): 트리(가운데)를 축으로 돌리고 위로 올립니다. 썰매가 원래 둘레 방향을 보고 서 있어서, 돌리기만 해도 앞으로 나아갑니다
+  //  - body(안쪽) : 썰매 자신의 자세입니다. 고개 들기·숙이기, 도는 쪽으로 기울이기, 트리에 다가갔다 멀어지기
+  const orbit = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+  const flight = useRef({ angle: 0, lift: 0, pace: 0, height: 0, pitch: 0, dust: 0 });
+  const tail = useRef(new THREE.Vector3());
+  // 루돌프의 발 구르기 (GallopingReindeer.tsx가 읽어 갑니다)
+  const gallop = useRef<Gallop>({ amount: 0, phase: 0 });
+  useFrame(({ clock }, delta) => {
+    const g = orbit.current;
+    const b = body.current;
+    if (!g || !b) return;
+    const f = flight.current;
+    if (!flying && f.lift === 0 && f.angle === 0) return; // 땅에 서 있을 때는 아무것도 하지 않습니다
+    const dt = Math.min(delta, 0.1);
+    if (dt <= 0) return; // 멈춘 장면(시간이 흐르지 않음)에서는 계산하지 않습니다
+    const fullTurn = Math.PI * 2;
+    if (flying) {
+      // 이륙: 먼저 땅 위를 달려 속도를 붙이고, 빨라진 뒤에 떠오릅니다
+      f.pace = Math.min(1, f.pace + dt * 0.9);
+      if (f.pace > 0.45) f.lift = Math.min(1, f.lift + dt * SANTA_FLIGHT.climb);
+    } else {
+      // 착륙: 돌던 방향 그대로 다음 한 바퀴 지점(원래 자리)까지 가면서 낮아지고 느려집니다
+      const left = Math.ceil(f.angle / fullTurn - 1e-6) * fullTurn - f.angle;
+      f.lift = Math.min(f.lift, left / 3.2);
+      f.pace = Math.min(f.pace, Math.max(0.22, left / 1.4));
+      if (left < 0.01) {
+        Object.assign(f, { angle: 0, lift: 0, pace: 0, height: 0, pitch: 0 });
+        g.rotation.y = 0;
+        g.position.y = 0;
+        b.position.set(0, 0, 0);
+        b.rotation.set(0, 0, 0);
+        gallop.current.amount = 0;
+        return;
+      }
+    }
+    const ease = f.lift * f.lift * (3 - 2 * f.lift); // 부드럽게 뜨고 내리기
+    // 한 바퀴에 두 번 오르내립니다. 내려가는 구간에서는 빨라집니다 (내리꽂는 느낌)
+    const swoop = Math.sin(f.angle * 2 - 0.6);
+    const climbing = Math.cos(f.angle * 2 - 0.6);
+    const turn = SANTA_FLIGHT.speed * f.pace * (1 - 0.3 * climbing * ease);
+    const before = f.angle;
+    f.angle += dt * turn;
+    if (!flying) f.angle = Math.min(f.angle, Math.ceil(before / fullTurn - 1e-6) * fullTurn);
+
+    // 발 구르기: 썰매의 잔 흔들림도 같은 박자에 맞춥니다
+    const stride = clock.elapsedTime * SANTA_FLIGHT.stride;
+    gallop.current.phase = stride;
+    gallop.current.amount = Math.min(1, f.pace * 1.4);
+    const height = ease * (SANTA_FLIGHT.height + SANTA_FLIGHT.wave * swoop + SANTA_FLIGHT.gallop * Math.sin(stride));
+    // 고개: 오르는 중이면 들고 내려가는 중이면 숙입니다 (실제로 움직인 방향에서 계산)
+    // 광장 자리보다 바깥으로 넓게 돕니다 (하늘을 크게 가로지르도록)
+    const outward = ease * (SANTA_FLIGHT.out + SANTA_FLIGHT.sway * Math.sin(f.angle));
+    const forward = Math.max(1.5, (SANTA_RADIUS + outward) * turn);
+    const wanted = THREE.MathUtils.clamp(Math.atan2((height - f.height) / dt, forward), -SANTA_FLIGHT.maxPitch, SANTA_FLIGHT.maxPitch);
+    f.pitch += (wanted - f.pitch) * Math.min(1, dt * 6);
+    f.height = height;
+
+    g.rotation.y = f.angle;
+    g.position.y = height;
+    // 💡 썰매의 옆 방향(+x)이 트리 쪽이라, 바깥으로 보내려면 음수로 옮깁니다
+    b.position.x = -outward;
+    // 💡 x축으로 돌리면 고개가 숙여지므로, 고개를 들려면 반대 부호로 돌립니다
+    b.rotation.x = -f.pitch + ease * 0.045 * Math.cos(stride);
+    // 도는 쪽(트리 쪽)으로 몸을 기울입니다. 안쪽으로 파고들 때 더 깊게 기울입니다
+    b.rotation.z = -ease * (SANTA_FLIGHT.bank - 0.14 * Math.cos(f.angle));
+
+    // 떠 있는 동안 썰매 꽁무니에서 반짝이 가루를 뿌립니다
+    f.dust += dt;
+    if (ease > 0.08 && f.dust >= SANTA_FLIGHT.dust) {
+      f.dust = 0;
+      emitSparkle(b.localToWorld(tail.current.copy(SLED_TAIL)), 0.55);
+    }
+  });
   return (
-    <PopIn stage={7} sparkle={2} sparkleY={1.2} position={[x, 0, z]} rotation={[0, rotation, 0]}>
-      <Kit name="reindeer" scale={1.8} position={[0, 0, 1.9]} />
-      <Kit name="sled" scale={1.8} position={[0, 0, -0.2]} />
-      <SledLoad />
-    </PopIn>
+    <group ref={orbit}>
+      <PopIn stage={7} sparkle={2} sparkleY={1.2} position={[x, 0, z]} rotation={[0, rotation, 0]}>
+        <group ref={body}>
+          <GallopingReindeer gallop={gallop} scale={1.8} position={[0, 0, 1.9]} />
+          <Kit name="sled" scale={1.8} position={[0, 0, -0.2]} />
+          <SledLoad />
+          {/* 썰매 앞자리에 앉은 산타 인형 (루돌프 쪽을 보고 고삐를 잡은 모습) */}
+          <SantaDoll position={[0, 0.3, 0.2]} scale={1.05} />
+        </group>
+      </PopIn>
+    </group>
   );
 }
 
@@ -473,6 +582,27 @@ const WIRE_COLOR = "#14301d";
 const TREE_BULB_COLORS = ["#ff4a3d", "#ffb52e", "#49d163", "#4aa8ff", "#ff6fb1"];
 /** 업그레이드 뒤 전구 줄의 색: 따뜻한 금빛 한 가지 */
 const WARM_BULB = "#ffd98a";
+
+/**
+ * 꼬마전구 반짝임 — 9단계 업그레이드 불빛(TreeTwinkleLights)과 같은 계열이지만 훨씬 은은한 버전입니다.
+ * 전구마다 박자와 시작 지점이 달라서, 한꺼번에 깜빡이지 않고 여기저기서 물결처럼 천천히 밝아졌다 어두워집니다.
+ *
+ * 밝기 배수 = center ± swing  (1배 = 원래 색 그대로, 아래 숫자를 바꾸면 반짝임이 바로 달라집니다)
+ *  - night: 밤. 0.58 ~ 1.26배. 색이 2.6배로 밝혀져 있어서(NIGHT_GLOW) 가장 어두울 때도 빛 번짐(문턱 0.85)이 남습니다.
+ *  - day:   낮. 0.78 ~ 1.22배. 낮에는 "꺼진 것처럼" 보이면 어색해서 어두워지는 폭을 작게 하고,
+ *           대신 살짝 더 환하게 빛나는 쪽(최대 1.22배)으로 폭을 둡니다.
+ *  - "더 약하게" 하려면 swing 을 줄이고, "더 세게" 하려면 swing 을 키웁니다. (너무 키우면 깜빡이는 느낌이 납니다)
+ * speedMin / speedRange: 반짝이는 빠르기(1초에 몇 라디안). 전구마다 speedMin ~ speedMin+speedRange 가 나옵니다.
+ *   한 번 밝아졌다 어두워지는 데 걸리는 시간 = 6.28 ÷ 빠르기 → 약 1.7초(가장 빠른 전구) ~ 5.2초(가장 느린 전구)
+ * phaseSpread: 전구마다 시작 지점을 흩뿌리는 정도. 크게 잡을수록 이웃한 전구끼리 박자가 겹치지 않습니다.
+ */
+const BULB_TWINKLE = {
+  night: { center: 0.92, swing: 0.34 },
+  day: { center: 1.0, swing: 0.22 },
+  speedMin: 1.2,
+  speedRange: 2.4,
+  phaseSpread: 60,
+};
 
 /** 전선이 지나가는 길. 줄의 처음(0)부터 끝(1)까지 중 f 지점의 좌표를 돌려줍니다 */
 function treeLightPoint(f: number, target: THREE.Vector3): THREE.Vector3 {
@@ -581,8 +711,75 @@ function layoutTreeBulbs(curve: THREE.CatmullRomCurve3): { matrices: THREE.Matri
 }
 
 /**
+ * 전구마다 다른 0~1 숫자(반짝이는 박자와 시작 지점을 정하는 씨앗). 항상 같은 값이 나오도록 정해진 규칙의 무작위 수를 씁니다.
+ * 💡 layoutTreeBulbs 의 난수와는 따로 돌립니다. 같은 난수열에서 더 뽑으면 이미 정해진 전구 자리·방향·색이 전부 바뀌기 때문입니다.
+ */
+function createBulbTwinkleSeeds(): Float32Array {
+  let seed = 4127;
+  const seeds = new Float32Array(TREE_LIGHTS.bulbs);
+  for (let i = 0; i < seeds.length; i++) {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    seeds[i] = seed / 4294967296;
+  }
+  return seeds;
+}
+
+/** 전구 셰이더에 넘기는 값: 지금 시각, 밝기 배수의 가운데값과 흔들리는 폭 */
+type BulbTwinkleUniforms = Record<"uTime" | "uCenter" | "uSwing", THREE.IUniform<number>>;
+
+/** 소수점이 꼭 붙은 숫자 글자로 바꿔 셰이더에 끼워 넣습니다 (셰이더에서는 1 이 아니라 1.0 이라고 써야 합니다) */
+const glslFloat = (value: number) => value.toFixed(3);
+
+/**
+ * 전구 재질: 기존과 같은 MeshBasicMaterial 에 "전구마다 다른 박자로 밝기를 곱하는 한 줄"만 셰이더에 끼워 넣습니다.
+ *  - 계산은 전부 그래픽 카드가 합니다. CPU 는 매 장면 "지금 시각" 숫자만 넘기면 됩니다 (전구 420개를 돌며 색을 다시 칠하지 않음).
+ *  - three.js 가 만들어 주는 vColor = (모양에 칠한 명암) × (전구별 색)에 밝기 배수를 곱하므로,
+ *    알록달록 색·금빛 색·밤의 NIGHT_GLOW 배수는 그대로 두고 그 위에 반짝임만 얹힙니다.
+ *  - 프래그먼트(색칠) 셰이더는 고치지 않아도 됩니다. 한 전구 안에서는 배수가 같아서 정점에서 곱해도 결과가 같습니다.
+ */
+function createBulbMaterial(): { material: THREE.MeshBasicMaterial; uniforms: BulbTwinkleUniforms } {
+  const uniforms: BulbTwinkleUniforms = {
+    uTime: { value: 0 },
+    uCenter: { value: 1 },
+    uSwing: { value: 0 },
+  };
+  // 조명과 상관없이 불 켜진 것처럼 밝게. vertexColors: 모양에 칠해 둔 명암(소켓·유리)을 전구 색에 곱합니다
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  material.onBeforeCompile = (shader) => {
+    // 같은 값 상자({ value })를 그대로 연결해 두므로, 아래 updateBulbTwinkle 에서 값을 바꾸면 셰이더에 바로 반영됩니다
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+  uniform float uTime;   // 지금 시각(초)
+  uniform float uCenter; // 밝기 배수의 가운데값
+  uniform float uSwing;  // 밝기 배수가 흔들리는 폭
+  attribute float aSeed; // 전구마다 다른 0~1 숫자 (박자와 시작 지점이 전구마다 달라짐)`,
+      )
+      .replace(
+        "#include <color_vertex>",
+        /* glsl */ `#include <color_vertex>
+  // 전구마다 다른 박자로 천천히 오르내리는 파동 (-1 ~ 1). TreeTwinkleLights 의 반짝임과 같은 식입니다
+  float bulbWave = sin(uTime * (${glslFloat(BULB_TWINKLE.speedMin)} + aSeed * ${glslFloat(BULB_TWINKLE.speedRange)}) + aSeed * ${glslFloat(BULB_TWINKLE.phaseSpread)});
+  vColor.rgb *= uCenter + uSwing * bulbWave;`,
+      );
+  };
+  return { material, uniforms };
+}
+
+/** 매 장면마다 지금 시각과, 낮/밤에 맞는 반짝임 폭을 전구에 알려 줍니다 */
+function updateBulbTwinkle(uniforms: BulbTwinkleUniforms, time: number, night: boolean) {
+  const { center, swing } = night ? BULB_TWINKLE.night : BULB_TWINKLE.day;
+  uniforms.uTime.value = time;
+  uniforms.uCenter.value = center;
+  uniforms.uSwing.value = swing;
+}
+
+/**
  * 트리 가지에 걸쳐 감아 올라가는 알록달록 꼬마전구 줄 (3단계). — 11.26 미팅(#21): 전구 줄은 30%에 달고 90%에 업그레이드
  * 밤에는 전구가 스스로 빛나서(빛 번짐) 트리와 오너먼트 둘레가 반짝입니다. (가짜 빛, 진짜 조명 없음)
+ * 전구는 9단계 업그레이드 불빛처럼 제각각 다른 박자로 은은하게 밝아졌다 어두워집니다. (11.29 사용자 요청, BULB_TWINKLE)
  * warm: 9단계(전구 줄 업그레이드)가 되면 알록달록한 색이 사라지고, 같은 줄이 따뜻한 금빛으로 바뀝니다. (11.26 사용자 요청)
  */
 /** 전구 줄이 금빛으로 바뀌는 단계와, 금빛이 아래에서 위로 번지는 데 걸리는 시간(초) */
@@ -593,22 +790,31 @@ function TreeLights({ warm }: { warm: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const night = useNight();
   // 모양은 처음 한 번만 만들어 둡니다 (useMemo: 다시 그릴 때마다 새로 만들지 않게 기억)
-  const { wire, bulb, layout } = useMemo(() => {
+  const { wire, bulb, layout, material, twinkle } = useMemo(() => {
     const curve = createTreeLightCurve();
+    const bulbGeometry = createBulbGeometry();
+    // 전구 한 개마다 숫자 하나씩 (InstancedBufferAttribute: 모양 꼭짓점이 아니라 "전구 개수만큼" 한 개씩 가진 값)
+    bulbGeometry.setAttribute("aSeed", new THREE.InstancedBufferAttribute(createBulbTwinkleSeeds(), 1));
+    const bulbMaterial = createBulbMaterial();
     return {
       wire: new THREE.TubeGeometry(curve, 1100, TREE_LIGHTS.wire, 4, false),
-      bulb: createBulbGeometry(),
+      bulb: bulbGeometry,
       layout: layoutTreeBulbs(curve),
+      material: bulbMaterial.material,
+      twinkle: bulbMaterial.uniforms,
     };
   }, []);
-  // 이 부품이 화면에서 사라질 때, 그래픽 카드에 올려 둔 모양 데이터를 치웁니다
+  // 이 부품이 화면에서 사라질 때, 그래픽 카드에 올려 둔 모양·재질 데이터를 치웁니다
   useEffect(
     () => () => {
       wire.dispose();
       bulb.dispose();
+      material.dispose();
     },
-    [wire, bulb],
+    [wire, bulb, material],
   );
+  // 전구 반짝임: 매 장면 "지금 시각"만 넘기면, 전구마다 다른 박자의 계산은 그래픽 카드가 합니다
+  useFrame(({ clock }) => updateBulbTwinkle(twinkle, clock.elapsedTime, night));
   // 전구 자리: 한 번만 넣으면 됩니다
   useLayoutEffect(() => {
     const m = mesh.current;
@@ -669,11 +875,8 @@ function TreeLights({ warm }: { warm: boolean }) {
       <mesh geometry={wire} frustumCulled={false}>
         <meshBasicMaterial color={WIRE_COLOR} />
       </mesh>
-      {/* 꼬마전구 (소켓 포함) */}
-      <instancedMesh ref={mesh} args={[bulb, undefined, TREE_LIGHTS.bulbs]} frustumCulled={false}>
-        {/* 조명과 상관없이 불 켜진 것처럼 밝게. vertexColors: 모양에 칠해 둔 명암(소켓·유리)을 전구 색에 곱합니다 */}
-        <meshBasicMaterial vertexColors toneMapped={false} />
-      </instancedMesh>
+      {/* 꼬마전구 (소켓 포함). 재질은 위에서 만든 "반짝이는 전구 재질"을 그대로 씁니다 */}
+      <instancedMesh ref={mesh} args={[bulb, material, TREE_LIGHTS.bulbs]} frustumCulled={false} />
     </group>
   );
 }
@@ -985,12 +1188,12 @@ function StarShape() {
 }
 
 /** 트리 꼭대기의 큰 별과 폭죽 (10단계) */
-function StarAndFireworks() {
+function StarAndFireworks({ dimFireworks }: { dimFireworks: boolean }) {
   return (
     <group>
       <StarShape />
       {/* 폭죽: 트리 뒤쪽 하늘 5곳에서 번갈아 터집니다 (모두 한 덩어리로 그림) */}
-      <Fireworks />
+      <VfxFireworks dim={dimFireworks} />
     </group>
   );
 }
@@ -1067,11 +1270,15 @@ interface DecorationsProps {
   level: number;
   /** 집 자리 (집 옆 장식용) */
   slots: HouseSlot[];
+  /** true면 광장의 루돌프 썰매가 날아올라 트리 둘레를 돕니다 (12.25 연출, F018) */
+  santaFlying?: boolean;
+  /** true면 12.25 연출 기간입니다: 글자 폭죽이 잘 보이도록 일반 폭죽을 조금 어둡게 합니다 */
+  christmas?: boolean;
 }
 
 const ORNAMENT_KEYS = Object.keys(ORNAMENT_SLOTS) as OrnamentKey[];
 
-export function Decorations({ level, slots }: DecorationsProps) {
+export function Decorations({ level, slots, santaFlying = false, christmas = false }: DecorationsProps) {
   const keys = new Set(visibleStages(level).map((s) => s.key));
   const upgraded = keys.has("ornament_upgrade");
   // 단계가 올라간 순간을 기억합니다: 그 구간에 새로 생긴 장식만 등장 연출을 합니다 (reveal.tsx)
@@ -1113,10 +1320,10 @@ export function Decorations({ level, slots }: DecorationsProps) {
         )),
       )}
       {keys.has("house_decor") && <HouseDecor slots={slots} />}
-      {keys.has("santa_rudolph") && <SantaRudolph />}
+      {keys.has("santa_rudolph") && <SantaRudolph flying={santaFlying} />}
       {keys.has("tree_lights") && <TreeLights warm={keys.has("tree_lights_upgrade")} />}
       {keys.has("tree_lights_upgrade") && <TreeTwinkleLights />}
-      {keys.has("star") && <StarAndFireworks />}
+      {keys.has("star") && <StarAndFireworks dimFireworks={christmas} />}
       <Gifts level={level} />
     </group>
     </RevealContext.Provider>
