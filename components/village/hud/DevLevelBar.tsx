@@ -11,24 +11,30 @@ interface DevLevelBarProps {
   onChange: (level: number) => void;
 }
 
+// 💡 예전에는 화면 가로를 꽉 채우는 긴 막대(슬라이더)였는데, 트리 꼭대기를 가려서
+//    왼쪽 위에 붙는 작은 알약 모양(− 숫자 +)으로 바꿨습니다. 한 칸씩 올리며 등장 연출을 보기에도 이쪽이 편합니다.
 export function DevLevelBar({ level, max, label, onChange }: DevLevelBarProps) {
+  // 0보다 작거나 최대 단계보다 커지지 않게 막습니다
+  const step = (delta: number) => onChange(Math.min(max, Math.max(0, level + delta)));
+  const buttonClass =
+    "flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none transition-opacity active:opacity-60 disabled:opacity-30";
   return (
-    <label
-      className="pointer-events-auto flex h-11 items-center gap-3 rounded-full px-4 text-sm font-semibold text-white shadow-md"
-      style={{ backgroundColor: `${UI_COLORS.navy}e6` }}
+    <div
+      role="group"
+      aria-label={label}
+      // self-start: 부모가 세로로 쌓는 상자라서, 이 값이 없으면 가로로 길게 늘어납니다
+      className="pointer-events-auto flex h-10 items-center gap-0.5 self-start rounded-full px-1 text-xs font-semibold text-white shadow-md"
+      style={{ backgroundColor: `${UI_COLORS.navy}cc` }}
     >
-      <span className="shrink-0">
+      <button type="button" className={buttonClass} onClick={() => step(-1)} disabled={level <= 0} aria-label={`${label} -1`}>
+        −
+      </button>
+      <span className="min-w-[3.2rem] text-center tabular-nums">
         {label} {level}
       </span>
-      <input
-        type="range"
-        min={0}
-        max={max}
-        step={1}
-        value={level}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="h-8 min-w-0 flex-1 accent-[#fff6e5]"
-      />
-    </label>
+      <button type="button" className={buttonClass} onClick={() => step(1)} disabled={level >= max} aria-label={`${label} +1`}>
+        +
+      </button>
+    </div>
   );
 }
