@@ -25,8 +25,8 @@ export type Messages = {
   openLetterboxPrompt: string;
   /** 크리스마스까지 남은 날 표시. {n} 자리에 숫자가 들어갑니다 (예: "D-30") */
   ddayLabel: string;
-  /** 12.25 당일·이후 표시 */
-  ddayDone: string;
+  /** 12.25 ~ 12.26에 D-day 자리에 보이는 글자 */
+  merryChristmas: string;
   /** D-day 숫자 아래 작은 글자 */
   untilChristmas: string;
   /** 화면 읽기 도구용: 진행률 */
@@ -244,7 +244,7 @@ const messages = {
     mailboxSent: "送信済み",
     openLetterboxPrompt: "手紙箱を見る",
     ddayLabel: "D-{n}",
-    ddayDone: "D-Day",
+    merryChristmas: "Merry Christmas",
     untilChristmas: "クリスマスまで",
     progressAria: "進行度",
     gaugeTitle: "飾りの進みぐあい",
@@ -443,7 +443,7 @@ const messages = {
     mailboxSent: "보냄",
     openLetterboxPrompt: "편지함 보기",
     ddayLabel: "D-{n}",
-    ddayDone: "D-Day",
+    merryChristmas: "Merry Christmas",
     untilChristmas: "크리스마스까지",
     progressAria: "진행률",
     gaugeTitle: "장식 모으기",
