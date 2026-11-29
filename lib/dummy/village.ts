@@ -89,11 +89,13 @@ export type DummyOptions = {
   fps: boolean;
   /** 개발용: true면 다른 주민을 예전 방식(한 명씩 따로 그리기)으로 그립니다. 새 방식(Task 026)과 비교할 때 씁니다 */
   classic: boolean;
+  /** 개발용: 이 날짜인 것처럼 보여 줍니다 (예: "2026-12-25T00:00", 한국 시간). 12.25 연출(Task 021) 확인용. 없으면 진짜 오늘 */
+  date?: string;
 };
 
-/** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
+/** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, fps: false, classic: false };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, fps: false, classic: false, date: undefined };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -120,5 +122,6 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     ghostwalk: first(params.ghostwalk) === "1",
     fps: first(params.fps) === "1",
     classic: first(params.classic) === "1",
+    date: first(params.date) || undefined,
   };
 }
