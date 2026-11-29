@@ -1,8 +1,8 @@
 // 80% 단계 "오너먼트 업그레이드"의 모양을 코드로 만드는 곳입니다. (11.28 도안: 이원효, 교체 방식)
 //
 // 무엇이 바뀌나요? 80%가 되면 트리의 같은 자리에 걸린 장식이 더 화려한 모양으로 "교체"됩니다.
-//  - 빨간 방울 → 무늬 방울 3종 (금 줄무늬 / 크림 소용돌이 / 금 마름모)
-//  - 초록 방울 → 샴페인 금색 무늬 방울 3종
+//  - 빨간 방울 자리 → 큰 리본을 단 볼 3종 (빨간 타탄 / 금별 빨간 볼 / 거울 금색 볼)
+//  - 초록 방울 자리 → 큰 리본을 단 볼 3종 (눈꽃 초록 볼 / 솔가지 크림 볼 / 타탄 띠 초록 볼)
 //  - 노란 종 → 빨간 리본을 단 금색 종 (가운데 하나는 둥근 방울 종)
 //  - 지팡이 사탕 → 두 개를 엇갈려 리본으로 묶은 지팡이
 //  - 눈송이 → 두 겹으로 겹친 얼음 결정 눈꽃
@@ -12,13 +12,16 @@
 // ⚡ 왜 모델 파일이 아니라 코드로 만드나요? (렌더링 부담을 줄이기 위해)
 //  - 내려받을 파일이 없습니다 (첫 화면이 늦어지지 않음)
 //  - 장식 하나를 "한 덩어리 모양 + 모두가 같이 쓰는 재질 하나"로 만들어, 장식 하나당 한 번만 그립니다.
-//    색은 그림 파일 대신 꼭짓점마다 적어 둡니다(vertexColors).
-//  - 오너먼트는 화면에서 아주 작게 보이므로, 사진처럼 세밀한 조각 대신 실루엣과 색으로 차이를 냅니다.
+//    색은 꼭짓점마다 적어 둡니다(vertexColors). 볼의 가는 무늬(타탄·눈꽃 등)만 코드로 그린 그림 한 장(ornamentAtlas.ts)을 붙입니다.
+//  - 오너먼트는 화면에서 아주 작게 보이므로, 종·쿠키 등은 사진처럼 세밀한 조각 대신 실루엣과 색으로 차이를 냅니다.
 //
 // 좌표 약속: 끈이 묶이는 꼭대기가 (0, 0, 0)이고 아래(-y)로 늘어집니다. +z가 트리 바깥(보는 사람 쪽)입니다.
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { frac, mat, piece } from "./ornamentParts";
+import { fancyBauble, type BaubleName } from "./baubleGeometry";
+import { ornamentAtlas } from "./ornamentAtlas";
 
 /** 업그레이드 모양이 있는 장식 종류 */
 export type UpgradeKind =
@@ -42,62 +45,6 @@ const UPGRADE_KINDS: readonly string[] = [
 export function hasUpgrade(kind: string): kind is UpgradeKind {
   return UPGRADE_KINDS.includes(kind);
 }
-
-type ColorAt = (p: THREE.Vector3) => THREE.ColorRepresentation;
-
-/** 위치·회전·크기를 한 번에 담은 변환 행렬 */
-function mat(
-  position: [number, number, number],
-  rotation: [number, number, number] = [0, 0, 0],
-  scale: [number, number, number] | number = 1,
-): THREE.Matrix4 {
-  const s =
-    typeof scale === "number"
-      ? new THREE.Vector3(scale, scale, scale)
-      : new THREE.Vector3(...scale);
-  return new THREE.Matrix4().compose(
-    new THREE.Vector3(...position),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
-    s,
-  );
-}
-
-/**
- * 부품 하나를 "색이 칠해진 조각"으로 만듭니다.
- * @param color 한 가지 색이거나, 면의 위치를 받아 색을 정하는 함수(줄무늬·소용돌이 무늬용). 위치는 옮기기 전 기준입니다
- * @param matrix 조각을 놓을 위치·회전·크기
- */
-function piece(
-  geometry: THREE.BufferGeometry,
-  color: THREE.ColorRepresentation | ColorAt,
-  matrix?: THREE.Matrix4,
-): THREE.BufferGeometry {
-  // 면마다 색을 또렷하게 나누려고, 꼭짓점을 면끼리 공유하지 않는 모양으로 풉니다
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  g.deleteAttribute("uv");
-  const pos = g.getAttribute("position");
-  const colors = new Float32Array(pos.count * 3);
-  const c = new THREE.Color();
-  const center = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i += 3) {
-    if (typeof color === "function") {
-      // 삼각형의 가운데 점으로 색을 정합니다
-      center.set(0, 0, 0);
-      for (let k = 0; k < 3; k++) center.add(v.fromBufferAttribute(pos, i + k));
-      c.set(color(center.multiplyScalar(1 / 3)));
-    } else {
-      c.set(color);
-    }
-    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
-  }
-  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  if (matrix) g.applyMatrix4(matrix);
-  return g;
-}
-
-/** 0~1 사이로 되풀이되는 값 (무늬를 반복시킬 때 씁니다) */
-const frac = (x: number) => x - Math.floor(x);
 
 // ───────── 리본 (종·지팡이·쿠키가 함께 씁니다) ─────────
 
@@ -133,68 +80,22 @@ function bow(
   ];
 }
 
-// ───────── 무늬 방울 ─────────
+// ───────── 볼 오너먼트 (참고 그림의 6종) ─────────
+// 모양은 baubleGeometry.ts, 무늬 그림은 ornamentAtlas.ts 에 있습니다.
 
-type Pattern = "stripes" | "swirl" | "lattice";
-
-/** 공 표면의 한 점이 어느 색인지 정하는 무늬 함수 */
-function patternColor(
-  pattern: Pattern,
-  a: THREE.ColorRepresentation,
-  b: THREE.ColorRepresentation,
-  r: number,
-): ColorAt {
-  return (p) => {
-    // lat: 아래(-1)~위(1), turn: 둘레를 한 바퀴 도는 동안 0~1
-    const lat = p.y / r;
-    const turn = Math.atan2(p.z, p.x) / (Math.PI * 2) + 0.5;
-    if (pattern === "stripes")
-      return Math.floor((lat + 1) * 4.5) % 2 === 0 ? a : b;
-    if (pattern === "swirl") return frac(turn * 6 + lat * 1.4) < 0.5 ? a : b;
-    // 마름모: 서로 엇갈린 두 방향의 줄을 겹쳐 체크무늬를 만듭니다
-    const u = turn * 10;
-    const w = lat * 4;
-    return (Math.floor(u + w) + Math.floor(u - w)) % 2 === 0 ? a : b;
-  };
-}
-
-const GOLD = "#e3b23c";
+/** 금색 (종·리본 종이 씁니다) */
 const GOLD_LIGHT = "#f5d77a";
 
-function bauble(
-  radius: number,
-  pattern: Pattern,
-  a: string,
-  b: string,
-): THREE.BufferGeometry {
-  const capHeight = 0.09;
-  return mergeGeometries([
-    // 꼭지(금색 마개)
-    piece(
-      new THREE.CylinderGeometry(radius * 0.2, radius * 0.24, capHeight, 10),
-      GOLD,
-      mat([0, -capHeight / 2, 0]),
-    ),
-    // 공: 무늬가 깨지지 않을 만큼만 촘촘하게
-    piece(
-      new THREE.SphereGeometry(radius, 30, 18),
-      patternColor(pattern, a, b, radius),
-      mat([0, -capHeight + 0.02 - radius, 0]),
-    ),
-  ]);
-}
-
-const RED_BAUBLES: [Pattern, string, string][] = [
-  ["stripes", "#c62828", GOLD_LIGHT],
-  ["swirl", "#c9302c", "#f7eeda"],
-  ["lattice", "#a61b20", GOLD],
-];
-// 도안의 샴페인(연한 금) 방울. 초록 방울 자리에 겁니다
-const CHAMPAGNE_BAUBLES: [Pattern, string, string][] = [
-  ["lattice", "#e9d7a6", "#c7a65c"],
-  ["stripes", "#f1e2bb", "#d0b06a"],
-  ["swirl", "#e6cf93", "#fff8e6"],
-];
+/**
+ * 빨간 방울 자리 3곳과 초록 방울 자리 3곳에 거는 볼 6종 (참고 그림과 같은 배치: 위줄 왼쪽부터 / 아랫줄 왼쪽부터)
+ *  - 빨간 방울 자리: 빨간 타탄 볼 / 금별 빨간 볼 / 거울 금색 볼 (아래쪽에 달려 큼직하게 보입니다)
+ *  - 초록 방울 자리: 눈꽃 초록 볼 / 솔가지 크림 볼 / 타탄 띠 초록 볼 (위쪽에 달립니다)
+ */
+const RED_BAUBLES: BaubleName[] = ["tartan", "stars", "gold"];
+const GREEN_BAUBLES: BaubleName[] = ["snow", "cream", "bands"];
+/** 공 반지름 (원래 방울과 같은 크기. 리본은 공 지름 정도의 너비라 이웃과 크게 겹치지 않습니다) */
+const RED_BAUBLE_RADIUS = 0.48;
+const GREEN_BAUBLE_RADIUS = 0.37;
 
 // ───────── 리본 종 ─────────
 
@@ -577,9 +478,8 @@ function winterCookie(): THREE.BufferGeometry {
 // ───────── 꺼내 쓰기 ─────────
 
 function build(kind: UpgradeKind, variant: number): THREE.BufferGeometry {
-  if (kind === "red_bauble") return bauble(0.48, ...RED_BAUBLES[variant]);
-  if (kind === "green_bauble")
-    return bauble(0.37, ...CHAMPAGNE_BAUBLES[variant]);
+  if (kind === "red_bauble") return fancyBauble(RED_BAUBLES[variant], RED_BAUBLE_RADIUS);
+  if (kind === "green_bauble") return fancyBauble(GREEN_BAUBLES[variant], GREEN_BAUBLE_RADIUS);
   if (kind === "yellow_bell")
     return variant === 1 ? jingleBell() : classicBell();
   if (kind === "candy_cane") {
@@ -614,13 +514,52 @@ export function upgradedGeometry(
 let sharedMaterial: THREE.MeshStandardMaterial | null = null;
 
 /**
+ * 가짜 윤기(하이라이트)를 더하는 셰이더 조각. 진짜 조명을 쓰지 않고, "카메라 기준 고정된 방향의 빛"이
+ * 공 표면에서 반짝이는 자리를 계산으로 그려 넣습니다.
+ *  - 꼭짓점의 gloss 값(0~1+)이 클수록 많이 반짝입니다. gloss 가 0인 부품(쿠키·종·눈꽃 등)은 이전과 똑같습니다.
+ *  - 림 다크닝: 시선과 비스듬한 가장자리를 어둡게 해서 공이 둥글게 보이게 합니다
+ *  - 창문 반사 + 점: 왼쪽 위의 길쭉한 흰 반사광과 작은 점 (그림의 광택 표현)
+ *  - 번들거림·바닥 되비침 띠·윤곽 반짝임: 은은하게 더합니다
+ *  - 밤에는 emissive(스스로 빛남)가 켜지므로 그때는 반짝임을 절반으로 줄입니다. 밤에 하얗게 타서 번짐(Bloom)이 과해지는 것을 막습니다.
+ */
+const GLOSS_FRAGMENT = `
+  {
+    vec3 glossN = normalize( normal );
+    vec3 glossV = normalize( vViewPosition );
+    float glossNV = max( dot( glossN, glossV ), 0.0 );
+    float glossK = vGloss * mix( 1.0, 0.5, clamp( emissive.r * 2.0, 0.0, 1.0 ) );
+    // 가장자리 어둡게(림 다크닝): 둥근 공이 입체로 보이게 합니다. gloss 가 0인 부품은 영향 없음
+    outgoingLight *= 1.0 - 0.42 * min( vGloss, 1.0 ) * pow( 1.0 - glossNV, 2.2 );
+    // 또렷한 창문 모양 반사광: 왼쪽 위에 길쭉하고 비스듬한 사각형 + 작은 점
+    vec2 gp = glossN.xy - vec2( -0.36, 0.5 );
+    vec2 gq = vec2( gp.x * 0.88 + gp.y * 0.48, -gp.x * 0.48 + gp.y * 0.88 );
+    float gd = max( abs( gq.x ) / 0.085, abs( gq.y ) / 0.2 );
+    float glossWindow = ( 1.0 - smoothstep( 0.75, 1.0, gd ) ) * step( 0.0, glossN.z );
+    float glossDot = 1.0 - smoothstep( 0.6, 1.0, length( glossN.xy - vec2( -0.12, 0.26 ) ) / 0.045 );
+    // 넓게 퍼진 번들거림 + 아래쪽의 은은한 되비침 띠(바닥 눈빛)
+    vec3 glossL1 = normalize( vec3( -0.42, 0.62, 0.66 ) );
+    float glossNH1 = max( dot( glossN, normalize( glossL1 + glossV ) ), 0.0 );
+    float glossBroad = pow( glossNH1, 12.0 ) * 0.2 + pow( glossNH1, 80.0 ) * 0.6;
+    float glossBounce = exp( -pow( ( glossN.y + 0.72 ) / 0.1, 2.0 ) ) * 0.2 * step( 0.0, glossN.z );
+    float glossRim = pow( 1.0 - glossNV, 5.0 ) * 0.12;
+    // 금속처럼 보이도록 반짝임에 바탕색을 살짝 섞습니다 (흰 반짝임 60% + 바탕색 40%)
+    vec3 glossTint = mix( vec3( 1.0 ), diffuseColor.rgb / max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.001 ) ), 0.4 );
+    outgoingLight += glossK * ( glossWindow * 0.8 + glossDot * 0.95 + glossBroad + glossBounce + glossRim ) * glossTint;
+  }
+`;
+
+/**
  * 모든 업그레이드 장식이 함께 쓰는 재질 하나.
- * 밤에는 emissiveIntensity를 올려 "자기 색으로" 은은하게 빛나게 합니다 (진짜 조명을 쓰지 않는 가짜 빛).
+ *  - 색: 꼭짓점 색 × 무늬 그림(아틀라스). 무늬 없는 부품은 아틀라스의 흰 칸을 가리켜 꼭짓점 색 그대로 나옵니다.
+ *  - 윤기: 위의 GLOSS_FRAGMENT (꼭짓점마다 적은 gloss 값만큼)
+ *  - 밤: emissiveIntensity 를 올려 "자기 색으로" 은은하게 빛나게 합니다 (진짜 조명을 쓰지 않는 가짜 빛).
+ * 브라우저에서 처음 부를 때 무늬 그림을 한 번만 그립니다.
  */
 export function upgradedMaterial(): THREE.MeshStandardMaterial {
   if (!sharedMaterial) {
     sharedMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
+      map: ornamentAtlas(),
       roughness: 0.42,
       metalness: 0,
       // 종 안쪽이나 납작하게 누른 부품의 뒷면도 보이게
@@ -628,12 +567,19 @@ export function upgradedMaterial(): THREE.MeshStandardMaterial {
       emissive: new THREE.Color("#ffffff"),
       emissiveIntensity: 0,
     });
-    // 빛나는 색 × 꼭짓점 색: 흰색으로 뜨지 않고 빨간 방울은 빨갛게, 종은 금색으로 빛납니다 (GiantTree의 잎과 같은 방법)
     sharedMaterial.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;",
-      );
+      // gloss 값을 꼭짓점 셰이더에서 조각 셰이더로 넘깁니다
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute float gloss;\nvarying float vGloss;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGloss = gloss;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vGloss;")
+        // 빛나는 색 × (꼭짓점 색 × 무늬 그림): 흰색으로 뜨지 않고 무늬 색대로 빛납니다 (GiantTree의 잎과 같은 방법)
+        .replace(
+          "#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= diffuseColor.rgb;",
+        )
+        .replace("#include <opaque_fragment>", `${GLOSS_FRAGMENT}\n  #include <opaque_fragment>`);
     };
   }
   return sharedMaterial;
