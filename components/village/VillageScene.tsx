@@ -28,6 +28,7 @@ import { SKY_THEMES, VILLAGE_COLORS, type SkyMode } from "@/lib/village/theme";
 import { ShadowFlags } from "./ShadowFlags";
 import { NightContext } from "./nightContext";
 import { NightAtmosphere } from "./NightAtmosphere";
+import { MerryFireworks } from "./MerryFirework";
 import { VillageSnow } from "./VillageSnow";
 import { ChimneySmoke } from "./ChimneySmoke";
 import { SkyEffects } from "./SkyEffects";
@@ -67,6 +68,8 @@ interface VillageSceneProps {
   paused: boolean;
   /** true면 카메라가 트리 전체를 보여 주는 자리로 이동 */
   treeView: boolean;
+  /** true면 크리스마스 연출 기간(12.25 ~ 12.26)입니다: 글자 폭죽이 뜨고, 100% 마을은 트리 전체 보기에서 산타가 납니다 */
+  christmas: boolean;
   /** 하늘: 아침 / 밤 */
   sky: SkyMode;
   onMailboxSelect: (residentId: string) => void;
@@ -93,6 +96,7 @@ function VillageScene({
   playerStart,
   paused,
   treeView,
+  christmas,
   sky,
   onMailboxSelect,
   mailboxSpots,
@@ -188,7 +192,10 @@ function VillageScene({
         {/* 우체통 리스는 모든 우체통 것을 한 번에 그립니다 */}
         <MailboxWreaths slots={slots} />
 
-        <Decorations level={level} slots={slots} />
+        {/* 산타 비행(F018): 연출 기간 + 100% 달성(10단계) + 트리 전체 보기, 세 가지가 모두 맞을 때만 */}
+        <Decorations level={level} slots={slots} santaFlying={christmas && treeView && level >= 10} christmas={christmas} />
+        {/* 12.25 ~ 12.26: 트리 위 하늘에 "Merry Christmas" 글자 폭죽 (모든 마을) */}
+        {christmas && <MerryFireworks />}
         {/* 집집마다 굴뚝 연기 (아침·밤 모두) */}
         <ChimneySmoke slots={slots.slice(0, residents.length)} sky={sky} />
         {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지 */}
