@@ -19,6 +19,7 @@ import type { Notice } from "@/lib/auth/next";
 import { NameTagLayer, RemoteNameTagLayer, type NameTagData } from "./NameTag";
 import { MailboxPromptLayer } from "./MailboxPrompt";
 import { approachPoint, type Spot } from "@/lib/village/proximity";
+import { LoadingCover } from "./hud/LoadingCover";
 import { TopBar } from "./hud/TopBar";
 import { BottomBar } from "./hud/BottomBar";
 import { DevLevelBar } from "./hud/DevLevelBar";
@@ -709,7 +710,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
         onPress={() => nearMailbox && openMailbox(nearMailbox)}
       />
 
-      {/* 모델을 받는 동안 보이는 안내 문구 */}
+      {/* 처음 들어올 때: 모델을 다 받을 때까지 화면을 덮는 로딩 화면 (한 번 걷히면 다시 덮지 않음) */}
+      <LoadingCover label={t.villageLoading} sky={sky} />
+
+      {/* 그 뒤에 모델을 더 받는 동안(장식 단계가 올라 새 모델이 필요할 때) 보이는 작은 안내 문구 */}
       {active && (
         <p
           role="status"
