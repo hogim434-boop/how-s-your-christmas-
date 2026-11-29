@@ -415,15 +415,16 @@ def build_head(parent, kind, face_image):
     return finish("HeadSkin", bm, make_material("Face", image=face_image), parent)
 
 
-# 머리 모양 목록 (시안). 앱에는 여자 long(긴 생머리)·남자 bowl(덮은 머리)이 들어 있습니다 (11.29 사용자 확정)
+# 머리 모양 목록 (시안). 앱에는 여자 lob(긴 단발)·남자 zigzag(톱니 앞머리)가 들어 있습니다
+# (11.29 사용자 확정. 처음에는 여자 long·남자 bowl이었다가 같은 날 다시 골라 바꿈)
 HAIR_STYLES = {
-    "girl": ["twin", "bob", "long", "ponytail", "bun"],
-    "boy": ["part", "bowl", "crop", "center"],
+    "girl": ["twin", "bob", "long", "ponytail", "bun", "sleek", "lob", "curtain"],
+    "boy": ["part", "bowl", "crop", "center", "zigzag"],
 }
 # 이번에 만들 머리 모양: --hair-girl 이름, --hair-boy 이름 으로 바꿀 수 있습니다
 HAIR = {
-    "girl": ARGS[ARGS.index("--hair-girl") + 1] if "--hair-girl" in ARGS else "long",
-    "boy": ARGS[ARGS.index("--hair-boy") + 1] if "--hair-boy" in ARGS else "bowl",
+    "girl": ARGS[ARGS.index("--hair-girl") + 1] if "--hair-girl" in ARGS else "lob",
+    "boy": ARGS[ARGS.index("--hair-boy") + 1] if "--hair-boy" in ARGS else "zigzag",
 }
 
 
@@ -452,7 +453,18 @@ def build_hair(parent, kind, material):
             front = smooth(math.radians(68), math.radians(50), a)  # 1 = 얼굴 앞(앞머리)
             bang = HEAD_Z + 0.082 - 0.024 * locks(turn * 10.8 + 0.5) - 0.02 * (a / math.radians(50)) ** 2
             back = smooth(math.radians(75), math.radians(140), a)
-            if style == "bob":  # 단발: 턱선까지
+            if style in ("sleek", "lob", "curtain"):
+                # 커튼 앞머리 (11.29 실제 유행 확인): 가운데 가르마에서 갈라져 관자놀이 쪽으로 갈수록 길어집니다
+                # 이마를 가볍게 덮고, 가운데가 살짝 갈라진 아치 모양
+                part = max(0.0, 1 - a / math.radians(7))  # 가운데 가르마의 작은 틈
+                bang = HEAD_Z + 0.07 + 0.035 * part - 0.055 * min(1.0, a / math.radians(56)) ** 1.6
+            if style == "sleek":  # 매끈한 단발: 턱선 바로 위에서 가지런히 끝남
+                side = chin + 0.015
+            elif style == "lob":  # 긴 단발: 턱 아래, 어깨에 닿을 듯한 길이
+                side = chin - 0.045 - 0.015 * back
+            elif style == "curtain":  # 커튼 앞머리 + 긴 생머리
+                side = chin - 0.02 - 0.1 * smooth(math.radians(70), math.radians(125), a)
+            elif style == "bob":  # 단발: 턱선까지
                 side = chin
             elif style == "long":  # 긴 생머리: 옆은 턱 아래, 뒤는 등까지
                 side = chin - 0.02 - 0.1 * smooth(math.radians(70), math.radians(125), a)
@@ -463,7 +475,17 @@ def build_hair(parent, kind, material):
             sweep = phi / math.radians(64)  # -1 ~ 1
             back = smooth(math.radians(85), math.radians(150), a)
             side = HEAD_Z - 0.065 - 0.105 * back
-            if style == "bowl":  # 덮은 머리: 눈썹 위까지 고르게 내려온 앞머리
+            if style == "zigzag":  # 톱니 앞머리: 큼직하고 뾰족한 가닥 4개가 이마로 내려옴
+                # 가닥 하나의 너비를 세로줄 12칸에 맞춰서, 뾰족한 끝과 파인 곳이 정확히 점 위에 오게 합니다
+                x = turn * seg / 12
+                tooth = 1 - abs(2 * (x - math.floor(x)) - 1)  # 0 = 파인 곳, 1 = 뾰족한 끝
+                bang = HEAD_Z + 0.087 - 0.08 * tooth - 0.015 * sweep**2  # 뾰족한 끝이 눈썹에 닿을 만큼
+                # 짧은 남자 머리의 뒷모습 (11.29 실제 커트 사례 확인):
+                # 귀 위를 돌아 귀 바로 뒤에서 내려가고, 목덜미 선은 가운데가 살짝 내려온 부드러운 곡선
+                behind_ear = smooth(math.radians(92), math.radians(128), a)
+                nape = smooth(math.radians(128), math.radians(180), a)
+                side = HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
+            elif style == "bowl":  # 덮은 머리: 눈썹 위까지 고르게 내려온 앞머리
                 bang = HEAD_Z + 0.088 - 0.02 * locks(turn * 8.4 + 0.5) - 0.012 * sweep**2
             elif style == "crop":  # 짧은 머리: 이마가 드러나고 옆도 귀 위까지
                 bang = HEAD_Z + 0.15 - 0.012 * locks(turn * 8.4 + 0.5) - 0.03 * sweep**2
@@ -480,8 +502,16 @@ def build_hair(parent, kind, material):
         if style == "bob":  # 살짝 부풀었다가 끝이 안으로 말립니다
             t = min(1.0, d / (HEAD_Z - chin))
             return 1 + 0.05 * math.sin(math.pi * t) - 0.13 * t**3
-        if style == "long":  # 곧게 떨어집니다
+        if style == "sleek":  # 거의 곧게 떨어지다 끝만 살짝 안으로
+            t = min(1.0, d / (HEAD_Z - chin))
+            return 1 + 0.02 * math.sin(math.pi * t) - 0.09 * t**3
+        if style == "lob":  # 볼 옆에서 살짝 부풀고 끝이 목 쪽으로 말립니다
+            t = min(1.0, d / (HEAD_Z - chin + 0.06))
+            return 1 + 0.04 * math.sin(math.pi * t) - 0.17 * t**3
+        if style in ("long", "curtain"):  # 곧게 떨어집니다
             return 1 - 0.1 * min(1.0, d / 0.33) ** 2
+        if style == "zigzag":  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
+            return math.sqrt(max(0.0, 1 - (d / (RZ * 1.1)) ** 2))
         return 1 - 0.13 * min(1.0, d / 0.175) ** 2  # 머리에 붙어 내려갑니다
 
     bm = bmesh.new()
