@@ -41,7 +41,7 @@ import { LetterboxPanel, type SentLetterRow } from "@/components/letters/Letterb
 import { LetterReader } from "@/components/letters/LetterReader";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
-import { daysUntilChristmas } from "@/lib/village/dday";
+import { christmasPhase, daysUntilChristmas, msUntilNextPhase, parseDevDate } from "@/lib/village/dday";
 import { copyText, inviteUrl } from "@/lib/village/invite";
 import { getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
 import type { VillageData } from "@/lib/village/data";
@@ -297,8 +297,19 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, []);
 
   // D-day: 처음 한 번만 현재 시각으로 계산 (이 화면은 브라우저에서만 그려져서 서버와 어긋나지 않음)
-  const [now] = useState(() => new Date());
+  // 개발용 ?date= 값이 있으면 그 날짜인 것처럼 보여 줍니다 (12.25 연출 확인용, Task 021)
+  const [now, setNow] = useState(() => parseDevDate(options.date) ?? new Date());
   const dday = daysUntilChristmas(now);
+  // 크리스마스 연출 구간: 12.25 전 / 12.25~12.26 / 12.27 이후
+  const phase = christmasPhase(now);
+  // 화면을 켜 둔 채 구간이 바뀌는 순간(12.25 0시, 12.27 0시)을 넘기면 그때 다시 계산합니다
+  useEffect(() => {
+    const wait = msUntilNextPhase(now);
+    // 💡 setTimeout은 약 24.8일(2,147,483,647ms)보다 긴 시간을 못 기다려서, 그보다 멀면 예약하지 않습니다
+    if (wait === null || wait > 2_147_000_000) return;
+    const timer = setTimeout(() => setNow(new Date(now.getTime() + wait)), wait);
+    return () => clearTimeout(timer);
+  }, [now]);
 
   const villageName = village.name;
 
@@ -680,6 +691,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           // 편지 쓰기 큰 창(화면의 93%)이 열려 있는 동안에는 뒤의 3D를 멈춥니다
           paused={overlay?.kind === "write" && locked}
           treeView={isTreeView}
+          christmas={phase === "christmas"}
           sky={sky}
           onGroundPointerDown={handleGroundPointerDown}
         />
@@ -713,8 +725,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
         <div className="flex flex-col gap-2">
           <TopBar
             villageName={villageName}
-            ddayText={dday.isDDay ? t.ddayDone : t.ddayLabel.replace("{n}", String(dday.days))}
-            ddayCaption={dday.isDDay ? undefined : t.untilChristmas}
+            ddayText={
+              phase === "before" ? t.ddayLabel.replace("{n}", String(dday.days)) : phase === "christmas" ? t.merryChristmas : ""
+            }
+            ddayCaption={phase === "before" ? t.untilChristmas : undefined}
             percent={percent}
             progressAria={t.progressAria}
             onOpenGauge={toggleGauge}
