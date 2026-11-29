@@ -8,12 +8,13 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Kit } from "./Kit";
 import { SantaDoll } from "./SantaDoll";
 import { GallopingReindeer, type Gallop } from "./GallopingReindeer";
 import { hasUpgrade, upgradedGeometry, upgradedMaterial } from "./upgradedOrnaments";
 import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, type Reveal } from "./reveal";
-import { BULB_COLORS, BulbString } from "./BulbString";
+import { BULB_COLORS, BulbString, festoonBulbGeometry, stringPoint } from "./BulbString";
 import { InstancedKit, placement } from "./InstancedKit";
 import { NIGHT_GLOW, useNight } from "./nightContext";
 import { VfxFireworks } from "./VfxFireworks";
@@ -255,7 +256,19 @@ function Ornament({
 
 // ───────── 마을 장식 ─────────
 
-/** 가로등 사이를 잇는 알전구 줄 (1단계) */
+/** 가로등 전등줄의 모양 값 */
+const LAMP_STRING = {
+  /** 가운데가 아래로 처지는 정도 */
+  sag: 0.8,
+  /** 줄 하나의 전구 수와 전구 크기(유리알 반지름) */
+  count: 10,
+  size: 0.12,
+  /** 전선 굵기(반지름)와 색 */
+  wire: 0.022,
+  wireColor: "#20262b",
+};
+
+/** 가로등 사이를 잇는 전등줄 (1단계): 검은 전선 + 소켓 달린 전구 */
 function StringLights() {
   const pairs = useMemo(() => {
     const lamps = lampPositions();
@@ -267,11 +280,33 @@ function StringLights() {
       };
     });
   }, []);
+  // 전선: 줄마다 처진 길을 따라 가는 대롱을 만들고, 모두 하나로 합쳐 한 번에 그립니다 (그리기 명령 1번)
+  const wire = useMemo(() => {
+    const tubes = pairs.map(({ from, to }) => {
+      const points = Array.from({ length: 13 }, (_, i) => stringPoint(from, to, LAMP_STRING.sag, i / 12, new THREE.Vector3()));
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, LAMP_STRING.wire, 5, false);
+    });
+    const merged = mergeGeometries(tubes);
+    tubes.forEach((t) => t.dispose());
+    return merged;
+  }, [pairs]);
+  useEffect(() => () => wire.dispose(), [wire]);
   return (
     <group>
+      <mesh geometry={wire}>
+        <meshStandardMaterial color={LAMP_STRING.wireColor} roughness={0.9} />
+      </mesh>
       {pairs.map((p, i) => (
         // 새로 생길 때는 줄마다 차례로, 전구도 하나씩 켜집니다
-        <BulbString key={i} from={p.from} to={p.to} sag={0.8} count={10} size={0.15} reveal={{ stage: 1, delay: i * 0.22 }} />
+        <BulbString
+          key={i}
+          from={p.from}
+          to={p.to}
+          sag={LAMP_STRING.sag}
+          count={LAMP_STRING.count}
+          size={LAMP_STRING.size}
+          reveal={{ stage: 1, delay: i * 0.22 }}
+        />
       ))}
     </group>
   );
@@ -303,7 +338,8 @@ const SIDE_PROPS = [
 const DOOR_WREATH = placement([-0.95, 1.7, 2.35], 0, 0.55);
 /** 집 한 채의 지붕 전구 개수 */
 const ROOF_BULBS = ROOF_LIGHTS.reduce((sum, l) => sum + l.count, 0);
-const ROOF_BULB_SIZE = 0.09;
+/** 지붕 전구 크기 (유리알 반지름). 가로등 전등줄과 같은 전구 모양을 작게 씁니다 */
+const ROOF_BULB_SIZE = 0.075;
 const ROOF_BULB_SAG = 0.08;
 
 /** 모든 집의 지붕 테두리 전구를 한 번에 그립니다 (집이 많아져도 그리기 명령은 1번) */
@@ -332,7 +368,7 @@ function RoofLights({ houses }: { houses: THREE.Matrix4[] }) {
           point
             .set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - droop, from[2] + (to[2] - from[2]) * t)
             .applyMatrix4(house);
-          m.setMatrixAt(n, matrix.setPosition(point));
+          m.setMatrixAt(n, matrix.makeScale(ROOF_BULB_SIZE, ROOF_BULB_SIZE, ROOF_BULB_SIZE).setPosition(point));
           // 밤에는 색을 몇 배로 밝혀서 빛 번짐 효과가 불빛처럼 퍼뜨리게 합니다
           m.setColorAt(n, color.set(BULB_COLORS[i % BULB_COLORS.length]).multiplyScalar(night ? NIGHT_GLOW : 1));
           n++;
@@ -350,9 +386,9 @@ function RoofLights({ houses }: { houses: THREE.Matrix4[] }) {
   });
 
   return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, houses.length * ROOF_BULBS]} frustumCulled={false}>
-      <sphereGeometry args={[ROOF_BULB_SIZE, 8, 8]} />
-      <meshBasicMaterial toneMapped={false} />
+    <instancedMesh ref={mesh} args={[festoonBulbGeometry(), undefined, houses.length * ROOF_BULBS]} frustumCulled={false}>
+      {/* 소켓 달린 전구 모양. vertexColors: 모양에 칠해 둔 명암(검은 소켓)을 전구 색에 곱합니다 */}
+      <meshBasicMaterial vertexColors toneMapped={false} />
     </instancedMesh>
   );
 }
