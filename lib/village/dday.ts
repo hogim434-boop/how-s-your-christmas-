@@ -20,3 +20,43 @@ export function daysUntilChristmas(now: Date): Dday {
   const days = Math.round((christmas - today) / DAY_MS);
   return days > 0 ? { days, isDDay: false } : { days: 0, isDDay: true };
 }
+
+/**
+ * 크리스마스 연출(F018)의 구간입니다.
+ *  - before    : 12.25 0시 전 (D-day를 셉니다)
+ *  - christmas : 12.25 0시 ~ 12.26 23:59 ("Merry Christmas" 글자 폭죽·산타 비행)
+ *  - after     : 12.27 0시부터 (연출 끝. 새해 테마는 Task 024에서 정합니다)
+ * 한국과 일본은 시간이 같아서 한국 시간 하나로 판단합니다.
+ */
+export type ChristmasPhase = "before" | "christmas" | "after";
+
+/** 그해 12월 day일 0시(한국 시간)의 시각 */
+function decemberKst(now: Date, day: number): number {
+  const kstYear = new Date(now.getTime() + KST_OFFSET_MS).getUTCFullYear();
+  return Date.UTC(kstYear, 11, day) - KST_OFFSET_MS;
+}
+
+/** now가 어느 구간인지 알려 줍니다 */
+export function christmasPhase(now: Date): ChristmasPhase {
+  const t = now.getTime();
+  if (t < decemberKst(now, 25)) return "before";
+  return t < decemberKst(now, 27) ? "christmas" : "after";
+}
+
+/** 다음에 구간이 바뀌는 시각까지 남은 시간(ms). 더 바뀔 일이 없으면(12.27 이후) null */
+export function msUntilNextPhase(now: Date): number | null {
+  const phase = christmasPhase(now);
+  if (phase === "after") return null;
+  return decemberKst(now, phase === "before" ? 25 : 27) - now.getTime();
+}
+
+/**
+ * 개발용 날짜 글자(예: "2026-12-25T00:00")를 시각으로 바꿉니다.
+ * 시간대를 적지 않으면 한국 시간으로 읽습니다. 알 수 없는 글자면 null
+ */
+export function parseDevDate(text: string | undefined): Date | null {
+  if (!text) return null;
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(text);
+  const date = new Date(hasZone ? text : `${text.length <= 10 ? `${text}T00:00` : text}+09:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
