@@ -7,7 +7,7 @@ import { UI_COLORS } from "@/lib/village/theme";
 
 interface TopBarProps {
   villageName: string;
-  /** 이미 문구로 만들어진 D-day (예: "D-30" 또는 "D-Day") */
+  /** 이미 문구로 만들어진 D-day (예: "D-30"). 12.25~12.26에는 "Merry Christmas", 12.27부터는 빈 글자(표시 안 함) */
   ddayText: string;
   /** D-day 아래 작은 글자 (예: "크리스마스까지"). D-Day 당일이면 비움 */
   ddayCaption?: string;
@@ -34,7 +34,10 @@ export function TopBar({ villageName, ddayText, ddayCaption, percent, progressAr
         }
       >
         <p className="truncate text-xs opacity-70">{villageName}</p>
-        <p className="text-4xl font-bold tracking-tight">{ddayText}</p>
+        {/* "Merry Christmas"처럼 긴 글자는 작게 써서 진행률 버튼과 겹치지 않게 합니다 */}
+        {ddayText && (
+          <p className={(ddayText.length > 6 ? "text-2xl" : "text-4xl") + " font-bold tracking-tight"}>{ddayText}</p>
+        )}
         {ddayCaption && <p className="text-xs opacity-90">{ddayCaption}</p>}
       </div>
       {/* 진행률: 흰 알약 안에 가는 막대와 숫자. 누르면 단계별 장식을 보여 주는 창이 뜹니다 (F008) */}
