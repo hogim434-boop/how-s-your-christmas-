@@ -174,7 +174,15 @@ export function createChibi(scene: THREE.Object3D, parts: CharacterParts, offset
   const swing = new THREE.Vector4();
   const glow = { value: 0 };
   // 색은 점마다 칠한 색 × 얼굴 그림 (옷 조각은 그림의 흰 칸을 쓰므로 칠한 색 그대로 나옵니다)
-  const material = new THREE.MeshStandardMaterial({ map: kit.map, vertexColors: true, roughness: 0.85, metalness: 0 });
+  // side: DoubleSide = 면의 안쪽도 그립니다. 머리카락은 속이 빈 껍데기라서, 이 값이 없으면 앞에서 볼 때
+  // 등 뒤로 내려온 긴 뒷머리의 안쪽 면이 그려지지 않아 투명하게 뚫려 보입니다 (11.30 긴 물결 머리에서 발견)
+  const material = new THREE.MeshStandardMaterial({
+    map: kit.map,
+    vertexColors: true,
+    roughness: 0.85,
+    metalness: 0,
+    side: THREE.DoubleSide,
+  });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSwing = { value: swing };
     shader.uniforms.uGlow = glow;
