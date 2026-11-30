@@ -30,6 +30,17 @@ const FOLLOW_SPEED = 3;
 /** 장면 안의 캐릭터를 찾을 때 쓰는 이름 (Player.tsx와 같은 값) */
 export const PLAYER_OBJECT_NAME = "player";
 
+/**
+ * 장면에서 캐릭터를 찾습니다. 한 번 찾으면 기억해 두고(cache), 캐릭터가 장면에서 빠졌을 때만 다시 찾습니다.
+ * ⚡ 매 장면마다 마을 전체(나무·장식·집 수백 개)를 뒤지면 그것만으로 CPU 시간이 꽤 들어서 이렇게 합니다. (11.30 측정: 전체의 약 8%)
+ */
+export function findPlayer(scene: THREE.Object3D, cache: { current: THREE.Object3D | null }): THREE.Object3D | null {
+  const known = cache.current;
+  if (known && known.parent) return known;
+  cache.current = scene.getObjectByName(PLAYER_OBJECT_NAME) ?? null;
+  return cache.current;
+}
+
 interface FollowCameraProps {
   /** true면 트리 전체 보기 자리로 이동 */
   treeView?: boolean;
@@ -41,9 +52,10 @@ export function FollowCamera({ treeView = false }: FollowCameraProps) {
   const started = useRef(false);
   const goalPos = useRef(new THREE.Vector3());
   const goalLook = useRef(new THREE.Vector3());
+  const playerRef = useRef<THREE.Object3D | null>(null);
 
   useFrame(({ camera, scene }, delta) => {
-    const player = scene.getObjectByName(PLAYER_OBJECT_NAME);
+    const player = findPlayer(scene, playerRef);
     const playerPos = player ? player.position : new THREE.Vector3(PLAYER_START.x, 0, PLAYER_START.z);
 
     // 목표 자리 계산

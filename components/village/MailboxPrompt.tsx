@@ -12,7 +12,7 @@ import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Mail } from "lucide-react";
 import * as THREE from "three";
-import { PLAYER_OBJECT_NAME } from "./FollowCamera";
+import { findPlayer } from "./FollowCamera";
 import { nearestSpot, type Spot } from "@/lib/village/proximity";
 
 /** 버튼 HTML id. Projector가 이 id로 버튼을 찾아 위치를 옮깁니다 */
@@ -33,9 +33,11 @@ export function MailboxPromptProjector({ spots, onNearChange }: ProjectorProps) 
   const point = useMemo(() => new THREE.Vector3(), []);
   // 지난 프레임에 가까웠던 우체통. 같은 값이면 React에 알리지 않아 화면을 쓸데없이 다시 그리지 않습니다
   const nearRef = useRef<string | null>(null);
+  // 캐릭터는 한 번 찾아 두고 재사용합니다 (매 장면 마을 전체를 뒤지지 않게)
+  const playerRef = useRef<THREE.Object3D | null>(null);
 
   useFrame(({ camera, scene }) => {
-    const player = scene.getObjectByName(PLAYER_OBJECT_NAME);
+    const player = findPlayer(scene, playerRef);
     if (!player) return;
     const near = nearestSpot({ x: player.position.x, z: player.position.z }, spots);
     const nearId = near?.id ?? null;
