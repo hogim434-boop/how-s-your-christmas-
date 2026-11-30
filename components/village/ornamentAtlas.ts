@@ -19,8 +19,13 @@
 
 import * as THREE from "three";
 
-/** 아틀라스 한 변의 픽셀 수 (정사각형) */
-const ATLAS_SIZE = 2048;
+/**
+ * 아틀라스의 가로·세로 픽셀 수.
+ * (11.30: 주민이 색을 고르는 볼의 무늬 네 칸을 더하려고 세로를 두 줄(1024) 늘렸습니다.
+ *  ⚡ 80% 업그레이드 도안(위쪽 여섯 칸)을 더 쓰지 않게 되면 그 칸들을 지워서 2048×1536 으로 줄입니다. 원래 크기보다 작아집니다)
+ */
+const ATLAS_W = 2048;
+const ATLAS_H = 3072;
 /** 칸 하나의 크기 (가로:세로 = 2:1, 공의 둘레:반 둘레와 맞춤) */
 const CELL_W = 1024;
 const CELL_H = 512;
@@ -42,11 +47,16 @@ const CELLS = {
   bands: [1, 2],
   white: [0, 3],
   ribbonTartan: [1, 3],
+  // 색과 상관없는 무늬 (투명 바탕에 금색·흰색·반투명 띠로만 그려서, 어떤 공 색 위에도 얹을 수 있습니다)
+  nNordic: [0, 4],
+  nTartan: [1, 4],
+  nStars: [0, 5],
+  nSnow: [1, 5],
 } as const;
 export type AtlasCell = keyof typeof CELLS;
 
 /** 픽셀 좌표(캔버스 기준, 위가 0) → uv (아래가 0) */
-const toUV = (px: number, py: number): [number, number] => [px / ATLAS_SIZE, 1 - py / ATLAS_SIZE];
+const toUV = (px: number, py: number): [number, number] => [px / ATLAS_W, 1 - py / ATLAS_H];
 
 /** 흰 칸의 한가운데 uv: 무늬 없는 부품이 가리키는 곳 */
 export const WHITE_UV: [number, number] = toUV(
@@ -650,6 +660,155 @@ function drawBandsBall(ctx: Ctx) {
   });
 }
 
+// ───────── 색과 상관없는 무늬 (주민이 색을 고르는 볼, 11.30) ─────────
+// 바탕을 칠하지 않고(투명) 무늬만 그립니다. 재질 셰이더가 "공의 색 위에 무늬를 얹는" 식으로 섞습니다.
+
+/** 북유럽 뜨개 무늬: 위아래 금색 그물 + 흰 지그재그 두 줄 + 가운데 흰 마름모와 금 점 */
+function drawNeutralNordic(ctx: Ctx) {
+  paintCell(ctx, "nNordic", () => {
+    goldLattice(ctx, 0, IH * 0.22, 22);
+    goldLattice(ctx, IH * 0.78, IH, 22);
+    // 흰 지그재그: 위쪽 줄과, 위아래를 뒤집은 아래쪽 줄
+    const zigzag = (y0: number, y1: number) => {
+      const step = IW / 24;
+      ctx.strokeStyle = "#fff7ea";
+      ctx.lineWidth = 9;
+      ctx.lineJoin = "miter";
+      ctx.beginPath();
+      for (let i = -1; i <= 25; i++) {
+        const x = i * step;
+        const y = i % 2 === 0 ? y0 : y1;
+        if (i === -1) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    zigzag(IH * 0.27, IH * 0.36);
+    zigzag(IH * 0.73, IH * 0.64);
+    // 금색 가는 줄 두 개 사이에 흰 마름모와 금 점을 번갈아 놓습니다
+    ctx.fillStyle = "rgba(240,205,100,0.95)";
+    ctx.fillRect(-PAD, IH * 0.4, IW + PAD * 2, 4);
+    ctx.fillRect(-PAD, IH * 0.6 - 4, IW + PAD * 2, 4);
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const x = ((i + 0.5) * IW) / count;
+      const y = IH * 0.5;
+      const r = 26;
+      ctx.fillStyle = "#fff7ea";
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+      ctx.fill();
+      goldDot(ctx, x, y, 7);
+      goldDot(ctx, (i * IW) / count, y, 6);
+    }
+  });
+}
+
+/**
+ * 타탄 체크: 반투명한 어두운 띠를 가로세로로 겹치고(겹친 곳은 더 짙어짐), 밝은 가는 줄과 금색 줄을 얹습니다.
+ * 색을 직접 칠하지 않으므로 어떤 공 색에서도 "그 색의 체크무늬"로 보입니다.
+ */
+function drawNeutralTartan(ctx: Ctx) {
+  paintCell(ctx, "nTartan", () => {
+    const pv = IW / 8; // 세로 띠 간격: 둘레에 8칸 (이음매가 안 보이게 딱 떨어집니다)
+    const ph = IH / 4; // 가로 띠 간격
+    const top = -PAD;
+    const tall = IH + PAD * 2;
+    for (let x = -pv; x < IW + pv; x += pv) {
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fillRect(x, top, pv * 0.42, tall);
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.fillRect(x + pv * 0.68, top, 6, tall);
+      ctx.fillStyle = "rgba(240,205,100,0.95)";
+      ctx.fillRect(x + pv * 0.21 - 2, top, 4, tall);
+    }
+    for (let y = -ph; y < IH + ph; y += ph) {
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fillRect(-PAD, y, IW + PAD * 2, ph * 0.42);
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.fillRect(-PAD, y + ph * 0.68, IW + PAD * 2, 6);
+      ctx.fillStyle = "rgba(240,205,100,0.95)";
+      ctx.fillRect(-PAD, y + ph * 0.21 - 2, IW + PAD * 2, 4);
+    }
+  });
+}
+
+/** 금별 무늬: 크고 작은 금색 별과 금 점 */
+function drawNeutralStars(ctx: Ctx) {
+  paintCell(ctx, "nStars", () => {
+    // 별: [경도, 위도, 반지름, 기울기]
+    const stars: [number, number, number, number][] = [
+      [10, -2, 70, 0.05],
+      [-40, -22, 46, -0.1],
+      [-52, 26, 28, 0.2],
+      [46, 34, 26, 0.1],
+      [66, -6, 40, -0.15],
+      [-4, -62, 30, 0],
+      [-90, 4, 36, 0.1],
+      [96, 20, 32, 0],
+      [148, 6, 52, 0.1],
+      [-148, -20, 46, -0.1],
+      [180, 42, 28, 0],
+      [118, -48, 30, 0],
+      [-120, 46, 28, 0],
+      [-96, -46, 24, 0.2],
+    ];
+    for (const [lon, lat, R, tilt] of stars) {
+      const [x, y] = lonLat(lon, lat);
+      goldStar(ctx, x, y, R, lat, tilt);
+    }
+    const rnd = seeded(5);
+    for (let i = 0; i < 40; i++) {
+      const lon = rnd() * 360 - 180;
+      const lat = rnd() * 140 - 70;
+      const [x, y] = lonLat(lon, lat);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(stretchAt(lat), 1);
+      goldDot(ctx, 0, 0, 1.8 + rnd() * 1.8);
+      ctx.restore();
+    }
+  });
+}
+
+/** 눈꽃 무늬: 크고 작은 금색 눈꽃과 금 점 */
+function drawNeutralSnow(ctx: Ctx) {
+  const rnd = seeded(11);
+  paintCell(ctx, "nSnow", () => {
+    for (let i = 0; i < 90; i++) {
+      const lon = rnd() * 360 - 180;
+      const lat = rnd() * 150 - 75;
+      const [x, y] = lonLat(lon, lat);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(stretchAt(lat), 1);
+      goldDot(ctx, 0, 0, 2 + rnd() * 2.6);
+      ctx.restore();
+    }
+    // 눈꽃: [경도, 위도, 반지름]
+    const flakes: [number, number, number][] = [
+      [0, 4, 78],
+      [-62, -8, 42],
+      [64, -16, 46],
+      [-118, 14, 50],
+      [122, 6, 46],
+      [180, 0, 62],
+      [-28, -56, 26],
+      [36, -52, 28],
+      [-36, 54, 24],
+      [34, 56, 22],
+    ];
+    for (const [lon, lat, R] of flakes) {
+      const [x, y] = lonLat(lon, lat);
+      snowflake(ctx, x, y, R, lat);
+    }
+  });
+}
+
 function drawRibbonTartan(ctx: Ctx) {
   const cell: AtlasCell = "ribbonTartan";
   fillCell(ctx, cell, C.tartanRed);
@@ -673,22 +832,28 @@ export function ornamentAtlas(): THREE.CanvasTexture | null {
   if (atlas) return atlas;
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = ATLAS_SIZE;
+  canvas.width = ATLAS_W;
+  canvas.height = ATLAS_H;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  // 흰 칸: 무늬 없는 부품이 가리키는 곳
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(CELLS.white[0] * CELL_W, CELLS.white[1] * CELL_H, CELL_W, CELL_H);
+  // "white" 칸: 무늬 없는 부품이 가리키는 곳. 아무것도 칠하지 않고 투명하게 둡니다
+  // (11.30: 셰이더가 "무늬의 불투명한 만큼만 바탕색 위에 얹는" 방식으로 바뀌어서, 투명 = 꼭짓점 색 그대로입니다)
   drawTartanBall(ctx);
   drawSnowBall(ctx);
   drawGoldBall(ctx);
   drawCreamBall(ctx);
   drawStarBall(ctx);
   drawBandsBall(ctx);
+  drawNeutralNordic(ctx);
+  drawNeutralTartan(ctx);
+  drawNeutralStars(ctx);
+  drawNeutralSnow(ctx);
   drawRibbonTartan(ctx);
   atlas = new THREE.CanvasTexture(canvas);
   // 색 그림이므로 sRGB 로 해석해야 화면에서 색이 바래지 않습니다
   atlas.colorSpace = THREE.SRGBColorSpace;
+  // 반투명 무늬의 가장자리에 검은 테가 생기지 않도록, 색에 불투명도를 미리 곱한 값으로 올립니다 (셰이더도 그렇게 섞습니다)
+  atlas.premultiplyAlpha = true;
   // 비스듬히 보일 때도 선명하게 (기기가 지원하는 만큼까지만 적용됩니다)
   atlas.anisotropy = 8;
   atlas.generateMipmaps = true;

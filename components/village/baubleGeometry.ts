@@ -48,6 +48,8 @@ const RIBBONS = {
   red: { dark: "#750d17", light: "#f2565c", gloss: 0.75 },
   green: { dark: "#08351c", light: "#3cb072", gloss: 0.75 },
   cream: { dark: "#bf9f62", light: "#f6e9c4", gloss: 0.7 },
+  // 주민 장식 4단계의 금색 리본 (11.30)
+  gold: { dark: "#a57418", light: "#fbe08a", gloss: 0.9 },
 } satisfies Record<string, RibbonStyle>;
 
 // ───────── 볼 6종의 설정 ─────────
@@ -108,6 +110,8 @@ function surface(
   g.computeVertexNormals();
   const flat = g.toNonIndexed();
   flat.setAttribute("gloss", new THREE.BufferAttribute(new Float32Array(flat.getAttribute("position").count).fill(gloss), 1));
+  // 리본에는 주민이 고른 색을 입히지 않습니다 (다른 부품과 합치려면 속성 이름은 같아야 해서 0으로 채웁니다)
+  flat.setAttribute("tint", new THREE.BufferAttribute(new Float32Array(flat.getAttribute("position").count), 1));
   return flat;
 }
 
@@ -412,6 +416,124 @@ export function fancyBauble(name: BaubleName, radius: number): THREE.BufferGeome
     ring(),
     ...foliage(name.length * 31 + 5),
     ...bigBow(ribbon),
+  ]);
+  merged.applyMatrix4(new THREE.Matrix4().makeScale(radius, radius, radius));
+  return merged;
+}
+
+// ───────── 색을 고르는 볼 (11.30: 주민이 직접 다는 장식) ─────────
+// 공의 색은 모양에 굽지 않습니다. 공을 흰색 + "색 입힘(tint) 1"로 만들어 두면, 그릴 때 주민이 고른 색이 입혀집니다.
+// 무늬는 색과 상관없는 것만 씁니다: 모양으로 만든 물방울·줄무늬(크림색)와, 투명 바탕에 금색·흰색으로 그린 무늬 그림.
+
+/** 공의 맨 아래 높이 (끈 묶는 점 기준). 공 아래에 장식을 매달 때 씁니다 */
+export const baubleBottom = (radius: number) => (BALL_Y - 1) * radius;
+
+/** 무늬의 크림색 (어떤 공 색 위에서도 보이는 밝은 색) */
+const PATTERN_CREAM = "#fff6e3";
+
+/** 물방울 무늬의 점 자리: [위도(도), 그 줄의 점 개수, 첫 점을 돌려 놓는 각도(도)] */
+const DOT_ROWS: [number, number, number][] = [
+  [0, 8, 0],
+  [34, 6, 30],
+  [-34, 6, 30],
+  [62, 3, 0],
+  [-62, 3, 60],
+];
+
+/**
+ * 물방울 무늬: 공 표면에 살짝 띄워 붙인 동그란 판들. 그림 없이 모양으로 만들어 가장자리가 또렷합니다.
+ * ⚡ 판 하나가 삼각형 16개라서 26개를 붙여도 가볍습니다.
+ */
+function polkaDots(): THREE.BufferGeometry[] {
+  const dots: THREE.BufferGeometry[] = [];
+  const front = new THREE.Vector3(0, 0, 1);
+  for (const [latDeg, count, offsetDeg] of DOT_ROWS) {
+    const lat = (latDeg * Math.PI) / 180;
+    for (let i = 0; i < count; i++) {
+      const lon = ((offsetDeg + (i * 360) / count) * Math.PI) / 180;
+      const out = new THREE.Vector3(Math.sin(lon) * Math.cos(lat), Math.sin(lat), Math.cos(lon) * Math.cos(lat));
+      // 판의 앞면이 공 바깥을 보도록 돌려서 표면에 붙입니다
+      const at = new THREE.Matrix4().compose(
+        out.clone().multiplyScalar(1.006).add(new THREE.Vector3(0, BALL_Y, 0)),
+        new THREE.Quaternion().setFromUnitVectors(front, out),
+        new THREE.Vector3(1, 1, 1),
+      );
+      dots.push(piece(new THREE.CircleGeometry(0.15, 16), PATTERN_CREAM, at, { gloss: 0.35 }));
+    }
+  }
+  return dots;
+}
+
+/** 줄무늬: 공 둘레를 감는 띠 세 줄. 공보다 아주 조금 큰 띠 조각을 덧씌워서 가장자리가 또렷합니다 */
+function stripeBands(): THREE.BufferGeometry[] {
+  // [띠 가운데의 각도(꼭대기에서 잰 비율), 띠 너비(비율)]
+  const bands: [number, number][] = [
+    [0.3, 0.07],
+    [0.5, 0.11],
+    [0.7, 0.07],
+  ];
+  return bands.map(([center, width]) =>
+    piece(
+      new THREE.SphereGeometry(1.008, 36, 4, 0, Math.PI * 2, Math.PI * (center - width / 2), Math.PI * width),
+      PATTERN_CREAM,
+      mat([0, BALL_Y, 0]),
+      { gloss: 0.35 },
+    ),
+  );
+}
+
+/**
+ * 공 아랫부분에 물결 모양으로 두른 금 구슬 줄과, 물결의 낮은 곳마다 박은 붉은 보석 (4단계).
+ * ⚡ 구슬은 트리에서 한두 픽셀로 보이므로 각을 적게(구슬 하나에 삼각형 24개) 만듭니다.
+ */
+function garland(): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  const swags = 6;
+  const count = 30;
+  const onBall = (lon: number, lat: number, out: number): [number, number, number] => [
+    Math.sin(lon) * Math.cos(lat) * out,
+    BALL_Y + Math.sin(lat) * out,
+    Math.cos(lon) * Math.cos(lat) * out,
+  ];
+  for (let i = 0; i < count; i++) {
+    const lon = (i / count) * Math.PI * 2;
+    // 물결: 여섯 번 오르내립니다 (위도 -8도 ~ -30도)
+    const lat = -0.14 - 0.38 * Math.abs(Math.sin((lon * swags) / 2));
+    parts.push(piece(new THREE.SphereGeometry(0.055, 6, 4), "#ffd24a", mat(onBall(lon, lat, 1.02)), { gloss: 1 }));
+  }
+  for (let k = 0; k < swags; k++) {
+    const lon = ((k + 0.5) / swags) * Math.PI * 2;
+    parts.push(piece(new THREE.OctahedronGeometry(0.09), "#ff5a5a", mat(onBall(lon, -0.62, 1.03), [0, lon, 0], [1, 1.25, 0.7]), { gloss: 1 }));
+  }
+  return parts;
+}
+
+/** 색을 고르는 볼의 무늬: 모양으로 만든 두 가지 + 무늬 그림 네 가지 */
+export type TintPattern = "dots" | "stripes" | "nStars" | "nSnow" | "nTartan" | "nNordic";
+
+/**
+ * 색을 고르는 볼 한 개의 모양. 공의 색은 그릴 때 입힙니다(tint).
+ * @param look.pattern 무늬. 안 주면 무늬 없는 한 가지 색
+ * @param look.ribbon 주면 그 리본과 솔가지를 답니다
+ * @param look.garland true면 금 구슬 줄과 보석을 두릅니다
+ */
+export function tintBauble(
+  radius: number,
+  look: { pattern?: TintPattern; ribbon?: "cream" | "gold"; garland?: boolean } = {},
+): THREE.BufferGeometry {
+  const { pattern } = look;
+  const pictured = pattern && pattern !== "dots" && pattern !== "stripes";
+  const merged = mergeGeometries([
+    piece(new THREE.SphereGeometry(1, 36, 24, -Math.PI / 2, Math.PI * 2), "#ffffff", mat([0, BALL_Y, 0]), {
+      gloss: pattern ? 0.9 : 0.5,
+      tint: 1,
+      uv: pictured ? sphereUV(pattern) : undefined,
+    }),
+    cap(),
+    ring(),
+    ...(pattern === "dots" ? polkaDots() : pattern === "stripes" ? stripeBands() : []),
+    ...(look.ribbon ? [...foliage(77), ...bigBow(RIBBONS[look.ribbon])] : []),
+    ...(look.garland ? garland() : []),
   ]);
   merged.applyMatrix4(new THREE.Matrix4().makeScale(radius, radius, radius));
   return merged;

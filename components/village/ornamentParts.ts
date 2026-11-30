@@ -6,6 +6,8 @@
 //   - color            : 꼭짓점 색 (재질의 vertexColors)
 //   - uv               : "무늬 그림(아틀라스)의 어느 곳을 붙일지" 좌표. 무늬 없는 부품은 아틀라스의 흰 칸을 가리켜서 꼭짓점 색 그대로 나옵니다
 //   - gloss            : 윤기 정도(0 = 윤기 없음). 재질 셰이더가 읽어서 가짜 반짝임을 더합니다 (진짜 조명이 아니라 계산으로 만든 하이라이트)
+//   - tint             : "주민이 고른 색"을 얼마나 입힐지(0 = 안 입힘, 1 = 그 색 그대로). 색을 모양에 굽지 않고 그릴 때 입혀서,
+//                        색이 달라도 모양은 하나만 만들어 같이 씁니다 (11.30, 메모리 절약). 색은 InstancedMesh 의 instanceColor 로 넘깁니다
 
 import * as THREE from "three";
 import { WHITE_UV } from "./ornamentAtlas";
@@ -41,6 +43,11 @@ export type PieceOptions = {
    * 안 주면 모든 꼭짓점이 아틀라스의 흰 칸을 가리킵니다 (= 꼭짓점 색 그대로)
    */
   uv?: (u: number, v: number) => [number, number];
+  /**
+   * 주민이 고른 색을 입힐 정도 (0~1). 면의 위치를 받아 정하는 함수도 됩니다(줄무늬처럼 한 부품 안에서 섞일 때).
+   * 색을 입히는 부품은 color 를 흰색(또는 회색 명암)으로 주세요. 화면에는 "color × 고른 색"으로 나옵니다. 안 주면 0
+   */
+  tint?: number | ((p: THREE.Vector3) => number);
 };
 
 /**
@@ -62,19 +69,21 @@ export function piece(
   const colors = new Float32Array(pos.count * 3);
   const uvs = new Float32Array(pos.count * 2);
   const gloss = new Float32Array(pos.count).fill(options.gloss ?? 0);
+  const tint = new Float32Array(pos.count).fill(typeof options.tint === "number" ? options.tint : 0);
   const srcUv = g.getAttribute("uv");
   const c = new THREE.Color();
   const center = new THREE.Vector3();
   const v = new THREE.Vector3();
+  const tintAt = typeof options.tint === "function" ? options.tint : null;
   for (let i = 0; i < pos.count; i += 3) {
-    if (typeof color === "function") {
-      // 삼각형의 가운데 점으로 색을 정합니다
+    if (typeof color === "function" || tintAt) {
+      // 삼각형의 가운데 점으로 색(과 색 입힘 정도)을 정합니다
       center.set(0, 0, 0);
       for (let k = 0; k < 3; k++) center.add(v.fromBufferAttribute(pos, i + k));
-      c.set(color(center.multiplyScalar(1 / 3)));
-    } else {
-      c.set(color);
+      center.multiplyScalar(1 / 3);
     }
+    c.set(typeof color === "function" ? color(center) : color);
+    if (tintAt) tint.fill(tintAt(center), i, i + 3);
     for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
   }
   for (let i = 0; i < pos.count; i++) {
@@ -86,6 +95,7 @@ export function piece(
   g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   g.setAttribute("gloss", new THREE.BufferAttribute(gloss, 1));
+  g.setAttribute("tint", new THREE.BufferAttribute(tint, 1));
   if (matrix) g.applyMatrix4(matrix);
   return g;
 }
