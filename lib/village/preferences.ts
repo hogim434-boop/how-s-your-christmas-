@@ -4,7 +4,8 @@
 
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/messages";
 import { SKY_MODES, type SkyMode } from "./theme";
-import { readStorage, writeStorage } from "@/lib/storage";
+import { readStorage, readStorageJson, writeStorage } from "@/lib/storage";
+import { parseSeen, type Seen } from "./revisit";
 
 const LOCALE_KEY = "hyc.locale";
 const SKY_KEY = "hyc.sky";
@@ -56,4 +57,18 @@ export function loadMenuHintSeen(): boolean {
 
 export function saveMenuHintSeen() {
   writeStorage(MENU_HINT_KEY, "1");
+}
+
+// ── 재방문 배너 (Task 020): 이 마을에서 "지금까지 본 것"을 기억합니다 ──
+// 💡 마을마다 따로 기억합니다(키 끝에 마을 번호). 이 브라우저에만 남으므로, 다른 기기나 다른 브라우저
+//    (예: LINE 안에서 열 때와 사파리에서 열 때)에서는 서로 모릅니다.
+const seenKey = (villageId: string) => `hyc.seen.${villageId}`;
+
+/** 저장해 둔 "본 것". 없거나 깨져 있으면 null (= 이 기기에서는 처음) */
+export function loadSeen(villageId: string): Seen | null {
+  return parseSeen(readStorageJson(seenKey(villageId)));
+}
+
+export function saveSeen(villageId: string, seen: Seen) {
+  writeStorage(seenKey(villageId), JSON.stringify(seen));
 }

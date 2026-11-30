@@ -24,11 +24,13 @@ interface LoadingCoverProps {
   label: string;
   /** 지금 하늘 (아침 / 밤). 덮개 바탕색을 하늘색과 맞춰, 걷힐 때 색이 튀지 않게 합니다 */
   sky: SkyMode;
+  /** 덮개가 완전히 걷힌 순간에 한 번 불립니다 (없어도 됨). 예: 걷힌 뒤에야 보여 줄 배너의 시작 신호 */
+  onGone?: () => void;
 }
 
 type Stage = "loading" | "fading" | "gone";
 
-export function LoadingCover({ label, sky }: LoadingCoverProps) {
+export function LoadingCover({ label, sky, onGone }: LoadingCoverProps) {
   // active: 지금 파일을 받는 중인지 / progress: 0~100 (받은 개수 ÷ 받을 개수)
   const { active, progress } = useProgress();
   const [stage, setStage] = useState<Stage>("loading");
@@ -44,9 +46,12 @@ export function LoadingCover({ label, sky }: LoadingCoverProps) {
   // 흐려지는 움직임이 끝나면 화면에서 완전히 뺍니다 (터치를 막지 않게)
   useEffect(() => {
     if (stage !== "fading") return;
-    const timer = setTimeout(() => setStage("gone"), FADE_MS);
+    const timer = setTimeout(() => {
+      setStage("gone");
+      onGone?.();
+    }, FADE_MS);
     return () => clearTimeout(timer);
-  }, [stage]);
+  }, [stage, onGone]);
 
   if (stage === "gone") return null;
 

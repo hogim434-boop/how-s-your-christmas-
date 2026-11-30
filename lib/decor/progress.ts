@@ -74,6 +74,7 @@ export function isStarAttached(level: number): boolean {
  * "새로운 장식이 달렸어요" 알림을 보낼지 정합니다.
  * 지금까지 가장 높았던 단계(Village.max_decor_level)를 넘었을 때만 보냅니다.
  * 장식이 빠졌다가 같은 단계로 돌아올 때 알림이 반복되지 않게 하기 위해서입니다. (PRD 가정 3)
+ * 💡 메시지 알림은 보류했고(11.30), 지금은 앱 안 배너가 씁니다: 이 브라우저가 기억한 "가장 높게 본 단계"와 비교합니다 (lib/village/revisit.ts)
  */
 export function shouldNotifyNewOrnament(currentLevel: number, maxReachedLevel: number): boolean {
   return currentLevel > maxReachedLevel;
