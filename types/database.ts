@@ -358,6 +358,10 @@ export type Database = {
           resident_count: number
         }[]
       }
+      set_ornament_design: {
+        Args: { p_color: string; p_kind: string; p_pick2: number; p_pick3: number; p_pick4: number; p_slot: number; p_village: string }
+        Returns: undefined
+      }
       received_letters_locked: {
         Args: { p_village: string }
         Returns: {
@@ -370,6 +374,17 @@ export type Database = {
         Returns: {
           kind: string
           name: string
+        }[]
+      }
+      village_ornaments: {
+        Args: { p_village: string }
+        Returns: {
+          color: string
+          kind: string
+          pick2: number
+          pick3: number
+          pick4: number
+          slot: number
         }[]
       }
       village_progress: {
