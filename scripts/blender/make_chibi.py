@@ -415,16 +415,124 @@ def build_head(parent, kind, face_image):
     return finish("HeadSkin", bm, make_material("Face", image=face_image), parent)
 
 
-# 머리 모양 목록 (시안). 앱에는 여자 lob(긴 단발)·남자 zigzag(톱니 앞머리)가 들어 있습니다
-# (11.29 사용자 확정. 처음에는 여자 long·남자 bowl이었다가 같은 날 다시 골라 바꿈)
+# 머리 모양 목록 (시안). 앱에는 여자 wavy(가운데 가르마 긴 물결 머리)·남자 spiky(뾰족한 앞머리)가 들어 있습니다
+# (11.30 사용자 확정, 사용자 손그림 기반. 그 전에는 여자 lob·남자 zigzag(11.29), 맨 처음은 여자 long·남자 bowl)
 HAIR_STYLES = {
-    "girl": ["twin", "bob", "long", "ponytail", "bun", "sleek", "lob", "curtain"],
-    "boy": ["part", "bowl", "crop", "center", "zigzag"],
+    "girl": ["twin", "bob", "long", "ponytail", "bun", "sleek", "lob", "curtain", "wavy", "straight", "seethrough"],
+    "boy": ["part", "bowl", "crop", "center", "zigzag", "spiky"],
 }
+# 11.30 사용자 손그림으로 만든 모양 (같은 날 확정, 앱에 들어감):
+#  - 여자 wavy : 가운데 가르마로 이마가 양파 모양으로 드러나고, 풍성한 긴 머리가 물결치며 허리께까지 내려옴
+#  - 남자 spiky: 길이가 제각각인 뾰족한 앞머리 가닥. 눈 위쪽 두 곳이 깊게 파여 이마가 보이고, 귀 앞으로 옆머리가 내려옴
+# spiky 앞머리의 꺾이는 점: (세로줄 번호, 머리 중심에서 잰 높이). 세로줄 하나가 2.8125도이고 0번이 얼굴 정면입니다.
+# 💡 꺾이는 점을 세로줄 번호로 적는 까닭: 뾰족한 끝이 정확히 점 위에 와야 끝이 뭉개지지 않습니다
+SPIKY_BANG = [
+    (-25, -0.04), (-23, -0.125), (-14, -0.01), (-12, -0.05), (-8, 0.078), (-3, -0.06), (-1, -0.02),
+    (2, -0.066), (7, 0.053), (11, -0.03), (13, -0.005), (17, -0.075), (19, -0.04), (22, -0.105), (25, -0.04),
+]
+WAVY_END = 0.25  # wavy 뒷머리 끝 높이 (허리께)
+# ---- 시스루 앞머리 (seethrough, 11.30 사용자 참고 그림 "기본컷 스트레이트컷"을 분석해 옮긴 것) ----
+# 참고 그림에서 읽은 것
+#  1) 가르마 점이 정수리 앞쪽, 가운데에서 살짝 왼쪽(화면 기준)에 있고 모든 가닥이 거기서 부채꼴로 퍼집니다
+#  2) 가닥은 곧지 않고 휩니다: 위에서는 가파르게 내려오다 끝으로 갈수록 바깥으로 쓸려 나갑니다
+#  3) 가닥마다 굵기·길이가 다르고 끝이 뾰족합니다. 가닥 사이로 이마가 보입니다 (이것이 "시스루")
+#  4) 오른쪽으로 여섯 가닥이 촘촘히 쓸려 가고(귀 쪽으로 갈수록 조금씩 길어짐),
+#     왼쪽은 가는 가닥 하나 + 귀 위까지 길게 쓸어 넘긴 굵은 옆머리 한 줄기입니다. 그래서 가르마 바로 아래가 가장 크게 트입니다
+#  5) 옆머리는 귀 뒤로 넘어가 귀가 드러납니다
+# 💡 한 장짜리 껍데기는 "방향마다 끝 높이 하나"만 정할 수 있어서 비스듬히 휘는 가닥과 그 사이 틈을 만들 수 없습니다.
+#    그래서 이마를 연 껍데기 위에, 가닥을 하나씩 따로 만들어 얹습니다.
+# 좌표는 "정면에서 본 그림" 기준입니다: x는 화면 오른쪽이 +, 높이는 머리 중심(HEAD_Z)에서 잰 값
+SEE_PART = (-0.03, 0.235)  # 가르마 점
+SEE_PART_PHI = math.radians(-5.625)  # 껍데기 이마선의 꼭대기가 오는 방향 (세로줄 2칸 왼쪽)
+# (끝 x, 끝 높이, 가장 굵은 곳의 반너비, 휘는 모양 (가로 비율, 세로 비율), 뿌리 벌림)
+#  - 뿌리 벌림 0   : 가르마 점에서 바로 시작 (이마선을 따라 귀로 넘어가는 양쪽 옆머리)
+#  - 뿌리 벌림 0.5 : 가르마 점과 끝점의 중간쯤 위에서 시작 → 가닥들이 나란히 내려와, 사이 틈이 길쭉한 줄 모양이 됩니다
+#    (참고 그림에서도 이마 위쪽에서 이미 가닥의 뿌리가 옆으로 벌어져 있습니다. 전부 한 점에서 시작하면
+#     머리가 큰 캐릭터에서는 햇살처럼 퍼져서 앞머리로 보이지 않았습니다)
+SEE_LOCKS = [
+    (-0.268, 0.014, 0.030, (0.13, 0.80), 0.0),  # 왼쪽 귀 위로 쓸어 넘긴 굵은 옆머리 (귀 앞에서 거의 눕습니다)
+    (-0.105, 0.012, 0.016, (0.25, 0.60), 0.5),  # 왼쪽 이마의 가는 가닥
+    (-0.012, 0.016, 0.0185, (0.25, 0.60), 0.5),  # 가르마 바로 오른쪽의 짧은 가닥
+    (0.050, 0.004, 0.015, (0.25, 0.60), 0.5),
+    (0.092, 0.010, 0.0136, (0.25, 0.60), 0.5),
+    (0.150, 0.004, 0.015, (0.25, 0.60), 0.5),
+    (0.198, -0.002, 0.0125, (0.25, 0.60), 0.5),
+    (0.262, 0.008, 0.022, (0.30, 0.72), 0.0),  # 오른쪽 귀 위로 넘어가는 옆머리 (껍데기 이마선을 덮습니다)
+]
+
+
+def see_hairline(phi):
+    """seethrough 껍데기의 이마선 높이: 가르마 점에서 양쪽 귀 위로 커튼처럼 내려갑니다"""
+    span = math.radians(80)
+    side = span - SEE_PART_PHI if phi >= SEE_PART_PHI else span + SEE_PART_PHI
+    t = min(1.0, abs(phi - SEE_PART_PHI) / side)
+    return HEAD_Z + 0.03 + 0.12 * (1 - t) ** 1.7
+
+
+def add_see_locks(bm, hx, hy, hz):
+    """
+    시스루 앞머리 가닥을 만듭니다.
+    가닥 하나 = 가르마 점에서 끝점까지 휘어 가는 길(정면 그림 위의 곡선)을 따라 놓은, 가운데가 도톰한 띠.
+    띠의 양쪽 가장자리는 피부(또는 껍데기) 속에 살짝 묻고 가운데만 솟게 해서, 어느 쪽에서 봐도 밑이 비어 보이지 않습니다.
+    """
+    centre = Vector((0, 0.01, HEAD_Z))  # 껍데기의 중심
+
+    def on_shell(x, h, lift):
+        """정면 그림의 (x, 높이)를 껍데기 앞면 위의 점으로 옮기고, 중심에서 lift배 만큼 밀어냅니다 (1 = 껍데기 표면)"""
+        inside = max(1e-4, 1 - (x / hx) ** 2 - (h / hz) ** 2)
+        surface = Vector((x, 0.01 - hy * math.sqrt(inside), HEAD_Z + h))
+        return centre + (surface - centre) * lift
+
+    steps, across = 16, (-1.0, -0.55, 0.0, 0.55, 1.0)
+    for tip_x, tip_h, half, (bend_x, bend_h), spread in SEE_LOCKS:
+        tip = Vector((tip_x, tip_h))
+        # 뿌리: 가르마 점에서 끝점 쪽으로 spread만큼 옮긴 자리. 옆으로 갈수록 정수리 곡면을 따라 조금 낮아집니다
+        root_x = SEE_PART[0] + spread * (tip_x - SEE_PART[0])
+        root = Vector((root_x, SEE_PART[1] - 1.6 * (root_x - SEE_PART[0]) ** 2))
+        grow = 0.72 if spread == 0 else 0.5  # 굵기가 다 차는 지점 (나란한 가닥은 일찍 굵어져 띠처럼 보이게)
+        ctrl = Vector((root.x + bend_x * (tip.x - root.x), root.y + bend_h * (tip.y - root.y)))
+        rings = []
+        for i in range(steps + 1):
+            s = i / steps
+            point = (1 - s) ** 2 * root + 2 * s * (1 - s) * ctrl + s**2 * tip  # 휘는 길 위의 점
+            along = (2 * (1 - s) * (ctrl - root) + 2 * s * (tip - ctrl)).normalized()  # 길의 방향
+            sideways = Vector((-along.y, along.x))  # 길에 직각인 방향 (띠의 너비 방향)
+            # 굵기: 부채살처럼 가르마에서 멀어질수록 넓어지다가, 마지막 4분의 1에서 뾰족하게 모입니다
+            width = half * min(1.0, s / grow) * max(0.0, 1 - max(0.0, (s - 0.72) / 0.28) ** 2) ** 0.9
+            # 가운데가 솟는 높이: 정수리 위에서는 살짝만(껍데기에 결처럼 보임), 이마로 내려오면서 도톰해집니다
+            crest = 1.006 + 0.026 * smooth(0.15, 0.6, s)
+            if width < 1e-6:
+                # 양 끝(가르마 점·가닥 끝)은 점 하나로 모읍니다
+                rings.append([bm.verts.new(on_shell(point.x, point.y, 0.99))])
+                continue
+            ring = []
+            for u in across:
+                p = point + sideways * (width * u)
+                ring.append(bm.verts.new(on_shell(p.x, p.y, 0.93 + (crest - 0.93) * (1 - u * u))))
+            rings.append(ring)
+        # 💡 밑면까지 막아 "닫힌 덩어리"로 만듭니다. 열려 있으면 머리카락 두께 넣기(SOLIDIFY)가
+        #    가닥 가장자리에도 테두리를 세워서, 가닥 끝에 네모난 조각이 튀어나옵니다
+        for a, b in zip(rings, rings[1:]):
+            if len(a) == 1 and len(b) == 1:
+                continue
+            if len(a) == 1:
+                for j in range(len(b) - 1):
+                    bm.faces.new((a[0], b[j + 1], b[j]))
+                bm.faces.new((a[0], b[0], b[-1]))
+            elif len(b) == 1:
+                for j in range(len(a) - 1):
+                    bm.faces.new((a[j], a[j + 1], b[0]))
+                bm.faces.new((a[-1], a[0], b[0]))
+            else:
+                for j in range(len(across) - 1):
+                    bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+                bm.faces.new((a[-1], a[0], b[0], b[-1]))
+
+
 # 이번에 만들 머리 모양: --hair-girl 이름, --hair-boy 이름 으로 바꿀 수 있습니다
 HAIR = {
-    "girl": ARGS[ARGS.index("--hair-girl") + 1] if "--hair-girl" in ARGS else "lob",
-    "boy": ARGS[ARGS.index("--hair-boy") + 1] if "--hair-boy" in ARGS else "zigzag",
+    "girl": ARGS[ARGS.index("--hair-girl") + 1] if "--hair-girl" in ARGS else "wavy",
+    "boy": ARGS[ARGS.index("--hair-boy") + 1] if "--hair-boy" in ARGS else "spiky",
 }
 
 
@@ -437,6 +545,8 @@ def build_hair(parent, kind, material):
     style = HAIR[kind]
     seg, rows = 128, 26
     hx, hz = RX * 1.08, RZ * (1.11 if kind == "girl" else 1.15)  # 남자는 정수리를 조금 더 봉긋하게
+    if style == "wavy":  # 풍성한 머리: 머리통보다 훨씬 큰 껍데기
+        hx, hz = RX * 1.13, RZ * 1.22  # 가로는 머리통에 더 가깝게 (처음 1.19는 얼굴 옆이 붕 떠 보였습니다)
     z_top = HEAD_Z + hz
     chin = HEAD_Z - RZ + 0.005  # 턱선 높이
 
@@ -458,7 +568,37 @@ def build_hair(parent, kind, material):
                 # 이마를 가볍게 덮고, 가운데가 살짝 갈라진 아치 모양
                 part = max(0.0, 1 - a / math.radians(7))  # 가운데 가르마의 작은 틈
                 bang = HEAD_Z + 0.07 + 0.035 * part - 0.055 * min(1.0, a / math.radians(56)) ** 1.6
-            if style == "sleek":  # 매끈한 단발: 턱선 바로 위에서 가지런히 끝남
+            if style == "seethrough":
+                # 이마를 커튼 모양으로 연 껍데기 (가닥은 add_see_locks가 따로 얹습니다). 귀는 드러나고 뒤는 곧게 내려옵니다
+                fringe = see_hairline(phi)
+                long_back = smooth(math.radians(98), math.radians(112), a)
+                return fringe + (WAVY_END + 0.02 - fringe) * long_back
+            if style == "straight":
+                # 기본 스트레이트컷 (11.30 사용자 참고 그림): 눈썹을 덮는 일자 앞머리 + 귀 뒤로 넘겨 곧게 떨어지는 긴 생머리
+                #  - 앞머리: 눈썹 높이에서 가지런히 끝나고, 가는 가닥 사이로 얕은 틈만 보입니다
+                #  - 옆: 머리카락을 귀 뒤로 넘겨서 귀가 드러납니다 (귀 위에서 끝남)
+                #  - 뒤: 귀 바로 뒤부터 허리께까지 곧게 내려옵니다
+                x = turn * seg / 6  # 가닥 하나가 세로줄 6칸
+                strand = 1 - abs(2 * (x - math.floor(x)) - 1)  # 0 = 가닥 사이 틈, 1 = 가닥 끝
+                # 앞머리는 눈썹을 덮고 눈 바로 위에서 끝납니다. 귀 쪽으로 가면서 귀 위 높이로 살짝 올라가 귀를 드러냅니다
+                over_ear = smooth(math.radians(58), math.radians(92), a)
+                fringe = HEAD_Z - 0.004 - 0.006 * strand * (1 - over_ear) + 0.034 * over_ear
+                long_back = smooth(math.radians(98), math.radians(112), a)
+                return fringe + (WAVY_END + 0.02 - fringe) * long_back
+            if style == "wavy":
+                # 가운데 가르마에서 갈라져 볼까지 내려오는 앞머리 (이마가 양파 모양으로 드러남)
+                # (11.30 사용자 결정: 처음 만든 풍성한 모양으로 되돌리고, 앞머리만 손그림처럼 볼륨 있게)
+                # 이마가 "호리병" 모양으로 드러납니다: 가르마 아래로 좁은 목이 곧게 내려오다가, 양옆으로 비스듬히 벌어져 볼에 닿습니다
+                edge = math.radians(62)
+                # 가르마 자리(11.30 고침): 실제 가운데 가르마처럼 양쪽 머리가 한 점에서 만나 뾰족하게 모였다가
+                # 매끈한 곡선으로 벌어집니다. 처음에는 목 부분을 따로 그려서 위가 네모나게 각지고 꺾인 자국이 보였습니다
+                bang = HEAD_Z + 0.172 - 0.257 * min(1.0, a / edge) ** 0.55
+                front = 1.0 if a <= edge else 0.0
+                # 옆머리는 어깨 위에서 끝나고(팔과 겹치지 않게), 뒤로 갈수록 허리께까지 길어집니다
+                shoulder = HEAD_Z - 0.085 - (HEAD_Z - 0.085 - (chin + 0.02)) * smooth(edge, math.radians(84), a)
+                grow = smooth(math.radians(88), math.radians(110), a)
+                side = shoulder + (WAVY_END + 0.012 * math.sin(phi * 9) - shoulder) * grow
+            elif style == "sleek":  # 매끈한 단발: 턱선 바로 위에서 가지런히 끝남
                 side = chin + 0.015
             elif style == "lob":  # 긴 단발: 턱 아래, 어깨에 닿을 듯한 길이
                 side = chin - 0.045 - 0.015 * back
@@ -485,6 +625,16 @@ def build_hair(parent, kind, material):
                 behind_ear = smooth(math.radians(92), math.radians(128), a)
                 nape = smooth(math.radians(128), math.radians(180), a)
                 side = HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
+            elif style == "spiky":
+                # 손그림의 꺾이는 점들을 곧은 선으로 이어 뾰족한 가닥을 만듭니다
+                col = turn * seg
+                if abs(col) <= 25:
+                    for (c0, h0), (c1, h1) in zip(SPIKY_BANG, SPIKY_BANG[1:]):
+                        if c0 <= col <= c1:
+                            return HEAD_Z + h0 + (h1 - h0) * (col - c0) / (c1 - c0)
+                behind_ear = smooth(math.radians(92), math.radians(128), a)
+                nape = smooth(math.radians(128), math.radians(180), a)
+                return HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
             elif style == "bowl":  # 덮은 머리: 눈썹 위까지 고르게 내려온 앞머리
                 bang = HEAD_Z + 0.088 - 0.02 * locks(turn * 8.4 + 0.5) - 0.012 * sweep**2
             elif style == "crop":  # 짧은 머리: 이마가 드러나고 옆도 귀 위까지
@@ -508,11 +658,25 @@ def build_hair(parent, kind, material):
         if style == "lob":  # 볼 옆에서 살짝 부풀고 끝이 목 쪽으로 말립니다
             t = min(1.0, d / (HEAD_Z - chin + 0.06))
             return 1 + 0.04 * math.sin(math.pi * t) - 0.17 * t**3
-        if style in ("long", "curtain"):  # 곧게 떨어집니다
+        if style in ("long", "curtain", "straight", "seethrough"):  # 곧게 떨어집니다
             return 1 - 0.1 * min(1.0, d / 0.33) ** 2
-        if style == "zigzag":  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
+        if style in ("zigzag", "spiky"):  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
             return math.sqrt(max(0.0, 1 - (d / (RZ * 1.1)) ** 2))
         return 1 - 0.13 * min(1.0, d / 0.175) ** 2  # 머리에 붙어 내려갑니다
+
+    def volume(z, phi):
+        """wavy 전용: 머리 중심 아래에서 옆·뒤로 얼마나 부푸는지 (1 = 그대로). 물결도 여기서 넣습니다"""
+        if style != "wavy" or z >= HEAD_Z:
+            return 1.0
+        a = abs(phi)
+        t = min(1.0, (HEAD_Z - z) / (HEAD_Z - WAVY_END))  # 0 = 머리 중심 높이, 1 = 머리카락 끝
+        weight = 0.3 + 0.7 * smooth(math.radians(50), math.radians(95), a)  # 얼굴 앞쪽은 덜 부풉니다
+        # (11.30 "가오리 같다"는 피드백으로 옆으로 퍼지는 양을 절반 아래로 줄임. 처음 값은 0.15 + 0.13)
+        amount = 0.06 + 0.05 * math.sin(a) ** 2  # 옆이 가장 풍성하고 뒤통수 쪽은 조금 덜
+        # 머리 중심 높이에서는 0에서 시작해(위쪽 껍데기와 매끈하게 이어짐) 어깨께에서 가장 부풀고 끝으로 갈수록 모입니다
+        bulge = amount * weight * math.sin(math.pi * t**0.8)
+        wave = 0.022 * t * math.sin(t * 15 + 3 * phi)  # 아래로 갈수록 커지는 물결
+        return 1 + bulge + wave - 0.1 * t**2
 
     bm = bmesh.new()
     top = bm.verts.new((0, 0.01, z_top))
@@ -526,6 +690,14 @@ def build_hair(parent, kind, material):
         for j in range(1, rows + 1):
             z = z_top - (z_top - z_end) * (1 - math.cos(j / rows * math.pi / 2))
             r = math.sqrt(max(0.0, 1 - ((z - HEAD_Z) / hz) ** 2)) if z >= HEAD_Z else radius(z)
+            if style == "wavy" and z < HEAD_Z:
+                r = volume(z, phi)
+            if style == "wavy":
+                # 앞머리 볼륨: 가르마 양옆(정면에서 35도쯤)의 머리카락을 바깥으로 도톰하게 부풀립니다. 가르마 자리는 그대로라 골이 집니다
+                a = abs(phi)
+                # (sin을 1.5제곱: 가르마 바로 옆에서는 천천히 부풀어, 가르마가 깊게 패인 주름처럼 보이지 않습니다)
+                puff = math.sin(math.pi * min(1.0, a / math.radians(70))) ** 1.5 * smooth(-0.12, 0.02, z - HEAD_Z)
+                r *= 1 + 0.075 * puff
             col.append(bm.verts.new((dx * hx * r, 0.01 + dy * hy * r, z)))
         cols.append(col)
     for k in range(seg):
@@ -533,6 +705,15 @@ def build_hair(parent, kind, material):
         bm.faces.new((top, a[0], b[0]))
         for j in range(rows - 1):
             bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+    if style == "seethrough":
+        add_see_locks(bm, hx, RY * 1.08, hz)
+    if style == "wavy":
+        # 정수리 볼륨: 가르마 양옆을 봉긋하게 올리고 한가운데는 눌러, 위에서 봐도 두 갈래로 부푼 모양이 되게 합니다
+        for v in bm.verts:
+            if v.co.z > HEAD_Z + 0.05 and v.co.y < 0.14:
+                fade = smooth(0.14, 0.0, v.co.y) * smooth(0.05, 0.2, v.co.z - HEAD_Z)  # 뒤통수·아래쪽으로 갈수록 사라집니다
+                # 양옆은 완만하게 봉긋, 가르마는 얕고 가는 선으로만 (깊게 파면 머리가 둘로 쪼개진 것처럼 보입니다)
+                v.co.z += fade * (0.016 * math.sin(math.pi * min(1.0, abs(v.co.x) / 0.22)) ** 1.5 - 0.005 * math.exp(-((v.co.x / 0.016) ** 2)))
     if style == "twin":
         # 귀 뒤로 낮게 묶은 양 갈래 머리 (통통한 물방울 모양)
         for sgn in (-1, 1):
@@ -1054,12 +1235,33 @@ def build_thumbs(folder):
 
 
 # ---- 실행 --------------------------------------------------------------------
-if "--hairs" in ARGS:
+if "--blend" in ARGS:
+    # 확인용 Blender 파일: 여자·남자를 나란히 세워 저장합니다 (Blender에서 직접 돌려 보는 용도, 앱 파일은 안 건드림)
+    blend_path = os.path.abspath(ARGS[ARGS.index("--blend") + 1])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for blend_kind, blend_x in (("girl", -0.45), ("boy", 0.45)):
+        before = set(bpy.data.objects)
+        build_character(blend_kind)
+        for obj in set(bpy.data.objects) - before:
+            if obj.parent is None:
+                obj.location.x = blend_x
+                obj.name = f"Chibi_{blend_kind}_{HAIR[blend_kind]}"
+    # 파일을 열자마자 색이 보이게, 3D 화면을 "재질 미리보기"로 맞춰 둡니다
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "VIEW_3D":
+                    space.shading.type = "MATERIAL"
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    print("저장:", blend_path)
+elif "--hairs" in ARGS:
     # 머리 모양 시안: 모양마다 앞·비스듬히·옆·뒤 모습을 뽑습니다
     hair_dir = os.path.abspath(ARGS[ARGS.index("--hairs") + 1])
     os.makedirs(hair_dir, exist_ok=True)
     for hair_kind, hair_styles in HAIR_STYLES.items():
         for hair_style in hair_styles:
+            if "--only" in ARGS and hair_style not in ARGS[ARGS.index("--only") + 1].split(","):
+                continue  # --only wavy,spiky 처럼 주면 그 모양만 뽑습니다
             HAIR[hair_kind] = hair_style
             bpy.ops.wm.read_factory_settings(use_empty=True)
             build_character(hair_kind)
