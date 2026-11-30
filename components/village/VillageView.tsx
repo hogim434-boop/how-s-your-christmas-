@@ -23,7 +23,8 @@ import { LoadingCover } from "./hud/LoadingCover";
 import { TopBar } from "./hud/TopBar";
 import { BottomBar } from "./hud/BottomBar";
 import { DevLevelBar } from "./hud/DevLevelBar";
-import { LevelUpCard } from "./hud/LevelUpCard";
+import { LevelUpEffect } from "./hud/LevelUpEffect";
+import { RevisitBanner } from "./hud/RevisitBanner";
 import { GaugePanel } from "./hud/GaugePanel";
 import { blinkStage } from "./reveal";
 import { isReached } from "@/lib/decor/gauge";
@@ -69,7 +70,12 @@ import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import { getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { loadIntroSeen, loadLocale, loadMenuHintSeen, loadSky, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSky } from "@/lib/village/preferences";
+import { loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
+import { nextSeen, revisitBanner } from "@/lib/village/revisit";
+import { fetchDesigns, saveDesign } from "@/lib/decor/ornamentStore";
+import { ORNAMENT_LEVELS, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
+
+import { OrnamentEditSheet } from "./hud/OrnamentEditSheet";
 import { SKY_THEMES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
 
 interface VillageViewProps {
@@ -109,6 +115,8 @@ type OverlayState =
   | { kind: "gauge" }
   // 마을 목록 (F017): 내가 들어간 마을들을 보고 다른 마을로 이동
   | { kind: "villages" }
+  // 트리 장식 바꾸기: 트리 전체 보기에서 누른 장식의 자리 번호 (Task 027)
+  | { kind: "ornament"; slot: number }
   | { kind: "howto" };
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk }: VillageViewProps) {
@@ -155,14 +163,27 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const decorLevel = level ?? (realVillage && !options.dev ? computeDecorLevel(doneCount, required) : devLevel);
   // 진행률(%): 진짜 마을은 편지 수로 계산, 연습용 마을은 장식 단계 × 10
   const percent = realVillage && !options.dev ? progressPercent(doneCount, required) : decorLevel * 10;
+  // 트리 장식: 마을 단계에 따라 자동으로 달리고, 주민이 바꾼 자리는 바꾼 디자인으로 그립니다.
+  // 연습용 마을에서는 바꾼 디자인을 이 화면에만 기억합니다 (새로고침하면 처음으로)
+  const [ornamentDesigns, setOrnamentDesigns] = useState(village.ornamentDesigns);
+  const treeOrnaments = useMemo(() => buildTreeOrnaments(decorLevel, ornamentDesigns), [decorLevel, ornamentDesigns]);
+  // 장식 바꾸기 창에서 고르는 중인 모습 (저장 전). 트리에 미리 보여 주고, 바꾸지 않고 닫으면 버립니다
+  const [ornamentDraft, setOrnamentDraft] = useState<{ slot: number; design: OrnamentDesign } | null>(null);
   const isTreeView = treeView ?? treeViewState;
 
   // 겹침 창과 안내 메시지(토스트)
   // ?customize=1로 들어오면(입주 직후 흐름) 꾸미기 창을 바로 엽니다
   // (닉네임은 마을을 만들 때·초대받아 들어올 때 이미 정했습니다. 여기서는 메뉴에서 바꿀 때만 창이 뜹니다)
-  const [overlay, setOverlay] = useState<OverlayState>(options.customize ? { kind: "customize" } : null);
+  const [overlay, setOverlay] = useState<OverlayState>(
+    options.customize ? { kind: "customize" } : null,
+  );
   const closeOverlay = useCallback(() => setOverlay(null), []);
-  // 장식 단계가 올라간 순간: "몇 % 달성, 새 장식은 무엇"을 알려 주는 카드를 띄웁니다 (처음 들어왔을 때·내려갈 때는 띄우지 않음)
+  // 장식 바꾸기 창이 열려 있는지 (땅 누르기 처리에서 씁니다. 매번 함수를 새로 만들지 않으려고 ref에 둡니다)
+  const ornamentOpen = useRef(false);
+  useEffect(() => {
+    ornamentOpen.current = overlay?.kind === "ornament";
+  }, [overlay]);
+  // 장식 단계가 올라간 순간: "몇 % 달성, 새 장식은 무엇"을 알려 주는 글자를 띄웁니다 (처음 들어왔을 때·내려갈 때는 띄우지 않음)
   // 💡 화면을 그리는 도중에 이전 값과 비교해 상태를 맞추는 방법입니다 (React가 권하는 방식)
   const [seenDecorLevel, setSeenDecorLevel] = useState(decorLevel);
   const [levelUp, setLevelUp] = useState<{ id: number; level: number } | null>(null);
@@ -188,7 +209,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 땅을 누를 때 이 화면 전체가 아니라 캐릭터와 "누른 자리 표시"만 다시 그려집니다 → lib/village/walkStore.ts
   const [walkStore] = useState(createWalkStore);
   const handleGroundPointerDown = useCallback(
-    (point: { x: number; z: number }) => walkStore.set(point),
+    (point: { x: number; z: number }) => {
+      // 장식 바꾸기 창이 열려 있을 때 땅을 누르면: 걷지 않고 창만 닫습니다 (바꾸던 것은 취소)
+      // 💡 이 창은 뒤를 덮지 않아서 마을을 누를 수 있는데, 창을 닫으려다 캐릭터가 걸어가 버리지 않게 합니다
+      if (ornamentOpen.current) {
+        setOrnamentDraft(null);
+        setOverlay(null);
+        return;
+      }
+      walkStore.set(point);
+    },
     [walkStore],
   );
 
@@ -375,6 +405,21 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // locked = 아직 12.25 전: 받은 편지는 못 읽고, 보낸 편지는 고치거나 지울 수 있습니다
   // (?unlock=1 잠금 풀어 보기는 연습용 마을에서만 듣습니다)
   const locked = realVillage ? !lettersClosed : options.unlock ? false : isLetterLocked(now);
+
+  // 재방문 배너 (Task 020): 없는 동안 새 장식이 달렸거나 편지 잠금이 풀렸으면, 들어온 순간 한 번 알려 줍니다
+  // 💡 "들어온 순간"의 값으로 한 번만 정합니다. 들어와 있는 동안 단계가 오르는 것은 LevelUpEffect가 맡습니다
+  const [revisit, setRevisit] = useState(() => revisitBanner({ seen: loadSeen(id), level: decorLevel, unlocked: !locked }));
+  const closeRevisit = useCallback(() => setRevisit(null), []);
+  // 처음 로딩 화면이 걷혔는지. 걷힌 뒤에야 배너를 보여 줍니다 (로딩 화면 뒤에서 8초가 지나 버리지 않게)
+  // 💡 한 번 true가 되면 그대로입니다. 밤으로 바꾸거나 단계가 올라 모델을 더 받는 동안에도 배너가 깜빡이지 않습니다
+  const [entered, setEntered] = useState(false);
+  const markEntered = useCallback(() => setEntered(true), []);
+  // 들어와 있는 동안 단계가 또 오르면 그쪽이 더 새 소식이므로 배너는 접습니다 (그리는 도중에 상태를 맞추는 방식)
+  if (revisit && levelUp) setRevisit(null);
+  // 지금 본 단계를 이 브라우저에 기억해 둡니다. 다음에 들어왔을 때 이 값보다 높으면 "새 장식"입니다
+  useEffect(() => {
+    saveSeen(id, nextSeen(loadSeen(id), decorLevel, !locked));
+  }, [id, decorLevel, locked]);
   const [sentLetters, setSentLetters] = useState<SentLetter[]>(() =>
     realVillage ? realVillage.sentLetters : loadSentLetters(id, initialSentLetters(dummyVillage)),
   );
@@ -394,8 +439,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const progressCall = useRef(0);
   const refreshProgress = useCallback(async () => {
     const call = ++progressCall.current;
-    const next = await fetchProgress(village.id);
-    if (!next || call !== progressCall.current) return;
+    // 트리 장식의 디자인도 함께 다시 읽습니다 (그 사이 다른 주민이 장식을 바꿨을 수 있습니다)
+    const [next, nextDesigns] = await Promise.all([fetchProgress(village.id), fetchDesigns(village.id)]);
+    if (call !== progressCall.current) return;
+    if (nextDesigns) setOrnamentDesigns(nextDesigns);
+    if (!next) return;
     setDoneCount(next.doneCount);
     setLiveResidentCount(next.residentCount);
     setLiveCapacity(next.capacity);
@@ -464,6 +512,35 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const letterBusy = useRef(false);
   // 내가 편지를 보낸 주민 id 목록 → 우체통의 "보냄" 표시에 씁니다
   const sentTo = useMemo(() => sentLetters.map((l) => l.recipientId), [sentLetters]);
+
+  // ───── 트리 장식 바꾸기 (Task 027) ─────
+  // 트리 전체 보기에서 장식을 누르면 그 장식의 바꾸기 창을 엽니다 (다른 창이 열려 있으면 무시)
+  // 장식을 누르면 바꾸기 창을 엽니다. 바꾸기 창이 이미 열려 있으면 누른 장식으로 넘어갑니다 (다른 창이 열려 있으면 그대로)
+  const handleOrnamentPick = useCallback((slot: number) => {
+    setOverlay((prev) => (prev === null || prev.kind === "ornament" ? { kind: "ornament", slot } : prev));
+    // 다른 장식으로 넘어가면, 앞 장식에서 고르던 것은 버립니다 (그 장식은 원래 모습으로 돌아갑니다)
+    setOrnamentDraft((prev) => (prev?.slot === slot ? prev : null));
+  }, []);
+  const editingOrnament = overlay?.kind === "ornament" ? (treeOrnaments.find((o) => o.slot === overlay.slot) ?? null) : null;
+  // 창에서 고르는 중인 모습 (고른 적이 없으면 저장된 모습 그대로)
+  const draftDesign =
+    editingOrnament && ornamentDraft?.slot === editingOrnament.slot
+      ? ornamentDraft.design
+      : editingOrnament && { kind: editingOrnament.kind, color: editingOrnament.color, picks: editingOrnament.picks };
+  // 트리에 보이는 장식: 고르는 중인 장식은 고르는 모습으로 미리 보여 줍니다
+  const shownOrnaments = useMemo(
+    () =>
+      editingOrnament && ornamentDraft?.slot === editingOrnament.slot
+        ? buildTreeOrnaments(decorLevel, { ...ornamentDesigns, [ornamentDraft.slot]: ornamentDraft.design })
+        : treeOrnaments,
+    [editingOrnament, ornamentDraft, decorLevel, ornamentDesigns, treeOrnaments],
+  );
+  const handleOrnamentChange = useCallback((slot: number, design: OrnamentDesign) => setOrnamentDraft({ slot, design }), []);
+  // 바꾸지 않고 닫기: 고르던 것을 버립니다 (트리의 장식이 원래대로 돌아갑니다)
+  const closeOrnament = useCallback(() => {
+    setOrnamentDraft(null);
+    setOverlay(null);
+  }, []);
   // 이 화면에서 방금 열어 본 편지의 "처음 연 시각" (편지 번호 → 시각). 서버가 준 목록 위에 덧씌웁니다
   const [openedHere, setOpenedHere] = useState<Record<string, string>>({});
   const received = useMemo(() => {
@@ -648,6 +725,26 @@ export default function VillageView({ id, options, village: realVillage, level, 
       letterBusy.current = false;
     }
   };
+  // 장식 바꾸기: 화면을 먼저 바꾸고(기다림 없이 바로 보이게) 저장한 뒤, 접속해 있는 다른 주민의 트리도 바뀌게 알립니다
+  const handleOrnamentSave = async (slot: number, design: OrnamentDesign) => {
+    setOrnamentDesigns((prev) => ({ ...prev, [slot]: design }));
+    setOrnamentDraft(null);
+    setOverlay(null);
+    // 연습용 마을: 저장하지 않고 이 화면에서만 바뀝니다
+    if (!realVillage) {
+      showToast(t.ornamentEdited);
+      return;
+    }
+    const ok = await saveDesign(village.id, slot, design);
+    if (ok) {
+      live.announceProgress();
+      showToast(t.ornamentEdited);
+    } else {
+      // 저장하지 못했으면 데이터베이스의 값으로 되돌립니다
+      showToast(t.ornamentFailed);
+      void refreshProgress();
+    }
+  };
   // 편지 쓰기 창을 그냥 닫음: 쓰던 글이 임시 저장돼 있으면 알려 줍니다 (글이 사라지지 않았다는 안심)
   const closeWrite = () => {
     if (writeTarget && loadDraft(id, writeTarget.id)) showToast(t.letterDraftSaved);
@@ -684,6 +781,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
           mailboxSpots={mailboxSpots}
           onNearMailboxChange={setNearMailbox}
           level={decorLevel}
+          ornaments={shownOrnaments}
+          // 걷는 화면에서도, 트리 전체 보기에서도 장식을 누르면 바꾸기 창이 열립니다
+          onOrnamentPick={handleOrnamentPick}
           walkStore={walkStore}
           remoteStore={remoteStore}
           playerParts={characterParts}
@@ -711,7 +811,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       />
 
       {/* 처음 들어올 때: 모델을 다 받을 때까지 화면을 덮는 로딩 화면 (한 번 걷히면 다시 덮지 않음) */}
-      <LoadingCover label={t.villageLoading} sky={sky} />
+      <LoadingCover label={t.villageLoading} sky={sky} onGone={markEntered} />
 
       {/* 그 뒤에 모델을 더 받는 동안(장식 단계가 올라 새 모델이 필요할 때) 보이는 작은 안내 문구 */}
       {active && (
@@ -741,16 +841,43 @@ export default function VillageView({ id, options, village: realVillage, level, 
           {/* ?dev면 단계 슬라이더 (초대 카드는 없앴습니다 → 초대는 메뉴에서, 아래 메뉴 버튼 위의 말풍선이 알려 줍니다) */}
           <div className="flex flex-col gap-2 px-4">
             {options.dev && (
-              <DevLevelBar level={decorLevel} max={MAX_DECOR_LEVEL} label={t.devLevel} onChange={setDevLevel} />
+              <DevLevelBar level={decorLevel} max={MAX_DECOR_LEVEL} label={t.devLevel} names={t.decorNames} onChange={setDevLevel} />
             )}
-            {/* 단계가 올라간 순간의 안내 카드 */}
-            <LevelUpCard
+            {/* 다시 들어왔을 때의 배너: 처음 로딩 화면이 걷히고, 다른 창(첫 방문 안내 등)이 닫혀 있을 때만 보입니다 */}
+            {revisit && entered && !overlayOpen && (
+              <RevisitBanner
+                icon={revisit.kind === "unlock" ? "letter" : "ornament"}
+                text={revisit.kind === "unlock" ? t.revisitUnlock : t.revisitOrnament}
+                detail={
+                  revisit.kind === "ornament"
+                    ? // 가장 새 단계의 장식 이름. 여러 단계가 올랐으면 "외 n단계"를 붙입니다
+                      [
+                        t.decorNames[revisit.to - 1] ?? "",
+                        revisit.to - revisit.from > 1 ? t.revisitOrnamentMore.replace("{n}", String(revisit.to - revisit.from - 1)) : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
+                    : undefined
+                }
+                closeLabel={t.close}
+                onOpen={() => {
+                  // 장식 배너 → 진행률 게이지 창 / 편지 배너 → 편지함
+                  setOverlay({ kind: revisit.kind === "unlock" ? "letterbox" : "gauge" });
+                  setRevisit(null);
+                }}
+                onClose={closeRevisit}
+              />
+            )}
+            {/* 단계가 올라간 순간: 작은 폭죽과 함께 뜨는 "몇 % 달성" 글자 (말풍선 바탕 없음, 11.29 미팅 #22) */}
+            <LevelUpEffect
               data={
                 levelUp && {
                   id: levelUp.id,
                   title: t.decorLevelUpTitle.replace("{n}", String(levelUp.level * 10)),
-                  label: t.decorNewLabel,
-                  names: t.decorNames[levelUp.level - 1] ?? "",
+                  // 트리 장식이 달리는 단계(20·40·60%)는 "장식이 추가되었습니다.", 나머지는 "새 장식 + 이름" (11.30 사용자 요청)
+                  ...(ORNAMENT_LEVELS.includes(levelUp.level)
+                    ? { label: t.decorOrnamentAdded, names: "" }
+                    : { label: t.decorNewLabel, names: t.decorNames[levelUp.level - 1] ?? "" }),
                 }
               }
               onDone={clearLevelUp}
@@ -830,7 +957,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           level={decorLevel}
           percent={percent}
           names={t.decorNames}
-          labels={{ title: t.gaugeTitle, hint: t.gaugeHint, locked: t.gaugeLocked, close: t.close }}
+          labels={{ title: t.gaugeTitle, hint: t.gaugeHint, locked: t.gaugeLocked, secret: t.gaugeSecret, close: t.close }}
           onPick={pickGaugeStage}
           onClose={closeOverlay}
         />
@@ -849,6 +976,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       <Overlay open={overlay?.kind === "villages"} onClose={closeOverlay} title={t.villages}>
         <VillageListPanel items={villageItems} status={villageList.status} onSelect={selectVillage} onRetry={openVillages} />
       </Overlay>
+      <OrnamentEditSheet target={editingOrnament} design={draftDesign} onChange={handleOrnamentChange} onSave={handleOrnamentSave} onClose={closeOrnament} />
       <HowToPlay open={overlay?.kind === "howto"} onClose={closeHowTo} />
       <MenuSheet
         open={overlay?.kind === "menu"}
