@@ -844,6 +844,11 @@ def build_leg(root, side, mats, outfit):
 
     if bottom != "skirt":
         low = 0.118 if bottom == "shorts" else 0.052  # 반바지는 무릎 위, 긴바지는 발목까지
+        if bottom == "pants" and shoes == "boots":
+            # 긴바지 + 털 부츠 (11.29 미팅 #22): 바짓단이 발목까지 내려오면 부츠의 털 테두리(반지름 0.073)가
+            # 바지(반지름 0.068)를 뚫고 나와 서로 겹쳐 보입니다. 바짓단을 털 테두리 안쪽 높이에서 끝내,
+            # 바지를 부츠 안에 넣어 신은 모습으로 만듭니다.
+            low = 0.104
         bm = bmesh.new()
         add_lathe(bm, [(0.064, low), (0.068, low + 0.008), (0.068, 0.2), (0.05, 0.225)], seg=20, cx=x)
         finish(f"Leg{side}_Bottom", bm, mats("bottom"), pivot)
@@ -934,8 +939,10 @@ def render_previews(prefix, views=("front", "quarter", "side", "back"), size=(60
 LIMBS = {"ArmL": 1, "ArmR": 2, "LegL": 3, "LegR": 4}
 
 
-def depends_on(name):
-    """조각 이름 → 그 조각의 모양을 정하는 것들"""
+def depends_on(name, outfit=None):
+    """조각 이름 → 그 조각의 모양을 정하는 것들. outfit을 주면 "긴바지의 다리 자락은 신발에 따라 달라진다"까지 반영합니다"""
+    if outfit and name.endswith("_Bottom") and outfit["bottom"] == "pants":
+        return ("bottom", "shoes")  # 긴바지는 털 부츠일 때 바짓단이 짧아집니다 (build_leg)
     if name in ("HeadSkin", "Hair"):
         return ("base",)
     if name == "Neck" or name.endswith("_Skin"):
@@ -964,12 +971,13 @@ def build_kit(path):
     for kind in ("girl", "boy"):
         for top in CATALOG["top"]:
             for scarf in CATALOG["scarf"]:
-                # 하의·장갑·신발은 돌아가며 한 번씩만 만들어지면 됩니다
+                # 장갑은 돌아가며 한 번씩만 만들어지면 됩니다.
+                # 하의 × 신발은 9가지 짝이 모두 한 번씩 나오게 합니다 (긴바지 자락이 신발에 따라 달라서)
                 outfit = dict(
                     top=top, scarf=scarf,
                     bottom=CATALOG["bottom"][count % 3],
                     gloves=CATALOG["gloves"][count % 3],
-                    shoes=CATALOG["shoes"][count % 3],
+                    shoes=CATALOG["shoes"][(count // 3) % 3],
                 )
                 count += 1
                 build_character(kind, outfit)
@@ -980,7 +988,7 @@ def build_kit(path):
                 for obj in fresh:
                     if obj.type != "MESH":
                         continue
-                    when = ";".join(f"{d}={values[d]}" for d in depends_on(obj.name))
+                    when = ";".join(f"{d}={values[d]}" for d in depends_on(obj.name, outfit))
                     key = (obj.name, when)
                     if key in seen:
                         continue
