@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { ORNAMENT_COLORS } from "@/lib/decor/ornamentColors";
-import { UPGRADE_LEVELS, addedLevel, type TreeOrnament } from "@/lib/decor/treeOrnaments";
+import { TREE_TOTAL, UPGRADE_LEVELS, addedLevel, type TreeOrnament } from "@/lib/decor/treeOrnaments";
 import { HANG_OUT, TREE_SLOTS, sizeAtHeight, slotTransform } from "@/lib/village/treeSlots";
 import { softDot } from "./particles";
 import { blinkScale, emitSparkle, popScale } from "./reveal";
@@ -360,17 +360,19 @@ export function TreeOrnaments({ ornaments, onPick }: TreeOrnamentsProps) {
     <group>
       {batches.map((batch, b) => (
         <instancedMesh
-          // 개수가 바뀌면 새로 만듭니다 (묶어 그리기는 개수를 처음에 정하기 때문)
-          key={`${batch.shape}:${batch.items.length}`}
+          // ⚡ 묶음은 처음부터 장식 최대 개수(40칸)로 만들고, 그릴 개수(count)만 바꿉니다.
+          //    예전에는 개수가 바뀔 때마다 묶음을 지우고 새로 만들어서, 장식 모양을 고를 때마다 잠깐씩 끊겼습니다 (11.30)
+          key={batch.shape}
           ref={(mesh) => {
             meshes.current[b] = mesh;
           }}
-          args={[batch.geometry, upgradedMaterial(), batch.items.length]}
+          args={[batch.geometry, upgradedMaterial(), TREE_TOTAL]}
+          count={batch.items.length}
           // 장식이 트리 전체에 흩어져 있어서 "화면 밖이면 건너뛰기" 계산은 끕니다 (묶음 하나라 건너뛸 일이 거의 없음)
           frustumCulled={false}
         />
       ))}
-      <instancedMesh key={`cords:${placed.length}`} ref={cords} args={[cordGeometry, undefined, placed.length]} frustumCulled={false}>
+      <instancedMesh ref={cords} args={[cordGeometry, undefined, TREE_TOTAL]} count={placed.length} frustumCulled={false}>
         <meshStandardMaterial color={CORD.color} roughness={0.6} />
       </instancedMesh>
       <GlowPoints positions={halos} map={haloMap} size={GLOW.halo} opacity={GLOW.haloOpacity} color="#ffd98a" />
