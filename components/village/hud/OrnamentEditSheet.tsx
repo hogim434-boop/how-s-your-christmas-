@@ -22,7 +22,7 @@ import { ORNAMENT_KINDS, PICK_COUNTS } from "@/lib/decor/ornamentKinds";
 import { UPGRADE_LEVELS, patternOf, type OrnamentDesign, type OrnamentPicks, type TreeOrnament } from "@/lib/decor/treeOrnaments";
 import { UI_COLORS } from "@/lib/village/theme";
 import { stagedKey, type OrnamentStage } from "../upgradedOrnaments";
-import { OrnamentPicture, type OrnamentLook } from "./OrnamentPicture";
+import { OrnamentPicture, releasePainter, type OrnamentLook } from "./OrnamentPicture";
 
 interface OrnamentEditSheetProps {
   /** 바꿀 장식 (저장된 모습). 없으면 창이 닫혀 있습니다 */
@@ -382,6 +382,14 @@ function Dock({ target, design, onChange, onSave, onClose }: Omit<OrnamentEditSh
 }
 
 export function OrnamentEditSheet({ target, design, onChange, onSave, onClose }: OrnamentEditSheetProps) {
+  const open = Boolean(target && design);
+  // 창이 닫히면(또는 이 화면을 떠나면) 장식 그림용 3D 도화지를 끕니다 → 마을 화면만 남아 휴대폰이 덜 무거워집니다 (11.30)
+  useEffect(() => {
+    if (!open) releasePainter();
+    return () => {
+      if (open) releasePainter();
+    };
+  }, [open]);
   if (!target || !design) return null;
   return <Dock key={target.slot} target={target} design={design} onChange={onChange} onSave={onSave} onClose={onClose} />;
 }
