@@ -9,6 +9,7 @@ import type { CharacterParts, VillageKind } from "@/types/domain";
 import { DEFAULT_NAME } from "@/lib/auth/name";
 import { parseCharacterParts } from "@/lib/character/parts";
 import { computeDecorLevel, requiredCount } from "@/lib/decor/progress";
+import { toDesigns, type OrnamentDesigns, type OrnamentRow } from "@/lib/decor/treeOrnaments";
 import { toPaperKey } from "@/lib/letters/papers";
 import { toSentLetter, type ReceivedLetter, type SentLetter, type SentLetterRowData } from "@/lib/letters/types";
 
@@ -44,6 +45,8 @@ export type VillageData = {
   sentLetters: SentLetter[];
   /** 내가 받은 편지. 잠금 시각 전에는 "몇 통인지"만 알 수 있어 보낸 사람·내용이 null입니다 */
   receivedLetters: ReceivedLetter[];
+  /** 주민들이 바꾼 트리 장식의 디자인 (자리 번호 → 종류·색). 바꾸지 않은 자리는 들어 있지 않습니다 */
+  ornamentDesigns: OrnamentDesigns;
   /** 연습용 가짜 마을이면 true (데이터베이스에 저장하지 않음) */
   isDemo: boolean;
 };
@@ -67,6 +70,8 @@ export type VillageRows = {
    * 잠금 시각 전에는 데이터베이스가 번호만 돌려줍니다(보낸 사람·내용 칸이 아예 없음).
    */
   receivedLetters: { id: string; sender_id?: string; content?: string; paper?: string; opened_at?: string | null }[];
+  /** 주민들이 바꾼 트리 장식 디자인 (village_ornaments 함수의 결과). 읽지 못했으면 빈 목록 */
+  ornaments: OrnamentRow[];
 };
 
 /**
@@ -121,6 +126,7 @@ export function toVillageData(rows: VillageRows): VillageData {
       // 처음 연 시각. 잠긴 편지에는 이 칸이 아예 오지 않습니다
       openedAt: l.opened_at ?? null,
     })),
+    ornamentDesigns: toDesigns(rows.ornaments),
     isDemo: false,
   };
 }

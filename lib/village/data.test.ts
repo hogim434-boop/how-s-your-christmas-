@@ -16,6 +16,7 @@ function rows(overrides: Partial<VillageRows> = {}): VillageRows {
     lettersClosed: false,
     sentLetters: [],
     receivedLetters: [],
+    ornaments: [],
     ...overrides,
   };
 }
@@ -113,5 +114,20 @@ describe("toVillageData", () => {
     expect(toVillageData(rows({ village: couple, residents: [row("u1", "1")], doneCount: 5 })).level).toBe(0);
     expect(toVillageData(rows({ village: couple, doneCount: 5 })).kind).toBe("couple");
     expect(toVillageData(rows({ village: couple, doneCount: 5 })).level).toBe(5);
+  });
+
+  it("트리 장식: 주민들이 바꾼 디자인을 자리 번호별로 옮긴다", () => {
+    const data = toVillageData(
+      rows({
+        ornaments: [
+          { slot: 0, kind: "bauble", color: "red", pick2: 1, pick3: 0, pick4: 1 },
+          { slot: 7, kind: "cookie", color: "sky", pick2: 0, pick3: 2, pick4: 0 },
+        ],
+      }),
+    );
+    expect(data.ornamentDesigns).toEqual({
+      0: { kind: "bauble", color: "red", picks: [1, 0, 1] },
+      7: { kind: "cookie", color: "sky", picks: [0, 2, 0] },
+    });
   });
 });

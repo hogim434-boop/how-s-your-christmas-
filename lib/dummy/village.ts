@@ -65,6 +65,7 @@ export function getDummyVillage(options: { id: string; n: number; level: number 
     lettersClosed: false,
     sentLetters: [],
     receivedLetters: [],
+    ornamentDesigns: {},
     residents,
     // 나(r1) 말고, 홀수 번째 주민 몇 명에게 보낸 것으로 가정
     sentTo: residents.filter((r, i) => !r.isMe && i % 2 === 1).map((r) => r.id),

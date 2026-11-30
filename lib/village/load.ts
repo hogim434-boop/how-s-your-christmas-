@@ -18,7 +18,7 @@ export async function loadVillage(villageId: string, userId: string): Promise<Vi
   const supabase = await createClient();
 
   // 💡 Promise.all: 서로 기다릴 필요가 없는 질문들을 동시에 보내서 시간을 아낍니다
-  const [villageResult, residentsResult, progressResult, unlockResult, sentResult] = await Promise.all([
+  const [villageResult, residentsResult, progressResult, unlockResult, sentResult, ornamentsResult] = await Promise.all([
     supabase.from("villages").select("id, name, kind, invite_code, capacity").eq("id", villageId).maybeSingle(),
     supabase.from("residents").select("user_id, character_parts, joined_at, nickname").eq("village_id", villageId),
     supabase.rpc("village_progress", { p_village: villageId }),
@@ -26,6 +26,8 @@ export async function loadVillage(villageId: string, userId: string): Promise<Vi
     supabase.rpc("letter_unlock_time"),
     // 내가 이 마을에서 보낸 편지 (지운 편지는 보안 규칙이 걸러 줍니다)
     supabase.from("letters").select(SENT_LETTER_COLUMNS).eq("village_id", villageId).eq("sender_id", userId).order("created_at"),
+    // 주민들이 대왕 트리에 단 장식 (누가 달았는지는 오지 않고, 내 것인지만 옵니다)
+    supabase.rpc("village_ornaments", { p_village: villageId }),
   ]);
 
   if (villageResult.error) throw new Error(`마을을 읽지 못했습니다: ${villageResult.error.message}`);
@@ -65,5 +67,7 @@ export async function loadVillage(villageId: string, userId: string): Promise<Vi
     lettersClosed,
     sentLetters: sentResult.data,
     receivedLetters: receivedResult.data,
+    // 장식을 읽지 못해도 마을은 열립니다 (장식 없이 보임). 데이터베이스에 장식 함수를 올리기 전에 화면이 먼저 배포되어도 깨지지 않게 하는 장치입니다
+    ornaments: ornamentsResult.error ? [] : ornamentsResult.data,
   });
 }
