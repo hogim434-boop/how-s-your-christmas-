@@ -2,6 +2,7 @@
 
 // 마을의 3D 장면 전체(하늘·빛·카메라·땅·집·숲·캐릭터·장식)를 조립하는 파일입니다.
 
+import type { TreeOrnament } from "@/lib/decor/treeOrnaments";
 import { memo, Suspense, useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Ground } from "./Ground";
@@ -50,6 +51,10 @@ interface VillageSceneProps {
   mailboxLabel: (name: string) => string;
   /** 장식 단계 (0~10) */
   level: number;
+  /** 대왕 트리에 달린 장식 */
+  ornaments: readonly TreeOrnament[];
+  /** 장식을 눌렀을 때 (자리 번호). 없으면 누르기를 받지 않습니다 */
+  onOrnamentPick?: (slot: number) => void;
   /** 캐릭터가 걸어갈 목표가 담긴 보관함 (lib/village/walkStore.ts) */
   walkStore: WalkStore;
   /** 같은 마을에 접속해 있는 다른 주민들의 자리·목표 보관함 (lib/village/remoteStore.ts). 비어 있으면 아무도 그리지 않습니다 */
@@ -89,6 +94,8 @@ function VillageScene({
   sentTo,
   mailboxLabel,
   level,
+  ornaments,
+  onOrnamentPick,
   walkStore,
   remoteStore,
   playerParts,
@@ -193,7 +200,7 @@ function VillageScene({
         <MailboxWreaths slots={slots} />
 
         {/* 산타 비행(F018): 연출 기간 + 100% 달성(10단계) + 트리 전체 보기, 세 가지가 모두 맞을 때만 */}
-        <Decorations level={level} slots={slots} santaFlying={christmas && treeView && level >= 10} christmas={christmas} />
+        <Decorations level={level} slots={slots} ornaments={ornaments} onOrnamentPick={onOrnamentPick} santaFlying={christmas && treeView && level >= 10} christmas={christmas} />
         {/* 12.25 ~ 12.26: 트리 위 하늘에 "Merry Christmas" 글자 폭죽 (모든 마을) */}
         {christmas && <MerryFireworks />}
         {/* 집집마다 굴뚝 연기 (아침·밤 모두) */}

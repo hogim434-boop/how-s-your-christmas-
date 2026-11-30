@@ -5,6 +5,8 @@
 // 여기서는 "각 장식 이름 → 임시 3D 모양"만 연결합니다. (진짜 모델로 바꿀 때 이 파일의 모양만 교체)
 // level 0이면 아무것도 그리지 않아서 트리와 광장이 완전히 비어 있습니다.
 
+import type { TreeOrnament } from "@/lib/decor/treeOrnaments";
+import { TreeOrnaments } from "./TreeOrnaments";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -12,14 +14,14 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Kit } from "./Kit";
 import { SantaDoll } from "./SantaDoll";
 import { GallopingReindeer, type Gallop } from "./GallopingReindeer";
-import { hasUpgrade, upgradedGeometry, upgradedMaterial } from "./upgradedOrnaments";
+import { upgradedMaterial } from "./upgradedOrnaments";
 import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, type Reveal } from "./reveal";
 import { BULB_COLORS, BulbString, festoonBulbGeometry, stringPoint } from "./BulbString";
 import { InstancedKit, placement } from "./InstancedKit";
 import { NIGHT_GLOW, useNight } from "./nightContext";
 import { VfxFireworks } from "./VfxFireworks";
 import { softDot } from "./particles";
-import { DECOR_STAGES, giftLayout, visibleStages, type DecorKey } from "@/lib/decor/decorTable";
+import { giftLayout, visibleStages } from "@/lib/decor/decorTable";
 import {
   LAMP_TOP_Y,
   TREE_HEIGHT,
@@ -28,136 +30,9 @@ import {
   type HouseSlot,
 } from "@/lib/village/layout";
 
-// ───────── 트리에 거는 장식(오너먼트) 위치 ─────────
-// angle: 트리 둘레 방향(라디안, 0 = 카메라 쪽 정면), t: 높이 비율(0 = 바닥, 1 = 꼭대기)
-type OrnamentSlot = { angle: number; t: number };
-
-/**
- * 트리에 거는 오너먼트 종류.
- * 방울·양말·눈송이는 장식표에 이름이 있는 대표 장식이고, 나머지(초록 방울·지팡이 사탕·노란 종·쿠키)는
- * 같은 단계에 함께 나오는 짝꿍 장식입니다. 어느 단계에 나오는지는 ORNAMENT_STAGE에 적혀 있습니다.
- */
-type OrnamentKey = "red_bauble" | "yellow_bell" | "stocking" | "snowflake" | "cookie" | "green_bauble" | "candy_cane";
-
-/** 각 오너먼트가 어느 장식 단계에 나타나는지 */
-const ORNAMENT_STAGE: Record<OrnamentKey, DecorKey> = {
-  // 11.26 미팅(#21)에서 정한 순서: 2단계 방울 2종 / 4단계 양말·지팡이 사탕·노란 종 / 6단계 눈송이·쿠키
-  red_bauble: "red_bauble",
-  green_bauble: "red_bauble",
-  stocking: "stocking",
-  candy_cane: "stocking",
-  yellow_bell: "stocking",
-  snowflake: "snowflake",
-  cookie: "snowflake",
-};
-
-/**
- * 종류별 3개씩의 고정 자리.
- * 원래 5가지는 아래쪽·정면 근처에, 새로 더한 초록 방울·지팡이 사탕은 위쪽에 답니다.
- * 둘레 방향은 정면·좌우에 고르게 돌려 놓았습니다.
- */
-const ORNAMENT_SLOTS: Record<OrnamentKey, OrnamentSlot[]> = {
-  red_bauble: [
-    { angle: -0.55, t: 0.2 },
-    { angle: 0.75, t: 0.34 },
-    { angle: 2.5, t: 0.27 },
-  ],
-  yellow_bell: [
-    { angle: 0.1, t: 0.46 },
-    { angle: -1.45, t: 0.33 },
-    { angle: 1.7, t: 0.48 },
-  ],
-  stocking: [
-    { angle: -0.2, t: 0.14 },
-    { angle: 1.2, t: 0.22 },
-    { angle: -1.9, t: 0.2 },
-  ],
-  snowflake: [
-    { angle: 0.45, t: 0.52 },
-    { angle: -0.9, t: 0.5 },
-    { angle: 2.2, t: 0.42 },
-  ],
-  cookie: [
-    { angle: -0.05, t: 0.3 },
-    { angle: 1.5, t: 0.38 },
-    { angle: -2.3, t: 0.36 },
-  ],
-  green_bauble: [
-    { angle: -1.15, t: 0.6 },
-    { angle: 0.7, t: 0.71 },
-    { angle: -0.3, t: 0.83 },
-  ],
-  candy_cane: [
-    { angle: 1.1, t: 0.61 },
-    { angle: -0.55, t: 0.68 },
-    { angle: 0.15, t: 0.76 },
-  ],
-};
-
-/**
- * 높이에 따른 크기 배율: 위쪽 가지는 좁아서 같은 크기로 달면 커 보입니다.
- * 중간(높이 45%)까지는 원래 크기, 꼭대기 쪽(90%)으로 갈수록 65%까지 작아집니다.
- */
-function sizeAtHeight(t: number): number {
-  const f = Math.min(1, Math.max(0, (t - 0.45) / 0.45));
-  return 1 - 0.35 * f;
-}
-
-/**
- * 오너먼트를 거는 자리: 잎 표면에서 이만큼 바깥(가지 끝).
- * 트리는 아래로 갈수록 넓어지므로, 조금 띄워야 늘어진 장식이 아래층 잎에 파묻히지 않습니다.
- */
-const HANG_OUT = 0.5;
-
-/** 오너먼트가 걸리는 점(끈의 위쪽 끝)의 3D 좌표와 바깥 방향 */
-function ornamentTransform({ angle, t }: OrnamentSlot) {
-  const r = treeSurfaceRadius(t) + HANG_OUT;
-  return {
-    position: [Math.sin(angle) * r, t * TREE_HEIGHT, Math.cos(angle) * r] as [number, number, number],
-    // 장식 앞면이 트리 바깥을 보게 돌림
-    rotationY: angle,
-  };
-}
-
-const SNOWFLAKES = ["snowflake-a", "snowflake-b", "snowflake-c"] as const;
-const STOCKINGS = ["sock-red", "sock-green", "sock-red-cane"] as const;
-
-// ───────── 오너먼트 모양 ─────────
-// 11.25 사용자 요청: 장식이 너무 커서 트리에 붙인 스티커처럼 보임 → 실제로 가지에 매단 것처럼
-//  - 크기를 절반 정도로 (쿠키는 특히 컸어서 더 많이)
-//  - 가지 끝에서 "끈"으로 아래로 늘어뜨림
-//  - 바람에 살랑살랑 흔들림 (장식마다 박자가 조금씩 다름)
-//
-// 표의 값은 모델을 재서 정했습니다.
-//  scale: 크기 배율, top: 모델에서 끈을 묶는 꼭대기 높이, centerX: 모델의 좌우 가운데(끈 바로 아래로 오게 맞춤)
-type OrnamentLook = { pack: "kenney" | "kaykit"; scale: number; top: number; centerX?: number; rotationX?: number };
-const ORNAMENT_LOOK: Record<OrnamentKey, OrnamentLook> = {
-  // 빨간 방울: KayKit 리본 공 (지름 약 0.75)
-  red_bauble: { pack: "kaykit", scale: 1.3, top: 0.44 },
-  // 노란 종: KayKit bell (폭 약 0.85)
-  yellow_bell: { pack: "kaykit", scale: 1.05, top: 0.6 },
-  // 양말: Kenney sock (길이 약 0.9)
-  stocking: { pack: "kenney", scale: 1.4, top: 0.64 },
-  // 눈꽃: Kenney snowflake (약 0.7). 모델이 한쪽으로 치우쳐 있어 가운데를 맞춤
-  snowflake: { pack: "kenney", scale: 1.75, top: 0.4, centerX: -0.175 },
-  // 쿠키: KayKit 진저브레드맨 (키 약 1.0). 누워 있는 모델이라 세워서 얼굴이 바깥을 보게 함
-  cookie: { pack: "kaykit", scale: 1.35, top: 0.4, rotationX: Math.PI / 2 },
-  // 초록 방울: KayKit 리본 공 초록 (지름 약 0.75)
-  green_bauble: { pack: "kaykit", scale: 0.95, top: 0.57 },
-  // 지팡이 사탕: Kenney candy-cane (길이 약 0.8). 빨강·초록을 번갈아 답니다
-  candy_cane: { pack: "kenney", scale: 1.8, top: 0.45 },
-};
-
-/** 종류와 순번으로 모델 이름을 정합니다 */
-function ornamentModel(kind: OrnamentKey, index: number): string {
-  if (kind === "red_bauble") return "present_sphere_A_red";
-  if (kind === "yellow_bell") return "bell";
-  if (kind === "cookie") return "gingerbread_man";
-  if (kind === "green_bauble") return "present_sphere_B_green";
-  if (kind === "candy_cane") return index % 2 === 0 ? "candy-cane-red" : "candy-cane-green";
-  if (kind === "stocking") return STOCKINGS[index % 3];
-  return SNOWFLAKES[index % 3];
-}
+// ───────── 트리에 거는 장식(오너먼트) ─────────
+// 11.30부터 트리 장식은 TreeOrnaments.tsx 가 목록대로 그립니다 (마을 단계에 따라 자동으로 달리고, 주민 누구나 눌러서 디자인을 바꿉니다).
+// 자리 40개는 lib/village/treeSlots.ts, 모양은 upgradedOrnaments.ts 의 stagedGeometry 에 있습니다.
 
 /**
  * 밤의 오너먼트 빛 (가짜 빛, 11.25 사용자 요청: 밤에 장식이 밋밋함)
@@ -165,94 +40,6 @@ function ornamentModel(kind: OrnamentKey, index: number): string {
  * (장식 뒤에 둥근 빛 번짐 그림도 깔아 봤지만, 사용자 요청으로 뺐습니다)
  */
 export const ORNAMENT_NIGHT = { self: 0.55 };
-
-/** 끈 길이와 굵기, 색 */
-const CORD = { length: 0.28, radius: 0.014, color: "#d9b25a" };
-/** 흔들림: 좌우·앞뒤로 기우는 최대 각도(라디안)와 빠르기 */
-const SWAY = { side: 0.09, front: 0.05, speed: 1.2 };
-
-/** 가지 끝에 끈으로 매달려 살랑살랑 흔들리는 오너먼트 한 개 */
-function Ornament({
-  kind,
-  slot,
-  index,
-  upgraded,
-  stage,
-  order,
-}: {
-  kind: OrnamentKey;
-  slot: OrnamentSlot;
-  index: number;
-  upgraded: boolean;
-  /** 이 장식이 생기는 단계 (등장 연출용) */
-  stage: number;
-  /** 같은 단계에 함께 생기는 장식 종류 가운데 몇 번째인지 (차례로 나타나게 하는 데 씁니다) */
-  order: number;
-}) {
-  const { position, rotationY } = ornamentTransform(slot);
-  const look = ORNAMENT_LOOK[kind];
-  // 위쪽 장식일수록 작게 (끈 길이도 함께)
-  const size = sizeAtHeight(slot.t);
-  const scale = look.scale * size;
-  const cord = CORD.length * size;
-  // 초록 지팡이 사탕 모델은 한쪽으로 치우쳐 있어서 가운데를 따로 맞춥니다
-  const centerX = kind === "candy_cane" && index % 2 === 1 ? -0.1 : (look.centerX ?? 0);
-  // 업그레이드 모양으로 바뀐 상태인지 (양말처럼 업그레이드 모양이 없는 종류는 그대로)
-  const swapped = upgraded && hasUpgrade(kind);
-  const swing = useRef<THREE.Group>(null);
-  const night = useNight();
-  // 장식마다 흔들리는 박자와 돌아간 방향을 다르게 (자리 값으로 정해 새로고침해도 같음)
-  const phase = slot.angle * 3.1 + slot.t * 17 + index;
-
-  useFrame(({ clock }) => {
-    const g = swing.current;
-    if (!g) return;
-    const time = clock.elapsedTime * SWAY.speed;
-    // 끈을 묶은 점(이 그룹의 원점)을 축으로 진자처럼 흔들립니다
-    g.rotation.z = Math.sin(time + phase) * SWAY.side;
-    g.rotation.x = Math.sin(time * 0.73 + phase * 1.7) * SWAY.front;
-  });
-
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <group ref={swing}>
-        {/* 새로 생긴 장식이면 가지에서 톡 하고 자라나듯 나타납니다. 업그레이드(8단계) 때는 새 모양으로 바뀌며 다시 톡 나타납니다 */}
-        <PopIn
-          key={swapped ? "upgraded" : "base"}
-          stage={swapped ? UPGRADE_STAGE : stage}
-          // 게이지에서 원래 단계를 눌러도, 업그레이드 단계(80%)를 눌러도 깜빡입니다
-          blinkStages={swapped ? [stage, UPGRADE_STAGE] : [stage]}
-          delay={(order * 3 + index) * 0.1}
-          sparkle={0.8 * size}
-          sparkleY={-cord - 0.4 * size}
-        >
-        {/* 끈 */}
-        <mesh position={[0, -cord / 2, 0]}>
-          <cylinderGeometry args={[CORD.radius, CORD.radius, cord, 5]} />
-          <meshStandardMaterial color={CORD.color} roughness={0.6} />
-        </mesh>
-        {/* 장식: 꼭대기가 끈 아래 끝에 오도록 내려 달고, 살짝 틀어서 손으로 단 느낌을 냅니다 */}
-        <group position={[0, -cord, 0]} rotation={[0, Math.sin(phase) * 0.35, 0]}>
-          {/* 8단계(80%)부터: 같은 자리의 장식을 업그레이드 모양으로 교체합니다 (양말은 그대로) → upgradedOrnaments.ts */}
-          {swapped ? (
-            <mesh geometry={upgradedGeometry(kind, index)} material={upgradedMaterial()} scale={size} />
-          ) : (
-            <Kit
-              pack={look.pack}
-              name={ornamentModel(kind, index)}
-              // 밤에는 장식이 자기 색으로 살짝 빛납니다
-              glow={night ? ORNAMENT_NIGHT.self : 0}
-              scale={scale}
-              rotation={[look.rotationX ?? 0, 0, 0]}
-              position={[-centerX * scale, -look.top * scale, 0]}
-            />
-          )}
-        </group>
-        </PopIn>
-      </group>
-    </group>
-  );
-}
 
 // ───────── 마을 장식 ─────────
 
@@ -346,8 +133,6 @@ const ROOF_BULB_SAG = 0.08;
 /** 집 장식이 생기는 단계와, 새로 생길 때 집 한 채에서 다음 집으로 넘어가는 간격(초) */
 const HOUSE_STAGE = 5;
 const HOUSE_STEP = 0.15;
-/** 오너먼트 업그레이드 단계 */
-const UPGRADE_STAGE = 8;
 
 function RoofLights({ houses }: { houses: THREE.Matrix4[] }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -1306,17 +1091,18 @@ interface DecorationsProps {
   level: number;
   /** 집 자리 (집 옆 장식용) */
   slots: HouseSlot[];
+  /** 대왕 트리에 달린 장식 (lib/decor/treeOrnaments.ts 가 마을 단계와 주민이 바꾼 디자인으로 만든 목록) */
+  ornaments: readonly TreeOrnament[];
+  /** 장식을 눌렀을 때 (자리 번호). 없으면 누르기를 받지 않습니다 */
+  onOrnamentPick?: (slot: number) => void;
   /** true면 광장의 루돌프 썰매가 날아올라 트리 둘레를 돕니다 (12.25 연출, F018) */
   santaFlying?: boolean;
   /** true면 12.25 연출 기간입니다: 글자 폭죽이 잘 보이도록 일반 폭죽을 조금 어둡게 합니다 */
   christmas?: boolean;
 }
 
-const ORNAMENT_KEYS = Object.keys(ORNAMENT_SLOTS) as OrnamentKey[];
-
-export function Decorations({ level, slots, santaFlying = false, christmas = false }: DecorationsProps) {
+export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlying = false, christmas = false }: DecorationsProps) {
   const keys = new Set(visibleStages(level).map((s) => s.key));
-  const upgraded = keys.has("ornament_upgrade");
   // 단계가 올라간 순간을 기억합니다: 그 구간에 새로 생긴 장식만 등장 연출을 합니다 (reveal.tsx)
   // 💡 화면을 그리는 도중에 "이전 값과 달라졌는지" 비교해 상태를 맞추는 방법입니다 (React가 권하는 방식)
   const [seenLevel, setSeenLevel] = useState(level);
@@ -1332,17 +1118,11 @@ export function Decorations({ level, slots, santaFlying = false, christmas = fal
     return () => clearTimeout(timer);
   }, [reveal]);
   const night = useNight();
-  // 업그레이드 장식은 재질 하나를 같이 쓰므로, 밤이 되면 그 재질의 빛나는 정도만 한 번 바꿉니다
+  // 트리 장식은 재질 하나를 같이 쓰므로, 밤이 되면 그 재질의 빛나는 정도만 한 번 바꿉니다 (진짜 조명 없이 자기 색으로 빛남)
   useEffect(() => {
-    if (upgraded) upgradedMaterial().emissiveIntensity = night ? ORNAMENT_NIGHT.self : 0;
-  }, [upgraded, night]);
+    upgradedMaterial().emissiveIntensity = night ? ORNAMENT_NIGHT.self : 0;
+  }, [night]);
   if (level <= 0) return null;
-
-  // 같은 단계에 함께 생기는 오너먼트 종류끼리 순번을 매깁니다 (차례로 나타나게)
-  const shownKinds = ORNAMENT_KEYS.filter((k) => keys.has(ORNAMENT_STAGE[k]));
-  const stageOf = (kind: OrnamentKey) => DECOR_STAGES.find((s) => s.key === ORNAMENT_STAGE[kind])?.level ?? 0;
-  const orderOf = (kind: OrnamentKey) =>
-    upgraded ? shownKinds.indexOf(kind) : shownKinds.filter((k) => ORNAMENT_STAGE[k] === ORNAMENT_STAGE[kind]).indexOf(kind);
 
   return (
     <RevealContext.Provider value={reveal}>
@@ -1350,11 +1130,7 @@ export function Decorations({ level, slots, santaFlying = false, christmas = fal
       <RevealSparkles />
       {keys.has("string_lights") && <StringLights />}
       <AmbientProps />
-      {shownKinds.map((kind) =>
-        ORNAMENT_SLOTS[kind].map((slot, i) => (
-          <Ornament key={`${kind}-${i}`} kind={kind} slot={slot} index={i} upgraded={upgraded} stage={stageOf(kind)} order={orderOf(kind)} />
-        )),
-      )}
+      <TreeOrnaments ornaments={ornaments} onPick={onOrnamentPick} />
       {keys.has("house_decor") && <HouseDecor slots={slots} />}
       {keys.has("santa_rudolph") && <SantaRudolph flying={santaFlying} />}
       {keys.has("tree_lights") && <TreeLights warm={keys.has("tree_lights_upgrade")} />}

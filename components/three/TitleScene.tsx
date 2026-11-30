@@ -38,6 +38,8 @@ const HOUSES = 6;
  * 장식은 편지를 쓰며 직접 채워 가는 것이라 여기서는 보여 주지 않습니다 (대왕 트리는 이 화면에 나오지도 않습니다).
  */
 const LEVEL = 0;
+/** 첫 화면의 트리는 장식 없이 비어 있습니다 (장식 단계 0과 같은 모습) */
+const NO_ORNAMENTS: never[] = [];
 
 /**
  * 카메라 자리 (주인공 우체통 기준, 단위는 3D 공간의 길이)
@@ -133,7 +135,7 @@ export default function TitleScene() {
             </group>
           ))}
           <MailboxWreaths slots={slots} />
-          <Decorations level={LEVEL} slots={slots} />
+          <Decorations level={LEVEL} slots={slots} ornaments={NO_ORNAMENTS} />
           <ChimneySmoke slots={slots} sky="night" />
         </Suspense>
       </NightContext.Provider>
