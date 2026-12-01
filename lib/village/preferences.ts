@@ -2,7 +2,7 @@
 // localStorage: 브라우저 안의 작은 저장 공간. 새로고침해도 남아 있습니다.
 // ⚠️ 개인 정보 보호 모드 등에서는 저장이 막힐 수 있어서, 실패해도 앱이 멈추지 않게 try/catch로 감쌉니다.
 
-import { DEFAULT_LOCALE, type Locale } from "@/i18n/messages";
+import { DEFAULT_LOCALE, parseLocale, type Locale } from "@/i18n/messages";
 import { SKY_MODES, type SkyMode } from "./theme";
 import { readStorage, readStorageJson, writeStorage } from "@/lib/storage";
 import { parseSeen, type Seen } from "./revisit";
@@ -16,8 +16,12 @@ const MENU_HINT_KEY = "hyc.menuHintSeen";
 
 /** 저장해 둔 언어 (없거나 이상한 값이면 기본 언어) */
 export function loadLocale(): Locale {
-  const v = readStorage(LOCALE_KEY);
-  return v === "ja" || v === "ko" ? v : DEFAULT_LOCALE;
+  return parseLocale(readStorage(LOCALE_KEY)) ?? DEFAULT_LOCALE;
+}
+
+/** 이 브라우저에 언어를 고른 적이 있는지 (한 번도 없으면 초대 링크의 언어를 따릅니다) */
+export function hasSavedLocale(): boolean {
+  return parseLocale(readStorage(LOCALE_KEY)) !== null;
 }
 
 /**

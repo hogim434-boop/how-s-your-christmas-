@@ -923,3 +923,11 @@ export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한�
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
   return messages[locale];
 }
+
+/**
+ * 주소의 ?lang= 값처럼 "밖에서 들어온 글자"를 언어로 바꿉니다. 지원하는 언어가 아니면 null.
+ * 예: parseLocale("ko") → "ko", parseLocale("en") → null
+ */
+export function parseLocale(value: unknown): Locale | null {
+  return value === "ja" || value === "ko" ? value : null;
+}
