@@ -57,11 +57,18 @@ export const DEMO_PARTNER_ANSWERS: AnswerMap = {
 };
 
 /** 가짜 마을을 만듭니다. n = 주민 수(1~20), level = 장식 단계(0~10), couple = 커플 마을(주민 2명 고정) */
-export function getDummyVillage(options: { id: string; n: number; level: number; couple?: boolean }): DummyVillage {
+export function getDummyVillage(options: {
+  id: string;
+  n: number;
+  level: number;
+  couple?: boolean;
+  /** 주민 이름 목록 (0번이 나). 없으면 기본 가짜 이름. 홍보 영상 촬영 모드에서 언어별 이름을 넣을 때 씁니다 */
+  names?: readonly string[];
+}): DummyVillage {
   const n = options.couple ? 2 : clamp(options.n, MIN_RESIDENTS, MAX_RESIDENTS);
   const level = clamp(options.level, 0, MAX_DECOR_LEVEL);
 
-  const residents: DummyResident[] = DUMMY_NAMES.slice(0, n).map((name, i) => ({
+  const residents: DummyResident[] = (options.names ?? DUMMY_NAMES).slice(0, n).map((name, i) => ({
     id: `r${i + 1}`,
     name,
     isMe: i === 0,
@@ -114,11 +121,15 @@ export type DummyOptions = {
   classic: boolean;
   /** 개발용: 이 날짜인 것처럼 보여 줍니다 (예: "2026-12-25T00:00", 한국 시간). 12.25 연출(Task 021) 확인용. 없으면 진짜 오늘 */
   date?: string;
+  /** 개발용: 홍보 영상 촬영 모드에서 찍을 클립 번호 (예: "C13"). lib/trailer/clips.ts 참고. 없으면 평소 화면 */
+  shoot?: string;
+  /** 개발용: 촬영 모드의 화면 언어 ("ko" | "ja"). 촬영할 때만 씁니다 */
+  lang?: "ko" | "ja";
 };
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, fps: false, classic: false, date: undefined };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -147,5 +158,7 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     fps: first(params.fps) === "1",
     classic: first(params.classic) === "1",
     date: first(params.date) || undefined,
+    shoot: first(params.shoot) || undefined,
+    lang: first(params.lang) === "ja" ? "ja" : first(params.lang) === "ko" ? "ko" : undefined,
   };
 }
