@@ -25,6 +25,8 @@ const SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.8.3/kakao.min.js";
 const SDK_INTEGRITY = "sha384-oroumrnFVE0xtgqyDZJARgERibXg2C28380uaUZz2kHDS5CR7tu20eGiOU6GkTpy";
 /** 준비한 값을 새로 받는 간격. 서버가 값을 10분 동안만 인정하므로(LINE_STATE_MAX_AGE) 그보다 자주 받습니다 */
 const REFRESH_MS = 4 * 60 * 1000;
+/** 받아 둔 값을 믿고 쓰는 시간. 서버 쿠키 수명(10분)보다 조금 짧게 잡습니다 */
+const STATE_TTL_MS = 8 * 60 * 1000;
 
 /** 카카오 스크립트가 window에 올려 주는 것 중 우리가 쓰는 부분 */
 type KakaoSdk = {
@@ -48,19 +50,30 @@ interface KakaoLoginButtonProps {
 export function KakaoLoginButton({ query, className, style, children }: KakaoLoginButtonProps) {
   // 예비 길: 서버가 카카오 로그인 화면으로 보내는 예전 방식
   const href = `/auth/kakao/start${query}`;
-  // 서버에서 미리 받아 둔 값 (아직 못 받았으면 null)
-  const prepared = useRef<{ state: string; redirectUri: string } | null>(null);
+  // 서버에서 미리 받아 둔 값 (아직 못 받았으면 null). at: 받은 시각
+  const prepared = useRef<{ state: string; redirectUri: string; at: number } | null>(null);
+  // 로그인을 시작한 시각 (아직 안 눌렀으면 null)
+  const startedAt = useRef<number | null>(null);
 
   useEffect(() => {
     if (!JS_KEY) return;
     let cancelled = false;
     const prepare = async () => {
+      // 💡 12.1 고침: 로그인을 시작한 뒤에는 값을 새로 받지 않습니다.
+      //    카카오 화면(카카오톡 앱, 카카오톡 안의 동의 창)에 다녀오면 "화면이 다시 보임" 신호가 오는데,
+      //    그때 새 값을 받으면 쿠키가 새 값으로 바뀝니다. 그런데 카카오는 처음 값을 들고 돌아오므로
+      //    둘이 달라져 "로그인 확인에 실패했어요"가 떴습니다. (카카오톡에서 링크를 열었을 때 생긴 문제)
+      //    쿠키가 살아 있는 동안(STATE_TTL_MS)은 처음 값을 그대로 둡니다.
+      if (startedAt.current !== null && Date.now() - startedAt.current < STATE_TTL_MS) return;
       try {
         const response = await fetch(`/auth/kakao/prepare${query}`, { cache: "no-store", credentials: "same-origin" });
         const body: unknown = response.ok ? await response.json() : null;
         const { state, redirectUri } = (body ?? {}) as { state?: unknown; redirectUri?: unknown };
         if (cancelled) return;
-        prepared.current = typeof state === "string" && typeof redirectUri === "string" ? { state, redirectUri } : null;
+        prepared.current =
+          typeof state === "string" && typeof redirectUri === "string" ? { state, redirectUri, at: Date.now() } : null;
+        // 새 값을 받았으니 "시작함" 표시를 지웁니다 (다음에 누르면 새 값으로 시작)
+        startedAt.current = null;
       } catch {
         // 인터넷이 끊겼으면 예비 길을 쓰게 둡니다
         if (!cancelled) prepared.current = null;
@@ -86,13 +99,18 @@ export function KakaoLoginButton({ query, className, style, children }: KakaoLog
     const ready = prepared.current;
     // 스크립트나 준비한 값이 없으면 아무것도 하지 않습니다 → 링크가 예비 길로 이동합니다
     if (!sdk || !ready || !sdk.isInitialized()) return;
+    // 받은 지 오래된 값은 서버 쿠키가 곧 사라지므로 쓰지 않습니다 → 예비 길이 새 값으로 시작합니다
+    if (Date.now() - ready.at > STATE_TTL_MS) return;
     try {
+      // 시작 표시를 먼저 해 둡니다 (카카오 화면에 다녀오는 동안 값을 새로 받지 않게)
+      startedAt.current = Date.now();
       // scope "profile_nickname": 닉네임만 받습니다 (서버의 예전 방식과 같은 값)
       sdk.Auth.authorize({ redirectUri: ready.redirectUri, state: ready.state, scope: "profile_nickname" });
       // 스크립트가 로그인을 시작했으니 링크 이동은 막습니다
       e.preventDefault();
     } catch {
-      // 스크립트가 실패하면 링크가 예비 길로 이동합니다
+      // 스크립트가 실패하면 링크가 예비 길로 이동합니다 (예비 길은 쿠키를 새로 만듭니다)
+      startedAt.current = null;
     }
   };
 
