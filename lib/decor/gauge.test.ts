@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DECOR_STAGES } from "./decorTable";
-import { gaugeRows, isReached } from "./gauge";
+import { gaugeRows, isReached, nextStamp } from "./gauge";
 
 /** 달성한 줄의 수 */
 const reachedCount = (level: number) => gaugeRows(level).filter((row) => row.reached).length;
@@ -48,5 +48,21 @@ describe("달성 여부", () => {
     expect(isReached(4, 4)).toBe(true);
     expect(isReached(4, 5)).toBe(false);
     expect(isReached(4, 0)).toBe(false);
+  });
+});
+
+describe("nextStamp (도장 카드의 다음 도장)", () => {
+  it("66%면 다음 도장은 70%, 4% 남고 칸의 60%가 찼다", () => {
+    expect(nextStamp(6, 66)).toEqual({ percent: 70, remaining: 4, fill: 0.6 });
+  });
+  it("0%에서 시작하면 첫 도장은 10%", () => {
+    expect(nextStamp(0, 0)).toEqual({ percent: 10, remaining: 10, fill: 0 });
+  });
+  it("10개를 다 찍으면 다음 도장이 없다", () => {
+    expect(nextStamp(10, 100)).toEqual({ percent: null, remaining: 0, fill: 1 });
+  });
+  it("숫자가 아니거나 범위를 벗어나도 0~1 사이로 다듬는다", () => {
+    expect(nextStamp(3, Number.NaN)).toEqual({ percent: 40, remaining: 40, fill: 0 });
+    expect(nextStamp(3, 99).fill).toBe(1);
   });
 });

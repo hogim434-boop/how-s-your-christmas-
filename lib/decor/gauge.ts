@@ -40,3 +40,29 @@ export function gaugeRows(level: number): GaugeRow[] {
     reached: isReached(level, stage.level),
   }));
 }
+
+/** 도장 카드 아래 막대에 보여 줄 "다음 도장" 정보 */
+export type NextStamp = {
+  /** 다음 도장이 찍히는 진행률 (10, 20 … 100). 10개를 다 찍었으면 null */
+  percent: number | null;
+  /** 다음 도장까지 남은 진행률(%). 다 찍었으면 0 */
+  remaining: number;
+  /** 지금 칸(10%) 안에서 얼마나 찼는지 (0~1). 막대 길이에 씁니다 */
+  fill: number;
+};
+
+/**
+ * 다음 도장까지 얼마 남았는지 계산합니다. (11.30 G안 · 도장 카드)
+ * 예: nextStamp(6, 66) → { percent: 70, remaining: 4, fill: 0.6 }
+ */
+export function nextStamp(level: number, percent: number): NextStamp {
+  const done = toLevel(level);
+  if (done >= MAX_DECOR_LEVEL) return { percent: null, remaining: 0, fill: 1 };
+  const safe = Number.isFinite(percent) ? percent : 0;
+  const target = (done + 1) * 10;
+  return {
+    percent: target,
+    remaining: Math.max(0, Math.ceil(target - safe)),
+    fill: Math.min(1, Math.max(0, (safe - done * 10) / 10)),
+  };
+}

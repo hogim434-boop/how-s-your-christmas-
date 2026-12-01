@@ -211,6 +211,18 @@
   }
 }
 
+/* 도장 카드에서 다음에 찍힐 칸: 살짝 기운 채로 숨 쉬듯 커졌다 작아집니다 (components/village/hud/GaugePanel.tsx) */
+/* 움직임 줄이기 설정이면 사용하는 쪽에서 motion-safe:로만 켭니다 */
+@keyframes stamp-soon {
+  0%,
+  100% {
+    transform: rotate(-8deg) scale(1);
+  }
+  50% {
+    transform: rotate(-8deg) scale(1.07);
+  }
+}
+
 /* 옆으로 미는 줄의 스크롤 막대 숨기기 (밀어서 쓰는 곳이라 막대가 없어도 됩니다) */
 .no-scrollbar {
   scrollbar-width: none;
