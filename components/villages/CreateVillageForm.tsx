@@ -10,12 +10,12 @@
 // 💡 브라우저에서 바로 불러도 안전한 이유: 그 함수는 "로그인한 본인"으로만 마을을 만들고,
 //    이름 길이·종류 같은 규칙은 데이터베이스가 한 번 더 확인합니다.
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Minus, PartyPopper, Plus, TriangleAlert } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { NicknameField } from "@/components/village/NicknameField";
-import { useMessages } from "@/i18n/LocaleContext";
+import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { loginUrl } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/client";
 import { copyText, inviteUrl } from "@/lib/village/invite";
@@ -39,6 +39,8 @@ import type { VillageKind } from "@/types/domain";
  */
 export function CreateVillageForm({ defaultNickname = "", backHref = null }: { defaultNickname?: string; backHref?: string | null }) {
   const t = useMessages();
+  // 지금 화면 언어. 초대 링크에 담아서 미리보기·받는 사람의 첫 화면을 같은 언어로 보여 줍니다
+  const locale = useContext(LocaleContext);
   const [name, setName] = useState("");
   // 이 마을에서 쓸 내 닉네임 (11.27 사용자 요청: 마을을 만드는 사람은 만들 때 정합니다)
   const [nickname, setNickname] = useState(() => initialNickname(defaultNickname));
@@ -84,7 +86,7 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
     // 실패해도 마을은 이미 만들어졌으므로 그대로 진행합니다 (로그인 닉네임이 보이고, 메뉴에서 다시 정할 수 있음)
     const { error: nicknameError } = await supabase.from("residents").update({ nickname: nickname.trim() }).eq("village_id", data.id);
     if (nicknameError) console.error("닉네임 저장 실패", nicknameError);
-    setCreated({ link: inviteUrl(window.location.origin, data.invite_code), villageId: data.id });
+    setCreated({ link: inviteUrl(window.location.origin, data.invite_code, locale), villageId: data.id });
   };
   // 복사 결과: 아직 안 누름 / 복사됨 / 실패
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");

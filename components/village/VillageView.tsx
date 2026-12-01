@@ -271,10 +271,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
   // 초대 링크 복사: 이 마을의 초대 코드로 주소를 만듭니다. 실패하면 안내 메시지로 알려 줍니다
   const copyInvite = useCallback(async () => {
-    const ok = await copyText(inviteUrl(window.location.origin, village.inviteCode));
+    // 지금 화면 언어를 링크에 담습니다 → 미리보기와 받는 사람의 첫 화면이 같은 언어로 나옵니다
+    const ok = await copyText(inviteUrl(window.location.origin, village.inviteCode, locale));
     // 브라우저가 복사를 막은 경우(권한·http 주소 등)에는 실패 안내
     showToast(ok ? t.inviteCopied : t.inviteCopyFailed);
-  }, [showToast, village.inviteCode, t.inviteCopied, t.inviteCopyFailed]);
+  }, [showToast, village.inviteCode, locale, t.inviteCopied, t.inviteCopyFailed]);
 
   // 이름표: 내 집은 "내 집"이라고, 나머지는 주민 이름을 집 위(높이 6)에 띄웁니다
   // (useMemo·useCallback: 값이 같으면 같은 것을 다시 써서, 3D 장면이 "바뀐 게 없다"고 알아채게 합니다)
