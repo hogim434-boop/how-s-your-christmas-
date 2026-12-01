@@ -3,6 +3,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Zen_Maru_Gothic } from "next/font/google";
 import localFont from "next/font/local";
+// 방문자 수·페이지 조회 수를 Vercel 대시보드(Analytics 탭)에 보내는 부품입니다.
+// 💡 배포된 사이트에서만 기록되고, 내 컴퓨터(npm run dev)에서는 기록하지 않습니다.
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { DEFAULT_LOCALE } from "@/i18n/messages";
 import { shareMetadata } from "@/i18n/shareMetadata";
@@ -65,7 +68,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // lang: 화면 언어. 기본 언어(지금은 일본어)를 따릅니다.
     <html lang={DEFAULT_LOCALE} className={`${geistSans.variable} ${zenMaru.variable} ${nanumSquareRound.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
