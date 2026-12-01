@@ -17,8 +17,13 @@ PORT="${PORT:-3300}"
 mkdir -p "$APP"
 # 코드만 복사 (.next·node_modules·.git 빼고)
 rsync -a --delete --exclude .next --exclude node_modules --exclude .git "$ROOT/" "$APP/"
-# node_modules는 맥의 "복제" 기능으로 복사해 디스크를 거의 쓰지 않습니다
-[ -d "$APP/node_modules" ] || cp -Rc "$ROOT/node_modules" "$APP/node_modules"
+# node_modules는 맥의 "복제" 기능으로 복사해 디스크를 거의 쓰지 않습니다.
+# 패키지 목록(package-lock.json)이 바뀌었으면 새로 복사합니다
+if [ ! -d "$APP/node_modules" ] || ! cmp -s "$ROOT/package-lock.json" "$APP/node_modules/.shoot-lock"; then
+  rm -rf "$APP/node_modules"
+  cp -Rc "$ROOT/node_modules" "$APP/node_modules"
+  cp "$ROOT/package-lock.json" "$APP/node_modules/.shoot-lock"
+fi
 
 cd "$APP"
 NEXT_TELEMETRY_DISABLED=1 npx next build
