@@ -4,16 +4,21 @@
 // 장식은 마을 단계에 따라 자동으로 달리고, 주민 누구나 눌러서 디자인(종류·색)을 바꿀 수 있습니다.
 //
 // ⚡ 무거워지지 않게 지키는 것
-//  - 같은 모양은 "묶어 그리기(InstancedMesh)"로 한 번에 그립니다. 그리기 횟수 = 서로 다른 모양의 수 (+ 끈 1번 + 반짝임 3번)
-//  - 색은 모양에 들어 있지 않습니다. 장식마다 색 칸(instanceColor)에 넣어, 색이 달라도 같은 모양 하나를 같이 씁니다
+//  - 장식 40개를 모양이 달라도 "한 번에" 그립니다(BatchedMesh). 그리기 횟수는 꾸민 가짓수와 상관없이 장식 1번 + 끈 1번 + 반짝임 3번입니다.
+//    💡 12.1 휴대폰 측정: 예전에는 모양마다 따로 그려서(InstancedMesh 묶음 여러 개), 쿠키처럼 고를 것이 많은 장식을
+//       여러 가지로 꾸미면 모양 수만큼 그리기 주문과 위치 올리기가 늘어 아이폰에서 60 → 30 FPS로 떨어졌습니다
+//  - 색은 모양에 들어 있지 않습니다. 장식마다 색 칸에 넣어, 색이 달라도 같은 모양 하나를 같이 씁니다
 //  - 흔들림은 이 파일의 useFrame 한 곳에서 40개의 위치를 한꺼번에 고칩니다 (장식마다 따로 돌리지 않음)
 //  - 완성(4단계) 장식의 반짝임은 전부 합쳐 점 덩어리 3개로 그립니다 (장식마다 그림을 따로 붙이지 않음)
 //  - 모양은 이 마을에서 실제로 쓰인 것만 만듭니다
+//  - ⚡ 12.1: 모양 안의 "완전히 같은 점"(위치·방향·색이 모두 같은 점)을 하나로 합쳐 통에 넣습니다.
+//    장식 모양은 같은 점을 평균 3.8번씩 따로 적고 있어서, 그래픽 칩이 같은 점 계산을 여러 번 했습니다 (모양은 그대로)
 //  - 진짜 조명은 쓰지 않습니다. 밤에는 재질이 자기 색으로 은은하게 빛나고(Decorations.tsx), 반짝임은 빛 번짐 그림입니다
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ORNAMENT_COLORS } from "@/lib/decor/ornamentColors";
 import { TREE_TOTAL, UPGRADE_LEVELS, addedLevel, type TreeOrnament } from "@/lib/decor/treeOrnaments";
 import { HANG_OUT, TREE_SLOTS, sizeAtHeight, slotTransform } from "@/lib/village/treeSlots";
@@ -75,6 +80,8 @@ type Placed = {
   ornament: TreeOrnament;
   /** 모양이 같으면 같은 이름표 */
   shape: string;
+  /** 자리 + 모양 이름표. 모양이 바뀌면 "새로 달린 장식"으로 보고 톡 나타나게 합니다 (장면마다 새로 만들지 않게 미리 만들어 둠) */
+  id: string;
   /** 끈을 묶는 점 */
   position: THREE.Vector3;
   /** 장식 앞면이 트리 바깥을 보게 돌리는 각도 */
@@ -90,9 +97,11 @@ type Placed = {
 function place(ornament: TreeOrnament): Placed {
   const slot = TREE_SLOTS[ornament.slot];
   const { position, rotationY } = slotTransform(slot);
+  const shape = stagedKey(ornament.kind, ornament.stage as OrnamentStage, ornament.picks);
   return {
     ornament,
-    shape: stagedKey(ornament.kind, ornament.stage as OrnamentStage, ornament.picks),
+    shape,
+    id: `${ornament.slot}:${shape}`,
     position: new THREE.Vector3(...position),
     rotationY,
     size: sizeAtHeight(slot.t),
@@ -153,6 +162,118 @@ function GlowPoints({ positions, map, size, opacity, color, pulse }: {
   );
 }
 
+// ───────── 장식 40개를 한 번에 그리는 묶음 (BatchedMesh) ─────────
+// 💡 BatchedMesh 는 "모양이 서로 다른 물체 여러 개"를 그래픽 칩에 한 번에 주문하는 three.js 도구입니다.
+//    모양들의 꼭짓점을 큰 통 하나에 이어 담아 두고, 장식마다 "통의 어느 구간을, 어디에, 무슨 색으로"만 적어 둡니다.
+
+/** 처음 준비하는 꼭짓점 통의 크기. 모자라면 그때 늘립니다 (기본 트리는 약 12만 개를 씁니다) */
+// 통의 처음 크기. 꼭짓점(점)과 "점 번호 목록"(삼각형마다 어느 점 3개를 잇는지) 두 가지를 담습니다
+const START_VERTICES = 60_000;
+const START_INDICES = 150_000;
+
+/**
+ * 같은 점을 하나로 합친 모양 (모양마다 한 번만 만들어 둡니다).
+ * 💡 합치기 전: 삼각형마다 점 3개를 따로 적음 → 합친 뒤: 점은 한 번만 적고, 삼각형은 "몇 번 점"인지 번호만 적음.
+ *    그래픽 칩은 같은 번호의 점을 한 번만 계산하고 다시 씁니다. 모든 값이 같은 점만 합치므로 모양·색은 그대로입니다
+ */
+const indexedCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function indexedShape(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  let indexed = indexedCache.get(geometry);
+  if (!indexed) {
+    // 허용 오차를 아주 작게(0.000001) 두어, 사실상 똑같은 값인 점만 합칩니다
+    indexed = mergeVertices(geometry, 1e-6);
+    indexedCache.set(geometry, indexed);
+  }
+  return indexed;
+}
+
+type Size = { vertices: number; indices: number };
+
+type Batch = {
+  mesh: THREE.BatchedMesh;
+  /** 통에 들어 있는 모양: 모양 이름표 → 묶음 안의 모양 번호 */
+  shapes: Map<string, number>;
+  /** 통에 들어 있는 모양들의 점 수·번호 수 (모양 이름표 → 개수) */
+  sizes: Map<string, Size>;
+  /** 통의 앞에서부터 쓴 칸 수. 지운 모양의 칸도 정리(optimize)하기 전까지는 쓴 칸으로 남습니다 */
+  used: Size;
+  /** 통의 크기 */
+  capacity: Size;
+};
+
+/** 정리(dispose)를 미뤄 둔 묶음 → 그 예약 번호. 다시 화면에 붙으면 예약을 취소합니다 */
+const pendingDispose = new WeakMap<Batch, ReturnType<typeof setTimeout>>();
+
+function createBatch(): Batch {
+  const mesh = new THREE.BatchedMesh(TREE_TOTAL, START_VERTICES, START_INDICES, upgradedMaterial());
+  // 예전과 같게: 화면 밖 장식 건너뛰기·앞뒤 정렬은 하지 않습니다 (장식이 트리 전체에 흩어져 있어 이득이 거의 없고, 장면마다 계산만 늘어납니다)
+  mesh.frustumCulled = false;
+  mesh.perObjectFrustumCulled = false;
+  mesh.sortObjects = false;
+  return {
+    mesh,
+    shapes: new Map(),
+    sizes: new Map(),
+    used: { vertices: 0, indices: 0 },
+    capacity: { vertices: START_VERTICES, indices: START_INDICES },
+  };
+}
+
+/**
+ * 묶음 안의 모양·장식을 지금 목록(placed)에 맞춥니다. 장식 목록이 바뀔 때만 부릅니다 (장면마다 부르지 않음).
+ * @param previous 지난번에 돌려준 장식 번호들 (모두 빼고 다시 넣습니다)
+ * @returns placed 의 i번째 장식이 묶음 안에서 쓰는 번호
+ */
+function syncBatch(batch: Batch, placed: readonly Placed[], previous: readonly number[]): number[] {
+  const { mesh, shapes, sizes } = batch;
+  // 1) 지난 장식을 모두 뺍니다 (장식은 40개뿐이라 다시 넣는 것이 간단하고 빠릅니다)
+  for (const id of previous) mesh.deleteInstance(id);
+  // 2) 더는 쓰지 않는 모양을 통에서 지웁니다
+  const needed = new Map(placed.map((item) => [item.shape, item.ornament]));
+  for (const [shape, geometryId] of shapes) {
+    if (needed.has(shape)) continue;
+    mesh.deleteGeometry(geometryId);
+    shapes.delete(shape);
+    sizes.delete(shape);
+  }
+  // 3) 새 모양을 통에 넣습니다. 자리가 모자라면 지운 칸을 정리하고, 그래도 모자라면 통을 늘립니다
+  const fresh = [...needed].filter(([shape]) => !shapes.has(shape));
+  if (fresh.length > 0) {
+    const geometries = fresh.map(([shape, o]) => [shape, indexedShape(stagedGeometry(o.kind, o.stage as OrnamentStage, o.picks))] as const);
+    const adding = geometries.reduce((sum, [, g]) => add(sum, sizeOf(g)), { vertices: 0, indices: 0 });
+    if (!fits(add(batch.used, adding), batch.capacity)) {
+      mesh.optimize();
+      batch.used = [...sizes.values()].reduce(add, { vertices: 0, indices: 0 });
+      const need = add(batch.used, adding);
+      if (!fits(need, batch.capacity)) {
+        batch.capacity = {
+          vertices: Math.max(batch.capacity.vertices, Math.ceil(need.vertices * 1.5)),
+          indices: Math.max(batch.capacity.indices, Math.ceil(need.indices * 1.5)),
+        };
+        mesh.setGeometrySize(batch.capacity.vertices, batch.capacity.indices);
+      }
+    }
+    for (const [shape, geometry] of geometries) {
+      shapes.set(shape, mesh.addGeometry(geometry));
+      const size = sizeOf(geometry);
+      sizes.set(shape, size);
+      batch.used = add(batch.used, size);
+    }
+  }
+  // 4) 장식을 자리 순서대로 넣습니다
+  return placed.map((item) => mesh.addInstance(shapes.get(item.shape)!));
+}
+
+function sizeOf(geometry: THREE.BufferGeometry): Size {
+  return { vertices: geometry.getAttribute("position").count, indices: geometry.index?.count ?? 0 };
+}
+function add(a: Size, b: Size): Size {
+  return { vertices: a.vertices + b.vertices, indices: a.indices + b.indices };
+}
+function fits(need: Size, capacity: Size): boolean {
+  return need.vertices <= capacity.vertices && need.indices <= capacity.indices;
+}
+
 /** 누른 곳에서 이 거리(픽셀) 안에 있는 장식 가운데 가장 가까운 것을 고릅니다. 장식이 작아도 손가락으로 누르기 쉽게 넉넉히 둡니다 */
 const TAP_RADIUS = 30;
 /** 손가락이 이만큼(픽셀) 넘게 움직였으면 누르기가 아니라 끌기로 봅니다 */
@@ -170,16 +291,22 @@ export function TreeOrnaments({ ornaments, onPick }: TreeOrnamentsProps) {
     () => ornaments.filter((o) => TREE_SLOTS[o.slot] && o.stage >= 1 && o.stage <= 4).map(place).sort((a, b) => a.ornament.slot - b.ornament.slot),
     [ornaments],
   );
-  // 같은 모양끼리 묶습니다
-  const batches = useMemo(() => {
-    const groups = new Map<string, Placed[]>();
-    for (const item of placed) groups.set(item.shape, [...(groups.get(item.shape) ?? []), item]);
-    return [...groups.entries()].map(([shape, items]) => ({
-      shape,
-      items,
-      geometry: stagedGeometry(items[0].ornament.kind, items[0].ornament.stage as OrnamentStage, items[0].ornament.picks),
-    }));
-  }, [placed]);
+  // 장식 40개를 한 번에 그리는 묶음 하나 (처음에 한 번만 만듭니다)
+  const [batch] = useState(createBatch);
+  useEffect(() => {
+    // 💡 개발 모드(StrictMode)는 화면을 "붙였다 → 뗐다 → 다시 붙이기"를 한 번 해 봅니다.
+    //    뗄 때 바로 정리(dispose)하면 다시 붙었을 때 이미 망가진 묶음을 쓰다가 멈춥니다.
+    //    그래서 정리를 잠깐 미루고, 그사이 다시 붙으면 정리를 취소합니다 (진짜로 사라질 때만 정리)
+    clearTimeout(pendingDispose.get(batch));
+    return () => {
+      pendingDispose.set(
+        batch,
+        setTimeout(() => batch.mesh.dispose()),
+      );
+    };
+  }, [batch]);
+  /** placed 의 i번째 장식이 묶음 안에서 쓰는 번호 */
+  const instanceIds = useRef<number[]>([]);
 
   // 장식 누르기: 3D 모양을 정확히 맞히는 대신, 화면에서 "누른 곳과 가장 가까운 장식"을 찾습니다.
   // ⚡ 누른 순간에만 장식 40개의 화면 자리를 계산하므로, 그리기에는 부담이 없습니다
@@ -256,18 +383,13 @@ export function TreeOrnaments({ ornaments, onPick }: TreeOrnamentsProps) {
     };
   }, [onPick, placed, gl, camera]);
 
-  const meshes = useRef<(THREE.InstancedMesh | null)[]>([]);
   const cords = useRef<THREE.InstancedMesh>(null);
 
-  // 장식마다 색을 넣습니다 (모양이 아니라 "장식별 색 칸"에)
+  // 장식 목록이 바뀌면 묶음 안의 모양과 장식을 맞춥니다. 장식마다 색도 넣습니다 (모양이 아니라 "장식별 색 칸"에)
   useLayoutEffect(() => {
-    batches.forEach((batch, b) => {
-      const mesh = meshes.current[b];
-      if (!mesh) return;
-      batch.items.forEach((item, i) => mesh.setColorAt(i, tint.set(COLOR_HEX[item.ornament.color] ?? "#ffffff")));
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    });
-  }, [batches]);
+    instanceIds.current = syncBatch(batch, placed, instanceIds.current);
+    placed.forEach((item, i) => batch.mesh.setColorAt(instanceIds.current[i], tint.set(COLOR_HEX[item.ornament.color] ?? "#ffffff")));
+  }, [batch, placed]);
 
   // 새로 달렸거나 모양이 바뀐 장식을 기억합니다: 그 장식만 "톡" 하고 나타나며 반짝임이 터집니다.
   // 💡 마을에 처음 들어왔을 때 이미 달려 있던 장식은 연출하지 않습니다
@@ -278,7 +400,7 @@ export function TreeOrnaments({ ornaments, onPick }: TreeOrnamentsProps) {
     const next = new Map<string, number>();
     let order = 0;
     for (const item of placed) {
-      const id = `${item.ornament.slot}:${item.shape}`;
+      const id = item.id;
       const known = previous.get(id);
       if (known !== undefined || first) {
         next.set(id, known ?? -Infinity);
@@ -294,37 +416,34 @@ export function TreeOrnaments({ ornaments, onPick }: TreeOrnamentsProps) {
   useFrame(({ clock }) => {
     const time = clock.elapsedTime * SWAY.speed;
     const t = now();
-    let cordIndex = 0;
-    batches.forEach((batch, b) => {
-      const mesh = meshes.current[b];
-      if (!mesh) return;
-      batch.items.forEach((item, i) => {
-        const id = `${item.ornament.slot}:${item.shape}`;
-        const start = born.current?.get(id) ?? -Infinity;
-        const blink = blinkScale(item.blinkStages);
-        const grow = popScale((t - start) / POP.seconds) * (blink === null ? 1 : 1 + (blink - 1) * BLINK_BOOST);
-        const cord = CORD.length * item.size;
-        // 끈을 묶은 점을 축으로 진자처럼 흔들립니다
-        euler.set(Math.sin(time * 0.73 + item.phase * 1.7) * SWAY.front, item.rotationY, Math.sin(time + item.phase) * SWAY.side, "YXZ");
-        hang.compose(item.position, quaternion.setFromEuler(euler), scale.set(1, 1, 1));
-        // 장식: 끈 아래 끝에 꼭대기가 오게 내려 달고, 살짝 틀어서 손으로 단 느낌을 냅니다
-        const s = item.size * STAGE_SCALE[item.ornament.stage as OrnamentStage] * grow;
-        euler.set(0, Math.sin(item.phase) * 0.35, 0);
-        local.compose(offset.set(0, -cord, 0), quaternion.setFromEuler(euler), scale.set(s, s, s));
-        mesh.setMatrixAt(i, result.multiplyMatrices(hang, local));
-        // 끈
-        if (cords.current) {
-          local.compose(offset.set(0, 0, 0), quaternion.identity(), scale.set(grow, cord * grow, grow));
-          cords.current.setMatrixAt(cordIndex, result.multiplyMatrices(hang, local));
-        }
-        cordIndex++;
-        // 나타나는 순간에 반짝임을 한 번 터뜨립니다
-        if (start !== -Infinity && t >= start && !sparkled.current.has(id)) {
-          sparkled.current.add(id);
-          emitSparkle(point.copy(item.position).setY(item.position.y - cord - 0.4 * item.size), 0.8 * item.size);
-        }
-      });
-      mesh.instanceMatrix.needsUpdate = true;
+    const ids = instanceIds.current;
+    placed.forEach((item, i) => {
+      const instance = ids[i];
+      if (instance === undefined) return;
+      const id = item.id;
+      const start = born.current?.get(id) ?? -Infinity;
+      const blink = blinkScale(item.blinkStages);
+      const grow = popScale((t - start) / POP.seconds) * (blink === null ? 1 : 1 + (blink - 1) * BLINK_BOOST);
+      const cord = CORD.length * item.size;
+      // 끈을 묶은 점을 축으로 진자처럼 흔들립니다
+      euler.set(Math.sin(time * 0.73 + item.phase * 1.7) * SWAY.front, item.rotationY, Math.sin(time + item.phase) * SWAY.side, "YXZ");
+      hang.compose(item.position, quaternion.setFromEuler(euler), scale.set(1, 1, 1));
+      // 장식: 끈 아래 끝에 꼭대기가 오게 내려 달고, 살짝 틀어서 손으로 단 느낌을 냅니다
+      const s = item.size * STAGE_SCALE[item.ornament.stage as OrnamentStage] * grow;
+      euler.set(0, Math.sin(item.phase) * 0.35, 0);
+      local.compose(offset.set(0, -cord, 0), quaternion.setFromEuler(euler), scale.set(s, s, s));
+      // 💡 묶음은 40개의 위치를 그림 한 장(텍스처)에 모아 두고, 장면마다 그 한 장만 그래픽 칩에 올립니다
+      batch.mesh.setMatrixAt(instance, result.multiplyMatrices(hang, local));
+      // 끈
+      if (cords.current) {
+        local.compose(offset.set(0, 0, 0), quaternion.identity(), scale.set(grow, cord * grow, grow));
+        cords.current.setMatrixAt(i, result.multiplyMatrices(hang, local));
+      }
+      // 나타나는 순간에 반짝임을 한 번 터뜨립니다
+      if (start !== -Infinity && t >= start && !sparkled.current.has(id)) {
+        sparkled.current.add(id);
+        emitSparkle(point.copy(item.position).setY(item.position.y - cord - 0.4 * item.size), 0.8 * item.size);
+      }
     });
     if (cords.current) cords.current.instanceMatrix.needsUpdate = true;
   });
@@ -358,20 +477,7 @@ export function TreeOrnaments({ ornaments, onPick }: TreeOrnamentsProps) {
   if (placed.length === 0) return null;
   return (
     <group>
-      {batches.map((batch, b) => (
-        <instancedMesh
-          // ⚡ 묶음은 처음부터 장식 최대 개수(40칸)로 만들고, 그릴 개수(count)만 바꿉니다.
-          //    예전에는 개수가 바뀔 때마다 묶음을 지우고 새로 만들어서, 장식 모양을 고를 때마다 잠깐씩 끊겼습니다 (11.30)
-          key={batch.shape}
-          ref={(mesh) => {
-            meshes.current[b] = mesh;
-          }}
-          args={[batch.geometry, upgradedMaterial(), TREE_TOTAL]}
-          count={batch.items.length}
-          // 장식이 트리 전체에 흩어져 있어서 "화면 밖이면 건너뛰기" 계산은 끕니다 (묶음 하나라 건너뛸 일이 거의 없음)
-          frustumCulled={false}
-        />
-      ))}
+      <primitive object={batch.mesh} />
       <instancedMesh ref={cords} args={[cordGeometry, undefined, TREE_TOTAL]} count={placed.length} frustumCulled={false}>
         <meshStandardMaterial color={CORD.color} roughness={0.6} />
       </instancedMesh>

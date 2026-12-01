@@ -911,6 +911,10 @@ const TINT_COLOR_VERTEX = `
   #ifdef USE_INSTANCING_COLOR
     vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, tint );
   #endif
+  #ifdef USE_BATCHING_COLOR
+    // 트리의 장식 40개를 한 번에 그릴 때(BatchedMesh, TreeOrnaments.tsx)의 장식별 색. 입히는 방법은 위와 같습니다
+    vColor.rgb *= mix( vec3( 1.0 ), getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb, tint );
+  #endif
 `;
 
 /**
@@ -966,7 +970,7 @@ const GLOSS_FRAGMENT = `
 /**
  * 모든 업그레이드 장식이 함께 쓰는 재질 하나.
  *  - 색: 꼭짓점 색 × 무늬 그림(아틀라스). 무늬 없는 부품은 아틀라스의 투명한 칸을 가리켜 꼭짓점 색 그대로 나옵니다.
- *  - 고른 색(11.30): InstancedMesh 로 그릴 때 instanceColor 에 넣은 색을, 꼭짓점의 tint 값만큼만 입힙니다.
+ *  - 고른 색(11.30): 장식별 색 칸(InstancedMesh 의 instanceColor, BatchedMesh 의 색 칸)에 넣은 색을, 꼭짓점의 tint 값만큼만 입힙니다.
  *    (three.js 기본 동작은 장식 전체에 색을 곱하는 것이라, "tint 가 있는 부품에만" 입히도록 셰이더 한 줄을 바꿉니다)
  *    색을 입힌 부품 위의 무늬는 곱하지 않고 "얹습니다": 금색 별은 어떤 공 색 위에서도 금색으로 보입니다.
  *  - 윤기: 위의 GLOSS_FRAGMENT (꼭짓점마다 적은 gloss 값만큼)
