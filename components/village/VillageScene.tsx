@@ -3,7 +3,7 @@
 // 마을의 3D 장면 전체(하늘·빛·카메라·땅·집·숲·캐릭터·장식)를 조립하는 파일입니다.
 
 import type { TreeOrnament } from "@/lib/decor/treeOrnaments";
-import { memo, Suspense, useMemo } from "react";
+import { memo, Suspense, useMemo, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Ground } from "./Ground";
 import { GiantTree } from "./GiantTree";
@@ -84,6 +84,12 @@ interface VillageSceneProps {
   onNearMailboxChange: (residentId: string | null) => void;
   /** 땅을 눌렀을 때 (눌린 곳의 3D 좌표) */
   onGroundPointerDown: (point: { x: number; y: number; z: number }) => void;
+  /**
+   * 개발용 홍보 영상 촬영 모드(?shoot=)에서만 줍니다. (lib/trailer/clips.ts)
+   * camera: 평소 카메라 대신 쓸 촬영용 카메라 / extra: 촬영용 효과(날아가는 편지 등).
+   * 촬영 모드에서는 땅을 누른 자리 표시도 그리지 않습니다. 없으면 평소와 똑같습니다
+   */
+  trailer?: { camera: ReactNode; extra?: ReactNode };
 }
 
 function VillageScene({
@@ -109,6 +115,7 @@ function VillageScene({
   mailboxSpots,
   onNearMailboxChange,
   onGroundPointerDown,
+  trailer,
 }: VillageSceneProps) {
   const theme = SKY_THEMES[sky];
   // 울퉁불퉁한 눈밭: 숲 끝(울타리 + 30)까지. 그 바깥은 평평한 먼 눈밭
@@ -157,7 +164,7 @@ function VillageScene({
         </>
       )}
 
-      <FollowCamera treeView={treeView} />
+      {trailer ? trailer.camera : <FollowCamera treeView={treeView} />}
       <NameTagProjector tags={nameTags} />
       <MailboxPromptProjector spots={mailboxSpots} onNearChange={onNearMailboxChange} />
 
@@ -222,7 +229,8 @@ function VillageScene({
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
           heightAt={terrain.heightAt}
         />
-        <TapMarker store={walkStore} heightAt={terrain.heightAt} />
+        {!trailer && <TapMarker store={walkStore} heightAt={terrain.heightAt} />}
+        {trailer?.extra}
       </Suspense>
       </NightContext.Provider>
     </Canvas>
