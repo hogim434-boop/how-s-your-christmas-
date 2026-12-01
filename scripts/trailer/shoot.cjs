@@ -18,6 +18,7 @@
 //   --base URL        앱 주소 (기본 http://localhost:3300 = 촬영용 빌드 서버)
 //   --out 폴더        저장 폴더 (기본 ~/Movies/hyc-reels/clips, 미리보기는 ~/Movies/hyc-reels/preview)
 //   --stills 0,1.5    이 시각(초)의 장면을 PNG로도 저장 (확인용)
+//   --resume          이미 다 찍힌 클립은 건너뜀 (중간에 멈췄다가 이어 찍을 때)
 
 const path = require("path");
 const fs = require("fs");
@@ -104,7 +105,10 @@ async function shoot(browser, id, lang) {
   const frames = Math.round(clip.duration * fps);
   const file = path.join(out, `${clip.id}_${clip.name}_${LANG_TAG[lang]}.mp4`);
   fs.mkdirSync(out, { recursive: true });
-  const { ff, done } = startEncoder(file);
+  // 찍는 동안에는 임시 이름으로 쓰고, 다 찍은 뒤에 진짜 이름으로 바꿉니다
+  // (중간에 멈춰도 덜 찍힌 파일이 "다 찍힌 것"처럼 남지 않게)
+  const partial = file.replace(/\.mp4$/, ".partial.mp4");
+  const { ff, done } = startEncoder(partial);
   const stillFrames = new Map(stills.map((s) => [Math.min(frames - 1, Math.round(s * fps)), s]));
 
   // 시계를 멈추고 0초부터 시작
@@ -124,6 +128,7 @@ async function shoot(browser, id, lang) {
   }
   ff.stdin.end();
   await done;
+  fs.renameSync(partial, file);
   await context.close();
   console.log(`\r  ✓ ${path.basename(file)} (${frames}장, ${((Date.now() - started) / 1000).toFixed(0)}초 걸림)`);
   return file;
@@ -138,6 +143,14 @@ function hasGlitch(file) {
 
 /** 찍고 검사해서, 깨졌으면 최대 2번까지 다시 찍습니다 */
 async function shootChecked(browser, id, lang) {
+  // --resume: 이 클립·언어의 완성 파일이 이미 있으면 건너뜁니다
+  if (has("resume")) {
+    const done = fs.existsSync(out) && fs.readdirSync(out).some((f) => f.startsWith(`${id}_`) && f.endsWith(`_${LANG_TAG[lang]}.mp4`) && !f.includes(".partial"));
+    if (done) {
+      console.log(`  - ${id} ${lang}: 이미 있어서 건너뜀`);
+      return;
+    }
+  }
   for (let attempt = 1; ; attempt++) {
     const file = await shoot(browser, id, lang);
     if (!hasGlitch(file)) return;
