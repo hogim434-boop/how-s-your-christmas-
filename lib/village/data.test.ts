@@ -1,7 +1,7 @@
 // 데이터베이스 줄 → 화면용 마을 정보 변환(toVillageData)이 약속을 지키는지 확인하는 테스트입니다.
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
-import { toVillageData, type VillageRows } from "./data";
+import { toVillageData, type VillageRows, toCoupleData } from "./data";
 
 const village = { id: "v1", name: "우리 마을", kind: "friends", invite_code: "abc234abc234", capacity: 2 };
 const row = (user_id: string, joined_at: string, character_parts: unknown = null) => ({ user_id, joined_at, character_parts });
@@ -113,7 +113,7 @@ describe("toVillageData", () => {
     const couple = { ...village, kind: "couple" };
     expect(toVillageData(rows({ village: couple, residents: [row("u1", "1")], doneCount: 5 })).level).toBe(0);
     expect(toVillageData(rows({ village: couple, doneCount: 5 })).kind).toBe("couple");
-    expect(toVillageData(rows({ village: couple, doneCount: 5 })).level).toBe(5);
+    expect(toVillageData(rows({ village: couple, doneCount: 10 })).level).toBe(5);
   });
 
   it("트리 장식: 주민들이 바꾼 디자인을 자리 번호별로 옮긴다", () => {
@@ -129,5 +129,18 @@ describe("toVillageData", () => {
       0: { kind: "bauble", color: "red", picks: [1, 0, 1] },
       7: { kind: "cookie", color: "sky", picks: [0, 2, 0] },
     });
+  });
+});
+
+describe("toCoupleData", () => {
+  const answers = [
+    { author_id: "me", question_no: 3, content: "내 답" },
+    { author_id: "you", question_no: 3, content: "상대 답" },
+  ];
+  it("12.25 전: 내 답만, 상대 답은 null", () => {
+    expect(toCoupleData([11, 3, 3], answers, "me", false)).toEqual({ questions: [3, 11], myAnswers: { 3: "내 답" }, partnerAnswers: null });
+  });
+  it("12.25 이후: 상대 답도", () => {
+    expect(toCoupleData([3], answers, "me", true).partnerAnswers).toEqual({ 3: "상대 답" });
   });
 });

@@ -36,8 +36,8 @@ describe("toVillageList", () => {
     expect(item.level).toBe(0);
   });
 
-  it("커플 마을: 둘이 5개를 채우면 50%, 혼자면 0%", () => {
-    expect(toVillageList([row({ kind: "couple", resident_count: 2, done_count: 5 })], null)[0]).toMatchObject({ kind: "couple", percent: 50, level: 5 });
+  it("커플 마을: 둘이 10개를 채우면 50%(하나에 5%), 혼자면 0%", () => {
+    expect(toVillageList([row({ kind: "couple", resident_count: 2, done_count: 10 })], null)[0]).toMatchObject({ kind: "couple", percent: 50, level: 5 });
     expect(toVillageList([row({ kind: "couple", resident_count: 1, done_count: 3 })], null)[0].percent).toBe(0);
   });
 

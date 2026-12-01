@@ -23,8 +23,8 @@ describe("써야 할 개수", () => {
     expect(requiredCount("friends", 5)).toBe(20);
   });
 
-  it("커플 마을은 2명일 때 10개", () => {
-    expect(requiredCount("couple", 2)).toBe(10);
+  it("커플 마을은 2명일 때 20개 (질문 9 + 편지 1) × 2명", () => {
+    expect(requiredCount("couple", 2)).toBe(20);
   });
 });
 
@@ -58,8 +58,8 @@ describe("[11.28 확정] 정원: 기준 인원은 정원과 주민 수 중 큰 �
     expect(progressPercent(0, requiredCount("friends", 1, 5))).toBe(0);
   });
 
-  it("커플 마을은 정원과 상관없이 2명일 때 10개", () => {
-    expect(requiredCount("couple", 2, 30)).toBe(10);
+  it("커플 마을은 정원과 상관없이 2명일 때 20개", () => {
+    expect(requiredCount("couple", 2, 30)).toBe(20);
     expect(requiredCount("couple", 1, 2)).toBe(0);
   });
 });
@@ -110,12 +110,15 @@ describe("친구 마을 장식 단계", () => {
 });
 
 describe("커플 마을 장식 단계", () => {
-  it("2명이 질문지 8개 + 편지 2통 = 10개를 다 쓰면 10단계", () => {
-    expect(computeDecorLevel(10, requiredCount("couple", 2))).toBe(10);
+  it("2명이 질문 18개 + 편지 2통 = 20개를 다 쓰면 10단계", () => {
+    expect(computeDecorLevel(20, requiredCount("couple", 2))).toBe(10);
   });
 
-  it("하나 쓸 때마다 1단계(10%)씩 오름", () => {
-    expect(computeDecorLevel(3, requiredCount("couple", 2))).toBe(3);
+  it("하나 낼 때마다 5%씩 오르고, 두 개마다 1단계", () => {
+    expect(progressPercent(1, requiredCount("couple", 2))).toBe(5);
+    expect(progressPercent(9, requiredCount("couple", 2))).toBe(45);
+    expect(computeDecorLevel(1, requiredCount("couple", 2))).toBe(0);
+    expect(computeDecorLevel(6, requiredCount("couple", 2))).toBe(3);
   });
 
   it("커플 마을에 1명만 있으면 0%", () => {

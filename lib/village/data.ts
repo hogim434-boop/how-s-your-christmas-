@@ -10,6 +10,7 @@ import { DEFAULT_NAME } from "@/lib/auth/name";
 import { parseCharacterParts } from "@/lib/character/parts";
 import { computeDecorLevel, requiredCount } from "@/lib/decor/progress";
 import { toDesigns, type OrnamentDesigns, type OrnamentRow } from "@/lib/decor/treeOrnaments";
+import { normalizeQuestionSet, type AnswerMap } from "@/lib/couple/questions";
 import { toPaperKey } from "@/lib/letters/papers";
 import { toSentLetter, type ReceivedLetter, type SentLetter, type SentLetterRowData } from "@/lib/letters/types";
 
@@ -22,6 +23,16 @@ export type VillageResident = {
   isMe: boolean;
   /** 저장해 둔 캐릭터 꾸미기 값. 아직 꾸민 적이 없으면 null */
   characterParts: CharacterParts | null;
+};
+
+/** 커플 마을의 질문지 정보 (Task 018) */
+export type CoupleData = {
+  /** 이 마을에 뽑힌 질문 번호 9개 (작은 번호부터) */
+  questions: number[];
+  /** 내 답 (질문 번호 → 내용) */
+  myAnswers: AnswerMap;
+  /** 상대의 답. 12.25 전에는 데이터베이스가 내려주지 않아 null */
+  partnerAnswers: AnswerMap | null;
 };
 
 /** 마을 화면을 그리는 데 필요한 정보 한 덩어리 */
@@ -47,13 +58,15 @@ export type VillageData = {
   receivedLetters: ReceivedLetter[];
   /** 주민들이 바꾼 트리 장식의 디자인 (자리 번호 → 종류·색). 바꾸지 않은 자리는 들어 있지 않습니다 */
   ornamentDesigns: OrnamentDesigns;
+  /** 커플 마을의 질문지. 친구 마을이면 null */
+  couple: CoupleData | null;
   /** 연습용 가짜 마을이면 true (데이터베이스에 저장하지 않음) */
   isDemo: boolean;
 };
 
 /** 데이터베이스에서 읽어 온 그대로의 값들 */
 export type VillageRows = {
-  village: { id: string; name: string; kind: string; invite_code: string; capacity: number };
+  village: { id: string; name: string; kind: string; invite_code: string; capacity: number; couple_questions?: number[] | null };
   residents: { user_id: string; character_parts: unknown; joined_at: string }[];
   /** 사용자 번호 → 이름 */
   names: Record<string, string | undefined>;
@@ -72,6 +85,8 @@ export type VillageRows = {
   receivedLetters: { id: string; sender_id?: string; content?: string; paper?: string; opened_at?: string | null }[];
   /** 주민들이 바꾼 트리 장식 디자인 (village_ornaments 함수의 결과). 읽지 못했으면 빈 목록 */
   ornaments: OrnamentRow[];
+  /** 커플 마을의 질문지 답 (12.25 전에는 내 답만, 지난 뒤에는 둘 다). 친구 마을이면 없음 */
+  coupleAnswers?: { author_id: string; question_no: number; content: string }[];
 };
 
 /**
@@ -127,6 +142,26 @@ export function toVillageData(rows: VillageRows): VillageData {
       openedAt: l.opened_at ?? null,
     })),
     ornamentDesigns: toDesigns(rows.ornaments),
+    couple: kind === "couple" ? toCoupleData(village.couple_questions, rows.coupleAnswers ?? [], userId, rows.lettersClosed) : null,
     isDemo: false,
   };
+}
+
+/**
+ * 커플 마을의 질문지 정보를 만듭니다.
+ * 12.25 전에는 상대 답이 오지 않으므로 partnerAnswers = null, 지난 뒤에는 상대 답(없으면 빈 묶음)
+ */
+export function toCoupleData(
+  questions: readonly unknown[] | null | undefined,
+  answers: readonly { author_id: string; question_no: number; content: string }[],
+  userId: string,
+  unlocked: boolean,
+): CoupleData {
+  const myAnswers: AnswerMap = {};
+  const partnerAnswers: AnswerMap = {};
+  for (const a of answers) {
+    if (a.author_id === userId) myAnswers[a.question_no] = a.content;
+    else partnerAnswers[a.question_no] = a.content;
+  }
+  return { questions: normalizeQuestionSet(questions), myAnswers, partnerAnswers: unlocked ? partnerAnswers : null };
 }

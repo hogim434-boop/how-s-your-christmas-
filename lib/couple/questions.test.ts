@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { getMessages } from "@/i18n/messages";
+import {
+  allAnswered,
+  answeredCount,
+  firstUnansweredIndex,
+  isGuessRight,
+  normalizeQuestionSet,
+  parseChoice,
+  QUESTIONS,
+  questionOf,
+  serializeChoice,
+} from "./questions";
+
+describe("질문 모음", () => {
+  it("20개: 1~10 ⚡, 11~20 ⏳, 🎲는 8·9·10번", () => {
+    expect(QUESTIONS).toHaveLength(20);
+    expect(QUESTIONS.filter((q) => q.group === "quick").map((q) => q.no)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(QUESTIONS.filter((q) => q.type === "choice").map((q) => q.no)).toEqual([8, 9, 10]);
+    expect(questionOf(11)?.group).toBe("deep");
+    expect(questionOf(0)).toBeNull();
+    expect(questionOf(21)).toBeNull();
+  });
+
+  it("일본어·한국어 문구가 20개 모두 있고, 🎲는 선택지 두 개가 있음", () => {
+    for (const locale of ["ja", "ko"] as const) {
+      const texts = getMessages(locale).coupleQuestions;
+      expect(texts).toHaveLength(20);
+      for (const q of QUESTIONS) {
+        const text = texts[q.no - 1];
+        expect(text.q.trim().length).toBeGreaterThan(0);
+        if (q.type === "choice") {
+          expect(text.a?.trim()).toBeTruthy();
+          expect(text.b?.trim()).toBeTruthy();
+        }
+      }
+    }
+  });
+});
+
+describe("normalizeQuestionSet", () => {
+  it("범위 밖·겹침·소수를 빼고 작은 번호부터", () => {
+    expect(normalizeQuestionSet([17, 3, 3, 0, 21, 2.5, 11])).toEqual([3, 11, 17]);
+    expect(normalizeQuestionSet(null)).toEqual([]);
+  });
+});
+
+describe("🎲 답", () => {
+  it("저장 모양으로 바꿨다가 되돌리면 같음", () => {
+    const answer = { me: "a", guess: "b" } as const;
+    expect(parseChoice(serializeChoice(answer))).toEqual(answer);
+  });
+
+  it("모양이 틀린 글자는 null", () => {
+    expect(parseChoice("그냥 글")).toBeNull();
+    expect(parseChoice('{"me":"c","guess":"a"}')).toBeNull();
+    expect(parseChoice("null")).toBeNull();
+    expect(parseChoice(undefined)).toBeNull();
+  });
+
+  it("내 예상이 상대의 선택과 같으면 맞힘", () => {
+    expect(isGuessRight({ me: "a", guess: "b" }, { me: "b", guess: "a" })).toBe(true);
+    expect(isGuessRight({ me: "a", guess: "a" }, { me: "b", guess: "a" })).toBe(false);
+    expect(isGuessRight(null, { me: "b", guess: "a" })).toBeNull();
+  });
+});
+
+describe("진행 상황", () => {
+  const questions = [1, 4, 8, 11, 15];
+  it("답한 개수, 모두 답했는지, 다음 차례", () => {
+    expect(answeredCount(questions, { 1: "x", 8: "y", 99: "z" })).toBe(2);
+    expect(firstUnansweredIndex(questions, { 1: "x" })).toBe(1);
+    expect(allAnswered(questions, { 1: "x" })).toBe(false);
+    const all = Object.fromEntries(questions.map((n) => [n, "답"]));
+    expect(allAnswered(questions, all)).toBe(true);
+    expect(firstUnansweredIndex(questions, all)).toBe(questions.length);
+    expect(allAnswered([], {})).toBe(false);
+  });
+});

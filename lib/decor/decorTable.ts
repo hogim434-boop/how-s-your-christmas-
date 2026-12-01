@@ -7,8 +7,11 @@
 /** 가장 높은 장식 단계 (100%) */
 export const MAX_DECOR_LEVEL = 10;
 
-/** 커플 마을에서 둘이 합쳐 써야 하는 개수: 질문지 4개 × 2명 + 편지 1통 × 2명 */
-export const COUPLE_TOTAL_ITEMS = 10;
+/**
+ * 커플 마을에서 둘이 합쳐 써야 하는 개수: (질문 9개 + 마지막 편지 1통) × 2명 = 20. 하나에 5% [확정 11.30, D-14]
+ * ⚠️ 데이터베이스 쪽 짝: supabase/migrations 12 파일의 private.decor_level. 규칙을 바꿀 때 함께 고칩니다.
+ */
+export const COUPLE_TOTAL_ITEMS = 20;
 
 /** 새 선물을 바닥이 아니라 기존 선물 "위에" 쌓는 단계 (40%, 70%, 100%) */
 export const GIFT_STACK_LEVELS: readonly number[] = [4, 7, 10];

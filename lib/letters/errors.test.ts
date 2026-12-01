@@ -14,6 +14,7 @@ describe("parseLetterError", () => {
   it("우리 함수가 알려 준 이유", () => {
     expect(parseLetterError({ code: "P0001", message: "not_resident" })).toBe("not_resident");
     expect(parseLetterError({ code: "P0001", message: "not_found" })).toBe("not_found");
+    expect(parseLetterError({ code: "P0001", message: "questions_first" })).toBe("questions_first");
   });
   it("모르는 오류·빈 값은 failed", () => {
     expect(parseLetterError({ message: "Failed to fetch" })).toBe("failed");

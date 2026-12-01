@@ -19,7 +19,7 @@ export async function loadVillage(villageId: string, userId: string): Promise<Vi
 
   // 💡 Promise.all: 서로 기다릴 필요가 없는 질문들을 동시에 보내서 시간을 아낍니다
   const [villageResult, residentsResult, progressResult, unlockResult, sentResult, ornamentsResult] = await Promise.all([
-    supabase.from("villages").select("id, name, kind, invite_code, capacity").eq("id", villageId).maybeSingle(),
+    supabase.from("villages").select("id, name, kind, invite_code, capacity, couple_questions").eq("id", villageId).maybeSingle(),
     supabase.from("residents").select("user_id, character_parts, joined_at, nickname").eq("village_id", villageId),
     supabase.rpc("village_progress", { p_village: villageId }),
     // 편지 잠금이 풀리는 시각: 화면 시계가 아니라 데이터베이스가 아는 시각을 씁니다 (개발용 앞당기기 포함)
@@ -51,12 +51,18 @@ export async function loadVillage(villageId: string, userId: string): Promise<Vi
   const receivedQuery = lettersClosed
     ? supabase.from("letters").select("id, sender_id, content, paper, opened_at").eq("village_id", villageId).eq("recipient_id", userId).order("created_at")
     : supabase.rpc("received_letters_locked", { p_village: villageId });
-  const [usersResult, receivedResult] = await Promise.all([
+  // 커플 마을이면 질문지 답도 읽습니다. 12.25 전에는 보안 규칙이 내 답만 돌려줍니다 (상대 답은 아예 오지 않음)
+  const isCouple = villageResult.data.kind === "couple";
+  const [usersResult, receivedResult, answersResult] = await Promise.all([
     supabase.from("users").select("id, name").in("id", userIds),
     receivedQuery,
+    isCouple
+      ? supabase.from("couple_answers").select("author_id, question_no, content").eq("village_id", villageId)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (usersResult.error) throw new Error(`주민 이름을 읽지 못했습니다: ${usersResult.error.message}`);
   if (receivedResult.error) throw new Error(`받은 편지를 읽지 못했습니다: ${receivedResult.error.message}`);
+  if (answersResult.error) throw new Error(`질문지 답을 읽지 못했습니다: ${answersResult.error.message}`);
 
   return toVillageData({
     village: villageResult.data,
@@ -69,5 +75,6 @@ export async function loadVillage(villageId: string, userId: string): Promise<Vi
     receivedLetters: receivedResult.data,
     // 장식을 읽지 못해도 마을은 열립니다 (장식 없이 보임). 데이터베이스에 장식 함수를 올리기 전에 화면이 먼저 배포되어도 깨지지 않게 하는 장치입니다
     ornaments: ornamentsResult.error ? [] : ornamentsResult.data,
+    coupleAnswers: answersResult.data ?? [],
   });
 }
