@@ -118,7 +118,8 @@ const friendMailbox = (slots: HouseSlot[]) => approachPoint(slots[FRIEND].mailbo
 
 /** C24: 내 집 우체통 앞 → 광장 쪽으로 걸어 나오는 길 */
 const C24_FROM = myMailbox(houseSlots(SHOOT_RESIDENTS));
-const C24_TARGET: Point = { x: -3.5, z: 6.5 };
+// 광장 쪽 (-3.5, 6.5)까지 가면 가로등이 캐릭터를 가려서, 그 길의 55%까지만 걷습니다
+const C24_TARGET: Point = { x: C24_FROM.x + (-3.5 - C24_FROM.x) * 0.55, z: C24_FROM.z + (6.5 - C24_FROM.z) * 0.55 };
 const C24_DIR: [number, number] = (() => {
   const dx = C24_TARGET.x - C24_FROM.x;
   const dz = C24_TARGET.z - C24_FROM.z;
@@ -395,12 +396,13 @@ export const CLIPS: readonly Clip[] = [
       const p = ctx.player ?? { x: C24_FROM.x, y: 0, z: C24_FROM.z, rot: 0 };
       const [dx, dz] = C24_DIR;
       return {
-        pos: [p.x + dx * 5.2 - dz * 1.1, p.y + 2.1, p.z + dz * 5.2 + dx * 1.1],
+        pos: [p.x + dx * 6 - dz * 1.1, p.y + 2.2, p.z + dz * 6 + dx * 1.1],
         look: [p.x, p.y + 1.15, p.z],
         fov: 42,
       };
     },
-    smooth: 0.5,
+    // 느슨하게 따라가면 다가오는 캐릭터에 카메라가 붙어 버려서, 아주 조금만 늦게 따라갑니다
+    smooth: 0.12,
   },
   {
     // 친구 집 우체통까지: 뒤따라가다가 옆으로 돌아 나와 나란히 따라감
