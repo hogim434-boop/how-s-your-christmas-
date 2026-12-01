@@ -1,96 +1,83 @@
 "use client";
 
-// 화면 언어를 고르는 지구본 버튼입니다. (로그인 화면 오른쪽 위, 11.27 사용자 요청)
-// 누르면 언어 목록이 펼쳐지고, 고르면 이 브라우저에 저장되어 로그인 뒤 화면들도 같은 언어로 보입니다.
-// 밤하늘 배경 위에 올라가는 모양(반투명 어두운 바탕 + 흰 글자)입니다.
+// 화면 언어를 고르는 버튼 묶음입니다. "日本語 | 한국어" 두 칸이 처음부터 나란히 보입니다.
+// (11.27 로그인 화면 오른쪽 위에 지구본 버튼으로 시작 → 12.1 사용자 요청으로 두 칸 토글로 변경)
+// 💡 왜 바꿨나요? 지구본 버튼은 지금 언어(예: 日本語)만 보여서, 한국 사람은 그게 언어 버튼인지 알기 어려웠습니다.
+//    두 언어 이름을 다 보여 주면 누구나 자기 언어를 바로 찾아 누를 수 있습니다.
 //
-// 💡 화면 읽기 도구를 위한 표시
-//    - aria-haspopup / aria-expanded: "누르면 목록이 열리는 버튼"이고 지금 열려 있는지 알려 줍니다
-//    - role="menu" / "menuitemradio" / aria-checked: "이 중 하나만 고르는 목록"이고 무엇이 골라져 있는지 알려 줍니다
+// 고르면 이 브라우저에 저장되어, 로그인 뒤 화면들도 같은 언어로 보입니다.
+//
+// 모양(tone)은 두 가지입니다.
+//  - "dark":  밤하늘 배경 위 (로그인 화면) → 반투명 어두운 바탕 + 흰 글자
+//  - "light": 흰 창 안 (마을 만들기 화면) → 다른 고르기 버튼들과 같은 회색 홈 모양, 작은 크기
+//
+// 💡 radiogroup / radio / aria-checked: 화면 읽기 도구에 "이 중 하나만 고르는 묶음"이고 무엇이 골라져 있는지 알려 줍니다
 
-import { useContext, useEffect, useRef, useState } from "react";
-import { Check, Globe } from "lucide-react";
+import { useContext } from "react";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { LOCALE_NAMES, type Locale } from "@/i18n/messages";
 import { saveLocale } from "@/lib/village/preferences";
 
-/** 고를 수 있는 언어 (목록에 보이는 순서) */
+/** 고를 수 있는 언어 (보이는 순서) */
 const LOCALES: Locale[] = ["ja", "ko"];
 
-/** 버튼의 바탕: 밤하늘색을 살짝 비치게 (로그인 화면의 안내 상자와 같은 색) */
+/** 밤하늘 위 바탕: 밤하늘색을 살짝 비치게 (로그인 화면의 안내 상자와 같은 색) */
 const GLASS = "rgba(20, 26, 54, 0.6)";
-/** 펼친 목록의 바탕: 거의 비치지 않게 합니다. 목록이 로고 글자 위에 겹쳐서, 비치면 언어 이름을 읽기 어렵습니다 */
-const MENU_BG = "rgba(20, 26, 54, 0.96)";
 
-export function LanguageButton({ className = "" }: { className?: string }) {
+export function LanguageButton({ tone = "dark", className = "" }: { tone?: "dark" | "light"; className?: string }) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-
-  // 목록이 열려 있을 때: 바깥을 누르거나 Esc 키를 누르면 닫습니다
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   const choose = (next: Locale) => {
     // 저장하면 saveLocale이 "언어가 바뀌었다"는 신호를 보내고, LocaleProvider가 화면을 새 언어로 다시 그립니다
     if (next !== locale) saveLocale(next);
-    setOpen(false);
   };
 
-  return (
-    <div ref={box} className={`relative ${className}`}>
-      <button
-        type="button"
-        aria-label={t.language}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        // h-11: 손가락으로 누르기 쉬운 높이(44px)
-        className="flex h-11 items-center gap-1.5 rounded-full border border-white/25 px-3.5 text-[13px] font-semibold text-white backdrop-blur-md transition hover:border-white/45 active:scale-[0.97]"
-        style={{ backgroundColor: GLASS }}
-      >
-        <Globe className="size-[18px]" aria-hidden="true" />
-        {/* 지금 언어 이름은 그 언어의 글꼴로 보이게 lang을 붙입니다 */}
-        <span lang={locale}>{LOCALE_NAMES[locale]}</span>
-      </button>
+  // 흰 창 안에서는 이미 있는 고르기 부품(작은 크기)을 그대로 씁니다
+  if (tone === "light") {
+    return (
+      <div className={className}>
+        <SegmentedControl
+          compact
+          ariaLabel={t.language}
+          value={locale}
+          onChange={choose}
+          // lang: 언어 이름을 그 언어의 글꼴로 보이게 합니다
+          options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: l }))}
+        />
+      </div>
+    );
+  }
 
-      {open && (
-        <div
-          role="menu"
-          aria-label={t.language}
-          className="absolute right-0 top-full mt-2 min-w-36 overflow-hidden rounded-2xl border border-white/25 py-1 shadow-[0_12px_32px_rgba(5,8,24,0.5)]"
-          style={{ backgroundColor: MENU_BG }}
-        >
-          {LOCALES.map((l) => (
-            <button
-              key={l}
-              type="button"
-              role="menuitemradio"
-              aria-checked={l === locale}
-              lang={l}
-              onClick={() => choose(l)}
-              className="flex h-11 w-full items-center justify-between gap-3 px-4 text-left text-sm font-medium text-white transition hover:bg-white/10"
-            >
-              {LOCALE_NAMES[l]}
-              {l === locale && <Check className="size-4" aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
-      )}
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t.language}
+      className={`flex items-center gap-1 rounded-full border border-white/25 p-1 backdrop-blur-md ${className}`}
+      style={{ backgroundColor: GLASS }}
+    >
+      {LOCALES.map((l) => {
+        const selected = l === locale;
+        return (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            lang={l}
+            onClick={() => choose(l)}
+            // h-9 + 바깥 여백 p-1 → 전체 높이 44px(손가락으로 누르기 편한 크기)
+            // 고른 칸은 흰 바탕 + 남색 글자로 또렷하게, 안 고른 칸은 옅은 흰 글자
+            className={
+              "h-9 rounded-full px-3.5 text-[13px] font-semibold transition active:scale-[0.97] " +
+              (selected ? "bg-white text-[#232b52] shadow-[0_1px_4px_rgba(5,8,24,0.35)]" : "text-white/75 hover:text-white")
+            }
+          >
+            {LOCALE_NAMES[l]}
+          </button>
+        );
+      })}
     </div>
   );
 }
