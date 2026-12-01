@@ -15,7 +15,7 @@ import { Kit } from "./Kit";
 import { SantaDoll } from "./SantaDoll";
 import { GallopingReindeer, type Gallop } from "./GallopingReindeer";
 import { upgradedMaterial } from "./upgradedOrnaments";
-import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, type Reveal } from "./reveal";
+import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, useReveal, type Reveal } from "./reveal";
 import { BULB_COLORS, BulbString, festoonBulbGeometry, stringPoint } from "./BulbString";
 import { InstancedKit, placement } from "./InstancedKit";
 import { NIGHT_GLOW, useNight } from "./nightContext";
@@ -940,10 +940,49 @@ const STAR_COLORS = { body: "#f2d9a0", dayBody: "#d6a548", glow: "#ffdf9e", ray:
  *  - 작은 반짝임들: 별 둘레에서 저마다 다른 박자로 깜빡임
  * 별 모양을 교체할 때는 이 함수만 바꾸면 됩니다.
  */
+/**
+ * 별 자리 (11.30 트리 꼭지를 뾰족하게 바꾸며 다시 정함)
+ *  - 트리 꼭지에 금색 꽂이(받침)를 씌우고, 별의 아래 끝이 그 꽂이에 꽂힌 모습입니다. (예전에는 둥근 꼭지 위에 떠 있었음)
+ *  - lift: 트리 꼭대기에서 별 가운데까지의 높이 (별 아래 끝 길이 1.3 × 크기 1.75 ≈ 2.3 이라서, 꽂이 위로 조금 꽂히게)
+ *  - sleeve: 꽂이의 아래·위 높이(트리 꼭대기 기준)와 아래·위 반지름
+ *  - drop: 100%가 된 순간 별이 이만큼 위에서 내려와 꽂이에 꽂힙니다 / dropSeconds: 걸리는 시간
+ */
+const STAR_MOUNT = { lift: 1.75, sleeve: { bottom: -0.55, top: 0.35, r0: 0.17, r1: 0.08 }, drop: 4, dropSeconds: 1.1 };
+
+/** 내려와 꽂히는 움직임: 빨리 내려오다가 꽂히는 순간 살짝 튕기고 멈춥니다 (t: 0~1 → 남은 높이 비율 1~0) */
+function dropOffset(t: number): number {
+  if (t >= 1) return 0;
+  const fall = 0.82; // 이 시점에 꽂힘
+  if (t < fall) {
+    const k = t / fall;
+    return 1 - k * k; // 점점 빨라지며 떨어짐
+  }
+  const k = (t - fall) / (1 - fall);
+  return -0.04 * Math.sin(k * Math.PI); // 꽂힌 뒤 살짝 눌렸다가 돌아옴
+}
+
+/** 트리 꼭지에 씌우는 금색 꽂이 (별을 받치는 받침) */
+function StarSleeve() {
+  const { bottom, top, r0, r1 } = STAR_MOUNT.sleeve;
+  return (
+    <PopIn stage={10} sparkle={0} position={[0, TREE_HEIGHT + (bottom + top) / 2, 0]}>
+      <mesh>
+        <cylinderGeometry args={[r1, r0, top - bottom, 12]} />
+        <meshStandardMaterial color={STAR_COLORS.dayBody} emissive={STAR_COLORS.glow} emissiveIntensity={0.25} roughness={0.35} metalness={0.3} />
+      </mesh>
+    </PopIn>
+  );
+}
+
 function StarShape() {
   const geometry = useMemo(() => createStarGeometry(), []);
   const night = useNight();
   const body = useRef<THREE.Mesh>(null);
+  // 100%가 된 순간에만 위에서 내려와 꽂힙니다 (이미 100%인 마을에 들어왔을 때는 처음부터 꽂혀 있음)
+  const falling = useReveal(10);
+  const drop = useRef<THREE.Group>(null);
+  const dropStart = useRef<number | null>(null);
+  const landed = useRef(!falling);
   const rays = useRef<THREE.Sprite>(null);
   const twinkles = useRef<(THREE.Sprite | null)[]>([]);
   // 낮에는 밝은 하늘 위라서 빛을 "더하는" 방식이 잘 안 보입니다 → 낮은 보통 방식, 밤은 더하는 방식
@@ -951,6 +990,17 @@ function StarShape() {
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
+    if (!landed.current && drop.current) {
+      if (dropStart.current === null) dropStart.current = t;
+      const p = (t - dropStart.current) / STAR_MOUNT.dropSeconds;
+      drop.current.position.y = dropOffset(p) * STAR_MOUNT.drop;
+      // 꽂히는 순간 반짝임을 터뜨립니다
+      if (p >= 0.82) {
+        landed.current = true;
+        drop.current.position.y = 0;
+        emitSparkle(new THREE.Vector3(0, TREE_HEIGHT + STAR_MOUNT.sleeve.top, 0), 1.6);
+      }
+    }
     // 숨 쉬듯 천천히 + 가끔 빠르게 반짝 (두 박자를 섞어 기계적이지 않게)
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
     const flick = Math.max(0, Math.sin(t * 5.3 + 1)) ** 6;
@@ -960,8 +1010,8 @@ function StarShape() {
       const material = body.current.material as THREE.MeshStandardMaterial;
       // 밤에도 깎인 면이 구분되도록 스스로 내는 빛은 너무 세지 않게 둡니다
       material.emissiveIntensity = (night ? 0.9 : 0.25) + shine * (night ? 1.0 : 0.3);
-      // 별이 좌우로 천천히 돌아 여러 각도에서 반짝여 보입니다
-      body.current.rotation.y = Math.sin(t * 0.6) * 0.55;
+      // 꽂이를 축으로 좌우로 천천히 돌아 여러 각도에서 반짝여 보입니다 (꽂혀 있으니 위아래로는 움직이지 않음)
+      body.current.rotation.y = Math.sin(t * 0.5) * 0.45;
     }
     if (rays.current) {
       // 빛살은 돌지 않고 별의 위아래·좌우 끝과 같은 방향으로 가늘게 뻗었다 줄어듭니다
@@ -981,29 +1031,31 @@ function StarShape() {
 
   return (
     // PopIn: 게이지에서 100%를 누르면 별이 깜빡입니다 (새로 생길 때는 톡 나타남)
-    <PopIn stage={10} sparkle={2.2} position={[0, TREE_HEIGHT + 1.25, 0]}>
-      {/* 큰 십자 빛살 */}
-      <sprite ref={rays} scale={5}>
-        <spriteMaterial map={sparkle()} color={night ? STAR_COLORS.ray : STAR_COLORS.dayRay} transparent opacity={0.7} blending={blending} depthWrite={false} toneMapped={false} />
-      </sprite>
-      {/* 별 몸통 */}
-      <mesh ref={body} geometry={geometry} scale={1.75}>
-        {/* flatShading: 면과 면 사이를 부드럽게 잇지 않고 각지게 → 깎인 보석 느낌 */}
-        <meshStandardMaterial color={night ? STAR_COLORS.body : STAR_COLORS.dayBody} emissive={STAR_COLORS.glow} emissiveIntensity={0.6} roughness={0.3} metalness={0.15} flatShading />
-      </mesh>
-      {/* 둘레의 작은 반짝임들 */}
-      {TWINKLES.map((tw, i) => (
-        <sprite
-          key={i}
-          ref={(el) => {
-            twinkles.current[i] = el;
-          }}
-          position={[tw.x, tw.y, 0.4]}
-          scale={tw.size}
-        >
-          <spriteMaterial map={sparkle()} color={night ? STAR_COLORS.ray : STAR_COLORS.dayRay} transparent opacity={0} blending={blending} depthWrite={false} toneMapped={false} />
+    <PopIn stage={10} sparkle={2.2} position={[0, TREE_HEIGHT + STAR_MOUNT.lift, 0]}>
+      <group ref={drop} position={[0, falling ? STAR_MOUNT.drop : 0, 0]}>
+        {/* 큰 십자 빛살 */}
+        <sprite ref={rays} scale={5}>
+          <spriteMaterial map={sparkle()} color={night ? STAR_COLORS.ray : STAR_COLORS.dayRay} transparent opacity={0.7} blending={blending} depthWrite={false} toneMapped={false} />
         </sprite>
-      ))}
+        {/* 별 몸통 */}
+        <mesh ref={body} geometry={geometry} scale={1.75}>
+          {/* flatShading: 면과 면 사이를 부드럽게 잇지 않고 각지게 → 깎인 보석 느낌 */}
+          <meshStandardMaterial color={night ? STAR_COLORS.body : STAR_COLORS.dayBody} emissive={STAR_COLORS.glow} emissiveIntensity={0.6} roughness={0.3} metalness={0.15} flatShading />
+        </mesh>
+        {/* 둘레의 작은 반짝임들 */}
+        {TWINKLES.map((tw, i) => (
+          <sprite
+            key={i}
+            ref={(el) => {
+              twinkles.current[i] = el;
+            }}
+            position={[tw.x, tw.y, 0.4]}
+            scale={tw.size}
+          >
+            <spriteMaterial map={sparkle()} color={night ? STAR_COLORS.ray : STAR_COLORS.dayRay} transparent opacity={0} blending={blending} depthWrite={false} toneMapped={false} />
+          </sprite>
+        ))}
+      </group>
     </PopIn>
   );
 }
@@ -1012,6 +1064,7 @@ function StarShape() {
 function StarAndFireworks({ dimFireworks }: { dimFireworks: boolean }) {
   return (
     <group>
+      <StarSleeve />
       <StarShape />
       {/* 폭죽: 트리 뒤쪽 하늘 5곳에서 번갈아 터집니다 (모두 한 덩어리로 그림) */}
       <VfxFireworks dim={dimFireworks} />

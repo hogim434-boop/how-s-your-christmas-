@@ -75,6 +75,11 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
+def top_taper(t):
+    """꼭대기 근처(높이 80% 위)에서 1 → 0.2로 줄어드는 값. 가지의 최소 길이·폭에 곱해 꼭지를 뾰족하게 만듭니다"""
+    return max(0.2, min(1.0, (0.97 - t) / 0.17))
+
+
 def mix_color(t, jitter):
     """t=0 안쪽, t=1 끝. jitter로 가지마다 색을 조금씩 다르게"""
     return tuple(max(0.0, lerp(INNER[k], TIP[k], t) * jitter) for k in range(3)) + (1.0,)
@@ -225,7 +230,9 @@ for k in range(TIERS):
     t = lerp(FIRST_TIER, 0.93, f)  # 이 층이 붙는 높이 비율
     base_z = t * HEIGHT
     # 위로 갈수록 가지가 짧아지는 원뿔 윤곽 (+ 약간의 들쭉날쭉)
-    envelope = BASE_RADIUS * (1.0 - t) ** 0.92 + 0.05
+    # 💡 가지의 "최소 길이"(0.05)는 꼭대기에 가까워질수록 줄입니다. 예전에는 꼭대기 층 가지도 이 길이만큼 뻗어서
+    #    꼭지가 둥글게 뭉툭해 보였습니다 (11.30 사용자 요청: 실제 트리처럼 살짝 뾰족하게)
+    envelope = BASE_RADIUS * (1.0 - t) ** 0.92 + 0.05 * top_taper(t)
     count = int(round(lerp(BRANCHES[0], BRANCHES[1], f)))
     offset = random.uniform(0, math.tau)
     if STYLE == "spray":
@@ -237,7 +244,7 @@ for k in range(TIERS):
             droop = lerp(0.46, 0.10, f ** 0.8) * random.uniform(0.85, 1.15)
             rise = lerp(0.10, 0.85, f ** 1.3)
             curl = lerp(0.16, 0.05, f)
-            width = 0.04 + 0.40 * length  # 판의 반 폭
+            width = 0.04 * top_taper(t) + 0.40 * length  # 판의 반 폭 (꼭대기 층은 가늘게)
             add_spray(base_z, angle, length, droop, rise, curl, width, random.uniform(0.74, 1.1))
             # 속가지 1: 반 칸 어긋난 방향, 조금 위에서, 더 짧고 더 위를 향하게 (긴 가지 사이를 채움)
             add_spray(
@@ -247,7 +254,7 @@ for k in range(TIERS):
                 droop * 0.6,
                 rise + 0.2,
                 curl,
-                0.04 + 0.40 * length * 0.72,
+                0.04 * top_taper(t) + 0.40 * length * 0.72,
                 random.uniform(0.68, 0.86),
             )
             # 속가지 2: 더 짧고 더 위를 향한 가지 (줄기 둘레를 채워 안쪽이 비어 보이지 않게)
@@ -258,7 +265,7 @@ for k in range(TIERS):
                 droop * 0.3,
                 rise + 0.5,
                 curl,
-                0.04 + 0.40 * length * 0.5,
+                0.04 * top_taper(t) + 0.40 * length * 0.5,
                 random.uniform(0.58, 0.72),
             )
         continue
@@ -281,6 +288,19 @@ if STYLE == "spray":
         if radii:
             rows.append(f"[{t}, {radii[int(len(radii) * 0.85)]:.2f}]")
     print("[make_fir] profile: " + ", ".join(rows))
+
+# 꼭대기 새순 둘레의 작은 가지들: 새순을 따라 위로 곧게 서서, 꼭지가 바늘잎으로 덮인 뾰족한 끝이 되게 합니다
+if STYLE == "spray":
+    LEADER = 4  # 층 수
+    for j in range(LEADER):
+        g = j / (LEADER - 1)
+        z = HEIGHT * lerp(0.9, 0.975, g)
+        n = 4 if j < LEADER - 1 else 3
+        for b in range(n):
+            angle = b * math.tau / n + j * 0.7 + random.uniform(-0.15, 0.15)
+            length = lerp(0.07, 0.03, g)
+            # rise가 크면 거의 곧게 위로 섭니다 (새순에 붙어 함께 위를 향하는 잔가지)
+            add_spray(z, angle, length, 0.0, 2.2, 0.0, 0.012 + 0.35 * length, random.uniform(0.85, 1.05))
 
 # 꼭대기 새순: 위로 곧게 선 작은 뾰족 원뿔
 top_ring = []

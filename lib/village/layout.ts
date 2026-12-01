@@ -39,6 +39,7 @@ export const TREE_MODELS = {
     url: "/models/handmade/fir.glb",
     height: 2.0,
     // scripts/blender/make_fir.py가 만들 때 출력하는 "[make_fir] profile" 값을 그대로 옮긴 것입니다
+    // (11.30 꼭지를 뾰족하게 다시 만들어 0.85·0.95 값이 줄었습니다)
     profile: [
       [0.05, 0.6],
       [0.15, 0.46],
@@ -48,9 +49,9 @@ export const TREE_MODELS = {
       [0.55, 0.29],
       [0.65, 0.25],
       [0.75, 0.21],
-      [0.85, 0.16],
-      [0.95, 0.12],
-      [1.0, 0.03],
+      [0.85, 0.15],
+      [0.95, 0.08],
+      [1.0, 0.02],
     ],
     collisionRadius: 4.8,
   },
