@@ -6,7 +6,10 @@
 // - N8AO: 물체가 맞닿은 구석에 은은한 그림자를 넣어 입체감을 줍니다
 //   (11.25 성능: halfRes = 절반 해상도로 계산. 계산량은 약 1/4, 보기엔 거의 같습니다)
 //   (11.26 성능: 투명한 물체를 따로 두 번 더 그리는 기능을 껐습니다 → 아래 skipTransparentRedraw 설명)
+//   (12.1 성능: 구석 그림자 계산 횟수 16 → 8. N8AO 제작자가 휴대폰용으로 안내하는 값(계산 8·다듬기 4)입니다.
+//    다듬기 횟수는 라이브러리 기본값이 이미 4라 그대로입니다. 비교 이미지에서 사용자가 차이를 구별하지 못해 노트북·휴대폰 모두 적용)
 // - Bloom(빛 번짐): 아주 밝은 곳(전구·가로등) 둘레로 빛이 퍼져 보이게 합니다
+//   (12.1 성능: 빛을 퍼뜨리는 흐림 단계 8 → 5. 비교 이미지에서 차이를 구별하지 못해 적용)
 // - Vignette: 화면 가장자리를 어둑하게
 // - ToneMapping(NEUTRAL): 밝기를 자연스럽게 정리
 // - SMAA: 계단처럼 보이는 가장자리를 매끈하게
@@ -65,8 +68,8 @@ export function SkyEffects() {
   return (
     // stencilBuffer: 반투명한 집 뒤 우체통·캐릭터를 또렷하게 보여 주는 "도장 판"을 후처리에서도 유지
     <EffectComposer ref={composer} multisampling={0} stencilBuffer>
-      <N8AO ref={skipTransparentRedraw} halfRes aoRadius={1.4} intensity={1.6} distanceFalloff={1} color="#0e1430" />
-      <Bloom mipmapBlur luminanceThreshold={0.85} luminanceSmoothing={0.35} intensity={1.1} radius={0.7} />
+      <N8AO ref={skipTransparentRedraw} halfRes aoSamples={8} denoiseSamples={4} aoRadius={1.4} intensity={1.6} distanceFalloff={1} color="#0e1430" />
+      <Bloom mipmapBlur levels={5} luminanceThreshold={0.85} luminanceSmoothing={0.35} intensity={1.1} radius={0.7} />
       <Vignette offset={0.25} darkness={0.55} />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <SMAA />
