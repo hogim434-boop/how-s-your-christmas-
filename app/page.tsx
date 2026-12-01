@@ -6,11 +6,13 @@
 // 값을 읽는 동안에는 초대 표시가 없는 로그인 화면(fallback)이 먼저 보입니다.
 
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { parseAuthError, parseNotice, resolveAfterLogin, safeInviteCode, safeNextPath } from "@/lib/auth/next";
 import { getCurrentUserId, getLastVillageId, getMyVillageIds } from "@/lib/auth/session";
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { LocaleProvider } from "@/components/LocaleProvider";
+import { localeFromQuery, shareMetadata } from "@/i18n/shareMetadata";
 import SceneLoader from "@/components/three/SceneLoader";
 import { findInvitedVillage } from "@/lib/village/invited";
 
@@ -42,7 +44,8 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/">, "searchParams
   // 초대 링크로 왔으면 어느 마을에 초대받았는지 이름을 찾아 보여 줍니다 (없는 코드면 표시하지 않음)
   const invited = inviteCode ? await findInvitedVillage(inviteCode) : null;
   return (
-    <LocaleProvider>
+    // linkLocale: 주소 끝 ?lang= 의 언어. 처음 온 사람은 이 언어로 보입니다 (components/LocaleProvider.tsx)
+    <LocaleProvider linkLocale={localeFromQuery(query.lang)}>
       <LoginScreen
         inviteCode={inviteCode}
         inviteVillageName={invited?.name}
@@ -52,6 +55,11 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/">, "searchParams
       />
     </LocaleProvider>
   );
+}
+
+/** 링크 미리보기 문구를 주소의 ?lang= 언어로 정합니다. 예: /?lang=ko → 한국어 설명 */
+export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
+  return shareMetadata(localeFromQuery((await searchParams).lang) ?? undefined);
 }
 
 export default function Home({ searchParams }: PageProps<"/">) {

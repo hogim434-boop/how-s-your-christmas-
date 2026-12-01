@@ -8,9 +8,11 @@
 // cacheComponents 모드라서 그 부분을 <Suspense>로 감쌉니다. (마을 화면과 같은 방식)
 
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { InviteLanding } from "@/components/invite/InviteLanding";
 import { LocaleProvider } from "@/components/LocaleProvider";
+import { localeFromQuery, shareMetadata } from "@/i18n/shareMetadata";
 import { safeInviteCode } from "@/lib/auth/next";
 import { findMyVillageByInvite, getCurrentUserId, getMyLoginName } from "@/lib/auth/session";
 import { findInvitedVillage } from "@/lib/village/invited";
@@ -32,7 +34,8 @@ async function InviteContent({ params, searchParams }: PageProps<"/invite/[code]
 
   return (
     // 언어 공급은 Suspense 안쪽에 둡니다 (바깥에 두면 서버가 그린 글자와 어긋날 수 있음)
-    <LocaleProvider>
+    // linkLocale: 링크 끝 ?lang= 의 언어. 처음 온 사람은 이 언어로 보입니다 (components/LocaleProvider.tsx)
+    <LocaleProvider linkLocale={localeFromQuery(query.lang)}>
       <InviteLanding
         code={code ?? ""}
         villageName={village?.name}
@@ -42,6 +45,15 @@ async function InviteContent({ params, searchParams }: PageProps<"/invite/[code]
       />
     </LocaleProvider>
   );
+}
+
+/**
+ * 링크 미리보기 문구를 주소의 ?lang= 언어로 정합니다. 예: /invite/abc?lang=ko → 한국어 설명
+ * (?lang= 이 없거나 이상한 값이면 기본 언어)
+ * 💡 generateMetadata: 페이지마다 제목·미리보기 정보를 그때그때 정하는 Next.js 기능입니다.
+ */
+export async function generateMetadata({ searchParams }: PageProps<"/invite/[code]">): Promise<Metadata> {
+  return shareMetadata(localeFromQuery((await searchParams).lang) ?? undefined);
 }
 
 export default function InvitePage(props: PageProps<"/invite/[code]">) {
