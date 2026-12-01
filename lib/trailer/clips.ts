@@ -8,7 +8,7 @@
 
 import type { CharacterParts } from "@/types/domain";
 import type { SkyMode } from "@/lib/village/theme";
-import type { HouseSlot } from "@/lib/village/layout";
+import { houseSlots, type HouseSlot } from "@/lib/village/layout";
 import type { OrnamentDesigns } from "@/lib/decor/treeOrnaments";
 import { approachPoint } from "@/lib/village/proximity";
 import { BASE_DEFAULTS } from "@/lib/character/parts";
@@ -115,6 +115,16 @@ const TREE_FIXED: CamPose = { pos: [0, 6.0, 20], look: [0, 7.0, 0], fov: 60 };
 /** 내 우체통 앞 / 친구 우체통 앞 */
 const myMailbox = (slots: HouseSlot[]) => approachPoint(slots[0].mailbox);
 const friendMailbox = (slots: HouseSlot[]) => approachPoint(slots[FRIEND].mailbox);
+
+/** C24: 내 집 우체통 앞 → 광장 쪽으로 걸어 나오는 길 */
+const C24_FROM = myMailbox(houseSlots(SHOOT_RESIDENTS));
+const C24_TARGET: Point = { x: -3.5, z: 6.5 };
+const C24_DIR: [number, number] = (() => {
+  const dx = C24_TARGET.x - C24_FROM.x;
+  const dz = C24_TARGET.z - C24_FROM.z;
+  const len = Math.hypot(dx, dz) || 1;
+  return [dx / len, dz / len];
+})();
 
 /** 캐릭터 뒤에서 따라가는 카메라 (체이스 캠) */
 function chase(ctx: CamContext, back = 7.5, up = 6.2, lookAhead = 6, lookUp = 0.6, fov = 48): CamPose {
@@ -360,9 +370,13 @@ export const CLIPS: readonly Clip[] = [
     level: 10,
     sky: "night",
     parts: OUTFIT.santa,
-    start: () => ({ x: 0, z: 19.5 }),
+    start: () => ({ x: 0, z: 17.5 }),
     events: [{ t: 0.2, run: (api) => api.walkTo({ x: 0, z: 7.6 }) }],
-    camera: (ctx) => chase(ctx, 6.5, 3.6, 6, 4.0, 50),
+    // 캐릭터가 도는 방향을 따라가면 처음에 카메라가 반 바퀴 휙 돌아서, 늘 트리 쪽(-z)을 보는 고정 방향으로 따라갑니다
+    camera: (ctx) => {
+      const p = ctx.player ?? { x: 0, y: 0, z: 17.5, rot: 0 };
+      return { pos: [p.x, 3.4, p.z + 6.2], look: [p.x, 4.6, p.z - 6], fov: 50 };
+    },
     smooth: 0.4,
   },
   {
@@ -374,10 +388,17 @@ export const CLIPS: readonly Clip[] = [
     sky: "night",
     parts: OUTFIT.santa,
     start: (slots) => myMailbox(slots),
-    events: [{ t: 0.4, run: (api) => api.walkTo({ x: -3.5, z: 6.5 }) }],
+    events: [{ t: 0.4, run: (api) => api.walkTo(C24_TARGET) }],
+    // 걸어오는 방향(내 집 → 목표)의 앞쪽에 카메라를 두고, 캐릭터가 다가오는 만큼 같이 뒷걸음질합니다.
+    // (캐릭터가 도는 방향을 쓰면 걷기 시작할 때 카메라가 휙 돌아서, 방향을 미리 정해 둡니다)
     camera: (ctx) => {
-      const p = ctx.player ?? { x: 0, y: 0, z: 0, rot: 0 };
-      return { pos: fromPlayer(p, 4.6, 1.3, 1.7), look: fromPlayer(p, 0, 0, 1.3), fov: 44 };
+      const p = ctx.player ?? { x: C24_FROM.x, y: 0, z: C24_FROM.z, rot: 0 };
+      const [dx, dz] = C24_DIR;
+      return {
+        pos: [p.x + dx * 5.2 - dz * 1.1, p.y + 2.1, p.z + dz * 5.2 + dx * 1.1],
+        look: [p.x, p.y + 1.15, p.z],
+        fov: 42,
+      };
     },
     smooth: 0.5,
   },
