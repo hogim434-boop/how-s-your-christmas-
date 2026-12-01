@@ -10,6 +10,8 @@ import { parseSeen, type Seen } from "./revisit";
 const LOCALE_KEY = "hyc.locale";
 const SKY_KEY = "hyc.sky";
 const INTRO_KEY = "hyc.introSeen";
+/** 커플 마을 이용 방법을 봤는지 (Task 018) */
+const COUPLE_INTRO_KEY = "hyc.intro.couple";
 const MENU_HINT_KEY = "hyc.menuHintSeen";
 
 /** 저장해 둔 언어 (없거나 이상한 값이면 기본 언어) */
@@ -42,12 +44,16 @@ export function saveSky(sky: SkyMode) {
 }
 
 /** 첫 화면의 "이용 방법" 안내를 이미 봤는지 (이 브라우저 기준) */
-export function loadIntroSeen(): boolean {
-  return readStorage(INTRO_KEY) === "1";
+/**
+ * 이용 방법을 이미 봤는지. 커플 마을은 이용 방법이 따로 있어서 따로 기억합니다
+ * (친구 마을 안내를 본 사람이 커플 마을에 처음 들어오면 커플 안내가 한 번 뜨게)
+ */
+export function loadIntroSeen(kind: "friends" | "couple" = "friends"): boolean {
+  return readStorage(kind === "couple" ? COUPLE_INTRO_KEY : INTRO_KEY) === "1";
 }
 
-export function saveIntroSeen() {
-  writeStorage(INTRO_KEY, "1");
+export function saveIntroSeen(kind: "friends" | "couple" = "friends") {
+  writeStorage(kind === "couple" ? COUPLE_INTRO_KEY : INTRO_KEY, "1");
 }
 
 /** 메뉴 버튼을 가리키는 안내 말풍선을 이미 봤는지 (이 브라우저 기준, 한 번만 보여 줍니다) */

@@ -9,6 +9,9 @@
 //    이름표·"편지 쓰기" 말풍선에 글자가 들어 있어서 언어별로 한 장씩 있습니다: invite-ko.jpg, invite-ja.jpg ...
 //    ⚠️ 그림을 다시 찍어 넣을 때는 파일 이름도 바꿔 주세요 (예: invite2-ko.jpg).
 //       같은 이름이면 브라우저와 Next.js가 기억해 둔 예전 그림을 한동안 계속 보여 줍니다.
+//
+// 💑 커플 마을은 이용 방법이 따로 있습니다 (Task 018, 12.1 사용자 요청): 연인 초대 → 하루에 하나씩 질문 → 마지막 편지와 12.25.
+//    그림은 연습용 커플 마을 /village/demo?couple=1 을 찍은 것입니다 (couple-invite-ko.jpg ...).
 
 import { useContext, useState } from "react";
 import Image from "next/image";
@@ -20,32 +23,44 @@ import { UI_COLORS } from "@/lib/village/theme";
 interface HowToPlayProps {
   open: boolean;
   onClose: () => void;
+  /** 마을 종류. 커플 마을이면 커플 전용 이용 방법을 보여 줍니다 */
+  kind?: "friends" | "couple";
 }
 
 /** 단계별 그림 파일 이름의 앞부분 (뒤에 -ko.jpg / -ja.jpg 가 붙습니다) */
-const STEP_IMAGES = ["invite", "letter", "decor"] as const;
+const STEP_IMAGES = {
+  friends: ["invite", "letter", "decor"],
+  couple: ["couple-invite", "couple-question", "couple-decor"],
+} as const;
 
-export function HowToPlay({ open, onClose }: HowToPlayProps) {
+export function HowToPlay({ open, onClose, kind = "friends" }: HowToPlayProps) {
   const t = useMessages();
   return (
-    <Overlay open={open} onClose={onClose} title={t.howToTitle}>
+    <Overlay open={open} onClose={onClose} title={kind === "couple" ? t.coupleHowToTitle : t.howToTitle}>
       {/* 창이 닫히면 이 부품이 통째로 사라지므로, 다시 열 때는 항상 1단계부터 시작합니다 */}
-      <HowToSteps onClose={onClose} />
+      <HowToSteps onClose={onClose} kind={kind} />
     </Overlay>
   );
 }
 
-function HowToSteps({ onClose }: { onClose: () => void }) {
+function HowToSteps({ onClose, kind }: { onClose: () => void; kind: "friends" | "couple" }) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
   // 지금 보고 있는 단계 (0부터 시작)
   const [step, setStep] = useState(0);
 
-  const steps = [
-    { title: t.howToStep1Title, desc: t.howToStep1Desc },
-    { title: t.howToStep2Title, desc: t.howToStep2Desc },
-    { title: t.howToStep3Title, desc: t.howToStep3Desc },
-  ];
+  const steps =
+    kind === "couple"
+      ? [
+          { title: t.coupleHowToStep1Title, desc: t.coupleHowToStep1Desc },
+          { title: t.coupleHowToStep2Title, desc: t.coupleHowToStep2Desc },
+          { title: t.coupleHowToStep3Title, desc: t.coupleHowToStep3Desc },
+        ]
+      : [
+          { title: t.howToStep1Title, desc: t.howToStep1Desc },
+          { title: t.howToStep2Title, desc: t.howToStep2Desc },
+          { title: t.howToStep3Title, desc: t.howToStep3Desc },
+        ];
   const isLast = step === steps.length - 1;
   const current = steps[step];
 
@@ -56,7 +71,7 @@ function HowToSteps({ onClose }: { onClose: () => void }) {
         className="relative aspect-[3/2] w-full overflow-hidden rounded-2xl"
         style={{ backgroundColor: UI_COLORS.surface }}
       >
-        {STEP_IMAGES.map((name, i) => (
+        {STEP_IMAGES[kind].map((name, i) => (
           <Image
             key={name}
             src={`/howto/${name}-${locale}.jpg`}
