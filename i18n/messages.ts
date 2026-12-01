@@ -619,7 +619,7 @@ const messages = {
   },
   ko: {
     appName: "How's your Christmas",
-    tagline: "편지가 쌓일수록 우리 마을 트리가 자라요",
+    tagline: "편지가 도착할 때마다 마을 트리가 꾸며져요",
     close: "닫기",
     myHouse: "내 집",
     villageLoading: "마을에 쌓인 눈 치우는 중…",
