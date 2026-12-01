@@ -3,6 +3,7 @@
 // 이름은 화면 문구가 아니라 "데이터"라서 여기에 그대로 둡니다.
 
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
+import type { AnswerMap } from "@/lib/couple/questions";
 import type { VillageData, VillageResident } from "@/lib/village/data";
 import { MAX_GHOSTS } from "./ghosts";
 
@@ -39,9 +40,25 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)));
 }
 
-/** 가짜 마을을 만듭니다. n = 주민 수(1~20), level = 장식 단계(0~10) */
-export function getDummyVillage(options: { id: string; n: number; level: number }): DummyVillage {
-  const n = clamp(options.n, MIN_RESIDENTS, MAX_RESIDENTS);
+/** 연습용 커플 마을에 뽑힌 질문 (⚡ 5개 — 🎲 8·9번 포함 — + ⏳ 4개) */
+export const DEMO_COUPLE_QUESTIONS: readonly number[] = [1, 3, 5, 8, 9, 11, 13, 16, 20];
+
+/** 연습용 커플 마을의 "상대 답" (12.25 이후 보기 확인용, ?unlock=1). 🎲 답은 저장 모양(JSON) 그대로 */
+export const DEMO_PARTNER_ANSWERS: AnswerMap = {
+  1: "콧노래를 흥얼거려요 / 鼻歌を歌う",
+  3: "\"진짜?\" / 「ほんとに?」",
+  5: "대답이 짧아져요 / 返事が短くなる",
+  8: '{"me":"b","guess":"b"}',
+  9: '{"me":"a","guess":"b"}',
+  11: "걸음걸이 / 歩き方",
+  13: "작은 것도 잘 기억해 줘요 / 小さなことも覚えていてくれる",
+  16: "처음 만난 날 길을 찾아 줄 때 / 初めて会った日、道を探してくれたとき",
+  20: "졸리면 말이 느려져요 / 眠いと話し方がゆっくりになります",
+};
+
+/** 가짜 마을을 만듭니다. n = 주민 수(1~20), level = 장식 단계(0~10), couple = 커플 마을(주민 2명 고정) */
+export function getDummyVillage(options: { id: string; n: number; level: number; couple?: boolean }): DummyVillage {
+  const n = options.couple ? 2 : clamp(options.n, MIN_RESIDENTS, MAX_RESIDENTS);
   const level = clamp(options.level, 0, MAX_DECOR_LEVEL);
 
   const residents: DummyResident[] = DUMMY_NAMES.slice(0, n).map((name, i) => ({
@@ -55,7 +72,7 @@ export function getDummyVillage(options: { id: string; n: number; level: number 
   return {
     id: options.id,
     name: DUMMY_VILLAGE_NAME,
-    kind: "friends",
+    kind: options.couple ? "couple" : "friends",
     inviteCode: DEMO_INVITE_CODE,
     isDemo: true,
     // 연습용 마을의 정원은 주민 수와 같게 둡니다 (진행률은 장식 단계 값으로 보여 주므로 계산에 쓰이지 않음)
@@ -66,9 +83,12 @@ export function getDummyVillage(options: { id: string; n: number; level: number 
     sentLetters: [],
     receivedLetters: [],
     ornamentDesigns: {},
+    // 연습용 커플 마을: 질문은 정해 둔 9개, 내 답은 비어 있음(화면 안에서만 기억), 상대 답은 잠금이 풀리면 화면이 DEMO_PARTNER_ANSWERS를 씁니다
+    couple: options.couple ? { questions: [...DEMO_COUPLE_QUESTIONS], myAnswers: {}, partnerAnswers: null } : null,
     residents,
     // 나(r1) 말고, 홀수 번째 주민 몇 명에게 보낸 것으로 가정
-    sentTo: residents.filter((r, i) => !r.isMe && i % 2 === 1).map((r) => r.id),
+    // 커플 마을은 질문을 다 답해야 편지를 쓰므로, 처음에는 보낸 편지가 없습니다
+    sentTo: options.couple ? [] : residents.filter((r, i) => !r.isMe && i % 2 === 1).map((r) => r.id),
     level,
   };
 }
@@ -82,6 +102,8 @@ export type DummyOptions = {
   customize: boolean;
   /** true면 12.25가 지난 것처럼 편지 잠금을 풉니다 (잠금 해제 뒤 화면 확인용) */
   unlock: boolean;
+  /** true면 연습용 마을을 커플 마을(2명, 질문지)로 엽니다 (?couple=1, Task 018 확인용) */
+  couple: boolean;
   /** 개발용: 다른 주민이 접속해 있는 것처럼 보여 줄 가짜 주민 수 (0~30). 함께 걷기(Task 025·026) 확인·성능 측정용 */
   ghosts: number;
   /** 개발용: true면 가짜 주민이 걸어 다닙니다 */
@@ -119,6 +141,7 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     tree: first(params.tree) === "1",
     customize: first(params.customize) === "1",
     unlock: first(params.unlock) === "1",
+    couple: first(params.couple) === "1",
     ghosts: clamp(num(params.ghosts, 0), 0, MAX_GHOSTS),
     ghostwalk: first(params.ghostwalk) === "1",
     fps: first(params.fps) === "1",

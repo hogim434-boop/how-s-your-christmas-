@@ -41,11 +41,16 @@ import Overlay from "@/components/overlay/Overlay";
 import { LetterForm } from "@/components/letters/LetterForm";
 import { LetterboxPanel, type SentLetterRow } from "@/components/letters/LetterboxPanel";
 import { LetterReader } from "@/components/letters/LetterReader";
+import { QuestionSheet } from "@/components/couple/QuestionSheet";
+import { CoupleAnswersView } from "@/components/couple/CoupleAnswersView";
+import { SECONDARY_BUTTON } from "@/components/ui/styles";
+import { answeredCount, type AnswerMap } from "@/lib/couple/questions";
+import { saveAnswer } from "@/lib/couple/store";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
 import { christmasPhase, daysUntilChristmas, msUntilNextPhase, parseDevDate } from "@/lib/village/dday";
 import { copyText, inviteUrl } from "@/lib/village/invite";
-import { getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
+import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
 import {
@@ -117,7 +122,10 @@ type OverlayState =
   | { kind: "villages" }
   // 트리 장식 바꾸기: 트리 전체 보기에서 누른 장식의 자리 번호 (Task 027)
   | { kind: "ornament"; slot: number }
-  | { kind: "howto" };
+  | { kind: "howto" }
+  // 커플 마을의 질문지(12.25 전)와 둘의 답 보기(12.25 이후) — Task 018
+  | { kind: "couple" }
+  | { kind: "coupleResults" };
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk }: VillageViewProps) {
   // 화면 언어와 하늘(아침·밤): 메뉴에서 바꾸고, 이 브라우저에 기억해 둡니다 (11.25 사용자 요청)
@@ -139,8 +147,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, [locale]);
   // 연습용 마을의 가짜 데이터 (진짜 마을이면 쓰지 않습니다)
   const dummyVillage = useMemo(
-    () => getDummyVillage({ id, n: options.n, level: options.level }),
-    [id, options.n, options.level],
+    () => getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple }),
+    [id, options.n, options.level, options.couple],
   );
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
   // 두 쪽의 모양이 같아서(lib/village/data.ts) 아래 코드는 어느 쪽인지 신경 쓰지 않아도 됩니다
@@ -160,9 +168,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const [liveCapacity, setLiveCapacity] = useState(village.capacity);
   const required = requiredCount(village.kind, residentCount, Math.max(liveCapacity, village.capacity));
   // 장식 단계: 진짜 마을은 지금 진행률로 계산, 연습용 마을(과 ?dev 슬라이더)은 화면 안의 값
-  const decorLevel = level ?? (realVillage && !options.dev ? computeDecorLevel(doneCount, required) : devLevel);
+  // 💡 연습용 커플 마을(?couple=1)도 진짜처럼 "한 개수"로 계산합니다. 질문에 답할 때마다 5%씩 오르는 것을 확인하기 위해서입니다
+  const countsProgress = (realVillage !== undefined || village.kind === "couple") && !options.dev;
+  const decorLevel = level ?? (countsProgress ? computeDecorLevel(doneCount, required) : devLevel);
   // 진행률(%): 진짜 마을은 편지 수로 계산, 연습용 마을은 장식 단계 × 10
-  const percent = realVillage && !options.dev ? progressPercent(doneCount, required) : decorLevel * 10;
+  const percent = countsProgress ? progressPercent(doneCount, required) : decorLevel * 10;
   // 트리 장식: 마을 단계에 따라 자동으로 달리고, 주민이 바꾼 자리는 바꾼 디자인으로 그립니다.
   // 연습용 마을에서는 바꾼 디자인을 이 화면에만 기억합니다 (새로고침하면 처음으로)
   const [ornamentDesigns, setOrnamentDesigns] = useState(village.ornamentDesigns);
@@ -311,10 +321,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // - 닫을 때 "봤음"을 기억해 두어 다시는 자동으로 뜨지 않습니다 (메뉴의 "이용 방법"으로 다시 볼 수 있습니다)
   const noOverlay = overlay === null;
   useEffect(() => {
-    if (active || !noOverlay || loadIntroSeen()) return;
+    if (active || !noOverlay || loadIntroSeen(village.kind)) return;
     const timer = setTimeout(() => setOverlay((prev) => prev ?? { kind: "howto" }), INTRO_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [active, noOverlay]);
+  }, [active, noOverlay, village.kind]);
   // 메뉴 버튼을 가리키는 한 번짜리 말풍선: 메뉴를 한 번 열면 다시 뜨지 않습니다 (이 브라우저에 기억)
   const [menuHint, setMenuHint] = useState(() => !loadMenuHintSeen());
   const openMenu = useCallback(() => {
@@ -323,9 +333,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
     setOverlay({ kind: "menu" });
   }, []);
   const closeHowTo = useCallback(() => {
-    saveIntroSeen();
+    // 커플 마을의 이용 방법은 따로 기억합니다 (lib/village/preferences.ts)
+    saveIntroSeen(village.kind);
     setOverlay(null);
-  }, []);
+  }, [village.kind]);
 
   // D-day: 처음 한 번만 현재 시각으로 계산 (이 화면은 브라우저에서만 그려져서 서버와 어긋나지 않음)
   // 개발용 ?date= 값이 있으면 그 날짜인 것처럼 보여 줍니다 (12.25 연출 확인용, Task 021)
@@ -421,15 +432,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
     saveSeen(id, nextSeen(loadSeen(id), decorLevel, !locked));
   }, [id, decorLevel, locked]);
   const [sentLetters, setSentLetters] = useState<SentLetter[]>(() =>
-    realVillage ? realVillage.sentLetters : loadSentLetters(id, initialSentLetters(dummyVillage)),
+    // 연습용 커플 마을은 답처럼 편지도 이 화면에서만 기억합니다 (답은 비었는데 편지만 남아 있는 일이 없게)
+    realVillage ? realVillage.sentLetters : dummyVillage.kind === "couple" ? [] : loadSentLetters(id, initialSentLetters(dummyVillage)),
   );
   // 목록을 바꿉니다. 연습용 마을은 이 브라우저의 저장 공간에도 함께 적어 둡니다
   const updateSentLetters = useCallback(
     (next: SentLetter[]) => {
       setSentLetters(next);
-      if (!realVillage) saveSentLetters(id, next);
+      if (!realVillage && dummyVillage.kind !== "couple") saveSentLetters(id, next);
     },
-    [id, realVillage],
+    [id, realVillage, dummyVillage.kind],
   );
   // 편지를 쓰거나 지운 뒤: 진행 숫자를 다시 읽어 진행률·장식을 맞춥니다 (그 사이 다른 주민이 쓴 편지도 함께 반영됨)
   const router = useRouter();
@@ -585,16 +597,66 @@ export default function VillageView({ id, options, village: realVillage, level, 
     setOverlay({ kind: "letterbox" });
   }, [realVillage, locked]);
 
+  // ───── 커플 마을 질문지 (Task 018) ─────
+  const couple = village.couple;
+  const partner = village.kind === "couple" ? village.residents.find((r) => !r.isMe) : undefined;
+  // 내 답. 저장할 때마다 화면에서 바로 바꿉니다 (연습용 마을은 이 화면에서만 기억, 새로고침하면 처음으로)
+  const [myAnswers, setMyAnswers] = useState<AnswerMap>(() => couple?.myAnswers ?? {});
+  // 상대의 답: 12.25 이후에만. 연습용 마을은 ?unlock=1일 때 정해 둔 샘플 답을 씁니다
+  const partnerAnswers = couple ? (realVillage ? couple.partnerAnswers : locked ? null : DEMO_PARTNER_ANSWERS) : null;
+  const answerBusy = useRef(false);
+  const handleAnswerSave = async (questionNo: number, content: string): Promise<boolean> => {
+    const isNew = myAnswers[questionNo] === undefined;
+    const apply = () => setMyAnswers((prev) => ({ ...prev, [questionNo]: content }));
+    // 답을 봉투에 담은 뒤: 다음 질문으로 넘어가지 않고 창을 닫습니다 (12.1 사용자 요청: 한 번에 몰아서 하지 않도록)
+    const sealed = () => {
+      setOverlay(null);
+      showToast(t.coupleSealed);
+    };
+    // 연습용 마을: 저장하지 않고 화면에서만. 새 답이면 진행 숫자도 하나 올립니다
+    if (!realVillage || !me) {
+      apply();
+      if (isNew) setDoneCount((d) => d + 1);
+      sealed();
+      return true;
+    }
+    if (answerBusy.current) return false;
+    answerBusy.current = true;
+    try {
+      const result = await saveAnswer({ villageId: village.id, authorId: me.id, questionNo, content, existing: !isNew });
+      if (result.ok) {
+        apply();
+        sealed();
+        void refreshProgress();
+        // 새 답이면 한 개수가 늘었으므로, 접속해 있는 상대 화면의 트리도 바로 바뀌게 알립니다
+        if (isNew) live.announceProgress();
+        return true;
+      }
+      if (result.reason === "closed") {
+        setLettersClosed(true);
+        setOverlay(null);
+        showToast(t.lettersClosed);
+      } else {
+        showToast(t.coupleSaveFailed);
+      }
+      return false;
+    } finally {
+      answerBusy.current = false;
+    }
+  };
+
   // 말풍선 버튼을 눌렀을 때: 내 우체통이면 편지함, 친구 우체통이면 그 친구에게 편지 쓰기
+  // 커플 마을의 상대 우체통이면 질문지(12.25 전) 또는 둘의 답 보기(12.25 이후)
   // (openLetterbox를 쓰기 때문에 그 아래에 둡니다)
   const openMailbox = useCallback(
     (residentId: string) => {
       const resident = village.residents.find((r) => r.id === residentId);
       if (!resident) return;
       if (resident.isMe) openLetterbox();
+      else if (village.kind === "couple" && village.couple) setOverlay({ kind: locked ? "couple" : "coupleResults" });
       else setOverlay({ kind: "write", residentId });
     },
-    [village.residents, openLetterbox],
+    [village.residents, village.kind, village.couple, openLetterbox, locked],
   );
 
   // 편지함의 보낸 편지 줄: 받는 사람 이름을 붙이고, 이 마을에 없는 사람의 편지는 뺍니다
@@ -664,8 +726,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
       showToast(writeExisting ? t.letterEdited : t.letterSent);
     };
 
-    // 연습용 마을: 이 브라우저에만 저장
+    // 연습용 마을: 이 브라우저에만 저장 (연습용 커플 마을은 새 편지면 진행 숫자도 하나 올립니다)
     if (!realVillage || !me) {
+      if (village.kind === "couple" && !writeExisting) setDoneCount((d) => d + 1);
       done(upsertLetter(sentLetters, writeTarget.id, content, paper, new Date()));
       return;
     }
@@ -692,6 +755,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
         if (fresh) updateSentLetters(fresh);
         void refreshProgress();
         showToast(result.reason === "duplicate" ? t.letterAlreadySent : t.letterSaveFailed);
+      } else if (result.reason === "questions_first" && couple) {
+        // 커플 마을: 질문지를 다 답하기 전에는 편지를 쓸 수 없습니다 (데이터베이스가 막음. 다른 기기와 어긋난 경우 등)
+        const remaining = couple.questions.length - answeredCount(couple.questions, myAnswers);
+        showToast(t.coupleLetterLocked.replace("{n}", String(Math.max(1, remaining))));
       } else {
         showLetterError(result.reason);
       }
@@ -704,6 +771,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
     const target = sentLetters.find((l) => l.recipientId === recipientId);
     if (!target) return;
     if (!realVillage || !target.id) {
+      if (!realVillage && village.kind === "couple") setDoneCount((d) => Math.max(0, d - 1));
       updateSentLetters(removeLetter(sentLetters, recipientId));
       showToast(t.letterDeleted);
       return;
@@ -758,7 +826,14 @@ export default function VillageView({ id, options, village: realVillage, level, 
     nearResident && !overlayOpen && !isTreeView
       ? nearResident.isMe
         ? t.openLetterboxPrompt
-        : t.writeLetterTitle.replace("{name}", nearResident.name)
+        : couple
+          ? locked
+            ? // 💡 "질문지 3/10": 질문 9개 + 마지막 편지 1장 중 내가 끝낸 수 (12.1 사용자 요청)
+              t.coupleMailboxPrompt
+                .replace("{done}", String(answeredCount(couple.questions, myAnswers) + (sentTo.includes(nearResident.id) ? 1 : 0)))
+                .replace("{total}", String(couple.questions.length + 1))
+            : t.coupleResultsTitle
+          : t.writeLetterTitle.replace("{name}", nearResident.name)
       : null;
   const promptSent = nearResident && !nearResident.isMe && sentTo.includes(nearResident.id);
 
@@ -835,6 +910,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
             ddayCaption={phase === "before" ? t.untilChristmas : undefined}
             percent={percent}
             progressAria={t.progressAria}
+            stamps={decorLevel}
+            stampLabel={t.gaugeStampCount.replace("{n}", String(decorLevel))}
             onOpenGauge={toggleGauge}
             night={SKY_THEMES[sky].lightText}
           />
@@ -893,7 +970,14 @@ export default function VillageView({ id, options, village: realVillage, level, 
           labels={{ hint: t.tapHint, treeView: t.treeView, backToVillage: t.backToVillage, menu: t.menu }}
           onToggleTreeView={() => setTreeViewState((prev) => !prev)}
           // 말풍선은 다른 창이 없고 3D가 다 뜬 뒤에만 보입니다 (이용 방법 안내 창과 겹치지 않게)
-          menuHint={menuHint && !active && !overlayOpen && !isTreeView ? t.menuHint : undefined}
+          // 커플 마을은 '친구' 대신 '연인' 초대 문구를 보여 줍니다
+          menuHint={
+            menuHint && !active && !overlayOpen && !isTreeView
+              ? village.kind === "couple"
+                ? t.coupleMenuHint
+                : t.menuHint
+              : undefined
+          }
           onOpenMenu={openMenu}
         />
       </div>
@@ -921,7 +1005,36 @@ export default function VillageView({ id, options, village: realVillage, level, 
           />
         )}
       </Overlay>
+      {/* 커플 마을 질문지 (12.25 전) */}
+      <Overlay open={overlay?.kind === "couple"} onClose={closeOverlay} title={t.coupleTitle} size="full">
+        {overlay?.kind === "couple" && couple && partner && (
+          <QuestionSheet
+            questions={couple.questions}
+            answers={myAnswers}
+            partnerName={partner.name}
+            letterSent={sentTo.includes(partner.id)}
+            onSave={handleAnswerSave}
+            onWriteLetter={() => setOverlay({ kind: "write", residentId: partner.id })}
+          />
+        )}
+      </Overlay>
+      {/* 커플 마을 둘의 답 보기 (12.25 이후) */}
+      <Overlay open={overlay?.kind === "coupleResults"} onClose={closeOverlay} title={t.coupleResultsTitle}>
+        {couple && partner && (
+          <CoupleAnswersView
+            questions={couple.questions}
+            myAnswers={myAnswers}
+            partnerAnswers={partnerAnswers ?? {}}
+            partnerName={partner.name}
+          />
+        )}
+      </Overlay>
       <Overlay open={overlay?.kind === "letterbox"} onClose={closeOverlay} title={t.letterbox}>
+        {couple && !locked && (
+          <button type="button" onClick={() => setOverlay({ kind: "coupleResults" })} className={`${SECONDARY_BUTTON} mb-3`}>
+            {t.coupleResultsOpen}
+          </button>
+        )}
         <LetterboxPanel
           received={received}
           sent={sentRows}
@@ -957,7 +1070,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
           level={decorLevel}
           percent={percent}
           names={t.decorNames}
-          labels={{ title: t.gaugeTitle, hint: t.gaugeHint, locked: t.gaugeLocked, secret: t.gaugeSecret, close: t.close }}
+          labels={{
+            title: t.gaugeTitle,
+            hint: t.gaugeHint,
+            locked: t.gaugeLocked,
+            secret: t.gaugeSecret,
+            soon: t.gaugeSoon,
+            nextIn: t.gaugeNextIn,
+            complete: t.gaugeComplete,
+            close: t.close,
+          }}
           onPick={pickGaugeStage}
           onClose={closeOverlay}
         />
@@ -977,7 +1099,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
         <VillageListPanel items={villageItems} status={villageList.status} onSelect={selectVillage} onRetry={openVillages} />
       </Overlay>
       <OrnamentEditSheet target={editingOrnament} design={draftDesign} onChange={handleOrnamentChange} onSave={handleOrnamentSave} onClose={closeOrnament} />
-      <HowToPlay open={overlay?.kind === "howto"} onClose={closeHowTo} />
+      <HowToPlay open={overlay?.kind === "howto"} onClose={closeHowTo} kind={village.kind} />
       <MenuSheet
         open={overlay?.kind === "menu"}
         labels={{

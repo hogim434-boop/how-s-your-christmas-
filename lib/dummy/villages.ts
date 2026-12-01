@@ -10,7 +10,7 @@ import type { MyVillageRow } from "@/lib/villages/list";
 export function dummyVillageRows(current: { id: string; name: string; residentCount: number; doneCount: number }): MyVillageRow[] {
   return [
     { id: current.id, name: current.name, kind: "friends", resident_count: current.residentCount, capacity: current.residentCount, done_count: current.doneCount, my_nickname: "ゆうき" },
-    { id: "demo-couple", name: "ふたりの村", kind: "couple", resident_count: 2, capacity: 2, done_count: 10, my_nickname: "ゆう" },
+    { id: "demo-couple", name: "二人の村", kind: "couple", resident_count: 2, capacity: 2, done_count: 10, my_nickname: "ゆう" },
     { id: "demo-long", name: "스무 글자짜리 아주 아주 긴 마을이름", kind: "friends", resident_count: 5, capacity: 8, done_count: 12, my_nickname: "하은" },
     { id: "demo-new", name: "새 마을", kind: "friends", resident_count: 1, capacity: 6, done_count: 0, my_nickname: "김호" },
   ];

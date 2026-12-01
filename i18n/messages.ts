@@ -37,6 +37,14 @@ export type Messages = {
   gaugeLocked: string;
   /** 아직 못 간 단계를 눌렀을 때: 어떤 장식인지 알려 주지 않는 문구 */
   gaugeSecret: string;
+  /** 도장 카드(11.30 G안): 오른쪽 위 작은 글자 "도장 6 / 10" ({n} = 찍힌 도장 수) */
+  gaugeStampCount: string;
+  /** 다음 도장까지 남은 진행률 ({n} = 남은 %) */
+  gaugeNextIn: string;
+  /** 다음에 찍힐 칸 안의 글자 */
+  gaugeSoon: string;
+  /** 10개를 다 찍었을 때 */
+  gaugeComplete: string;
   /** 걷기 안내 */
   tapHint: string;
   /** 트리 전체 보기 / 마을로 돌아가기 버튼 */
@@ -58,6 +66,8 @@ export type Messages = {
   /** 주민 1명일 때 보이는 초대 카드 */
   /** 메뉴 버튼을 가리키는 한 번짜리 안내 (초대는 메뉴 안에 있다는 것을 알려 줌) */
   menuHint: string;
+  /** 커플 마을에서 보이는 메뉴 안내 (연인 초대) */
+  coupleMenuHint: string;
   inviteCopyButton: string;
   /** 메뉴 창 */
   logout: string;
@@ -260,7 +270,58 @@ export type Messages = {
   villageRetry: string;
   villageBack: string;
   villageDemoNotice: string;
+  // ── 커플 질문지 (F009, Task 018) ──
+  /** 질문 모음 20개 (번호 순서). 🎲 질문은 a·b 선택지가 있음 (lib/couple/questions.ts) */
+  coupleQuestions: readonly CoupleQuestionText[];
+  /** 질문지 창 제목 */
+  coupleTitle: string;
+  /** 질문지 창 위쪽 안내 ({name} = 상대 이름) */
+  coupleIntro: string;
+  /** 몇 번째인지 ({n} / {total}) */
+  coupleStep: string;
+  coupleLetterLabel: string;
+  /** 🎲 질문의 두 줄 제목 */
+  coupleChoiceMe: string;
+  coupleChoiceGuess: string;
+  couplePlaceholder: string;
+  /** 질문 카드 아래 안내: 답은 12.25에 열림 */
+  coupleLockNote: string;
+  coupleSaveNext: string;
+  coupleSaveEdit: string;
+  couplePrev: string;
+  coupleNext: string;
+  coupleSaved: string;
+  coupleSaveFailed: string;
+  /** 마지막 장: 편지 쓰기로 넘어가는 안내와 버튼 */
+  coupleLetterStep: string;
+  coupleLetterButton: string;
+  coupleLetterEdit: string;
+  /** 질문을 다 답하지 않았을 때 편지 장의 안내 ({n} = 남은 질문 수) */
+  coupleLetterLocked: string;
+  /** 12.25 이후 결과 보기 */
+  coupleResultsTitle: string;
+  coupleResultsOpen: string;
+  coupleMe: string;
+  coupleGuessRight: string;
+  coupleGuessWrong: string;
+  coupleNoAnswer: string;
+  /** 커플 마을 우체통 말풍선 버튼. {done} = 끝낸 수(답 + 편지), {total} = 10 */
+  coupleMailboxPrompt: string;
+  /** 답을 봉투에 담는 연출 중 (화면 읽기 도구용) / 담은 뒤 안내 */
+  coupleSealing: string;
+  coupleSealed: string;
+  /** 커플 마을 전용 이용 방법 (3단계) */
+  coupleHowToTitle: string;
+  coupleHowToStep1Title: string;
+  coupleHowToStep1Desc: string;
+  coupleHowToStep2Title: string;
+  coupleHowToStep2Desc: string;
+  coupleHowToStep3Title: string;
+  coupleHowToStep3Desc: string;
 };
+
+/** 질문 하나의 문구. 🎲 질문이면 a·b 선택지가 있습니다 */
+export type CoupleQuestionText = { q: string; a?: string; b?: string };
 
 // satisfies: "두 언어 모두 Messages 모양을 빠짐없이 지켰는지" 타입스크립트가 검사해 줍니다.
 // 한쪽에만 문구를 추가하면 빨간 줄(오류)이 떠서 실수를 막아 줍니다.
@@ -269,7 +330,7 @@ const messages = {
     appName: "How's your Christmas",
     tagline: "手紙が届くたびに、村のツリーが育っていきます",
     close: "閉じる",
-    myHouse: "わたしの家",
+    myHouse: "私の家",
     villageLoading: "村の雪かき中です…",
     mailboxLabel: "{name}さんのポスト",
     mailboxSent: "送りました",
@@ -281,12 +342,16 @@ const messages = {
     gaugeTitle: "ツリーの飾りつけ",
     gaugeHint: "飾りをタップすると、村のどこにあるか光ります",
     gaugeLocked: "まだ",
-    gaugeSecret: "なにが飾られるかはお楽しみ",
+    gaugeSecret: "何が飾られるかはお楽しみ",
+    gaugeStampCount: "スタンプ {n} / 10",
+    gaugeNextIn: "次のスタンプまで あと{n}%",
+    gaugeSoon: "もうすぐ",
+    gaugeComplete: "スタンプを全部集めました！",
     tapHint: "行きたい場所をタップすると歩きます",
     treeView: "ツリー全体を見る",
     treeShort: "ツリー",
     backShort: "村へ",
-    backToVillage: "村にもどる",
+    backToVillage: "村に戻る",
     letterbox: "手紙箱",
     customize: "着せ替え",
     invite: "招待",
@@ -294,7 +359,8 @@ const messages = {
     writeLetterTitle: "{name}さんへ手紙を書く",
     inviteCopied: "招待リンクをコピーしました。グループLINEに貼ってください",
     inviteCopyFailed: "コピーできませんでした。リンクを長押ししてコピーしてください",
-    menuHint: "友だちの招待はメニューからできます",
+    menuHint: "友達の招待はメニューからできます",
+    coupleMenuHint: "恋人の招待はメニューからできます",
     inviteCopyButton: "リンクをコピー",
     logout: "ログアウト",
     skyMode: "空",
@@ -307,14 +373,14 @@ const messages = {
     decorNewLabel: "新しい飾り",
     decorOrnamentAdded: "飾りが追加されました。",
     revisitOrnament: "留守の間に新しい飾りがつきました",
-    revisitOrnamentMore: "ほか{n}つ",
+    revisitOrnamentMore: "他{n}つ",
     revisitUnlock: "手紙を開けられるようになりました！",
     decorNames: [
       "街灯のライト",
       "ツリーの飾り",
       "ツリーのライト",
-      "ツリーの飾りがふえる",
-      "おうちの飾り・屋根のライト・飾りにもよう",
+      "ツリーの飾りが増える",
+      "お家の飾り・屋根のライト・飾りに模様",
       "ツリーの飾りがいっぱいに",
       "ルドルフのそり",
       "オーナメントがグレードアップ",
@@ -331,7 +397,7 @@ const messages = {
     letterEdited: "手紙を書き直しました",
     letterTooLong: "{max}文字まで書けます",
     lettersClosed: "今年のポストはもう閉まりました",
-    letterPaper: "便せん",
+    letterPaper: "便箋",
     paperPlain: "クリーム",
     paperSnow: "雪",
     paperTree: "ツリー",
@@ -342,14 +408,14 @@ const messages = {
     letterSending: "手紙をポストに入れています…",
     letterboxReceived: "もらった手紙",
     letterboxSent: "送った手紙",
-    letterLocked: "ひみつの手紙",
+    letterLocked: "秘密の手紙",
     letterLockedUntil: "12月25日に開きます・あと{n}日",
     letterReadTitle: "{name}からの手紙",
     letterUnread: "未開封",
     letterTapToOpen: "タップして開けてみましょう",
     letterOpenHint: "タップするとすぐに開きます",
     letterboxEmptyReceived: "まだ手紙は届いていません",
-    letterboxEmptySent: "まだ手紙を送っていません。友だちの家のポストに、最初の1通を入れてみませんか？",
+    letterboxEmptySent: "まだ手紙を送っていません。友達の家のポストに、最初の1通を入れてみませんか？",
     letterEditedMark: "編集済み",
     edit: "編集",
     letterDelete: "削除",
@@ -360,15 +426,15 @@ const messages = {
     partBottom: "ボトムス",
     partScarf: "マフラー",
     partGloves: "手袋",
-    partShoes: "くつ",
+    partShoes: "靴",
     partNone: "なし",
     customizeConfirm: "これにする",
-    customizeSaved: "着がえました",
+    customizeSaved: "着替えました",
     characterBase: "キャラクター",
     baseGirl: "女の子",
     baseBoy: "男の子",
-    partShape: "かたち",
-    partColor: "いろ",
+    partShape: "形",
+    partColor: "色",
     shapeNames: {
       cardigan: "カーディガン",
       sweater: "ニットセーター",
@@ -397,19 +463,19 @@ const messages = {
       cream: "クリーム",
       black: "黒",
     },
-    ornamentEditTitle: "飾りをかえる",
+    ornamentEditTitle: "飾りを変える",
     ornamentEditButton: "この飾りにする",
-    ornamentEdited: "飾りをかえました",
-    ornamentPickTitles: ["もよう", "かざり", "しあげ"],
-    ornamentLockedAt: "村が{n}%になるとひらきます",
+    ornamentEdited: "飾りを変えました",
+    ornamentPickTitles: ["模様", "飾り", "仕上げ"],
+    ornamentLockedAt: "村が{n}%になると開きます",
     ornamentStage: "レベル{n}",
-    ornamentShuffle: "おまかせでえらぶ",
+    ornamentShuffle: "お任せで選ぶ",
     ornamentOptionNames: {
-      bauble: [["水玉もよう", "しましま"], ["金の星もよう", "雪の花もよう"], ["タータンチェック", "北欧ニットもよう"]],
-      yellow_bell: [["太い横ライン", "たてじま"], ["リボン", "もみの枝と実"], ["さげた金の星", "さげた金の玉"]],
-      stocking: [["しましま", "水玉もよう"], ["キャンディとプレゼント", "くまのぬいぐるみ"], ["金の星", "金の玉と金のふち"]],
+      bauble: [["水玉模様", "しましま"], ["金の星模様", "雪の花模様"], ["タータンチェック", "北欧ニット模様"]],
+      yellow_bell: [["太い横ライン", "縦縞"], ["リボン", "もみの枝と実"], ["下げた金の星", "下げた金の玉"]],
+      stocking: [["しましま", "水玉模様"], ["キャンディとプレゼント", "熊のぬいぐるみ"], ["金の星", "金の玉と金の縁"]],
       candy_cane: [["クロスした2本", "ハートの2本"], ["リボン", "もみの枝と実"], ["金の星", "金の玉"]],
-      snowflake: [["枝つきの結晶", "六角の結晶"], ["宝石の先", "星の先"], ["金の星", "金のビーズ"]],
+      snowflake: [["枝付きの結晶", "六角の結晶"], ["宝石の先", "星の先"], ["金の星", "金のビーズ"]],
       cookie: [["ボタンとほっぺ", "アイシングの波"], ["サンタの服", "女の子の服", "冬の服"], ["星のステッキ", "金のプレゼント"]],
     },
     ornamentShape: "形",
@@ -418,7 +484,7 @@ const messages = {
     ornamentKindNames: {
       bauble: "ボール",
       yellow_bell: "ベル",
-      stocking: "くつした",
+      stocking: "靴下",
       candy_cane: "キャンディケイン",
       snowflake: "雪の結晶",
       cookie: "クッキー",
@@ -429,12 +495,12 @@ const messages = {
     loginNotifyHint: "また来ると、新しい飾りや手紙のお知らせが見られます",
     howToOpen: "遊び方",
     howToTitle: "How's your Christmas の遊び方",
-    howToStep1Title: "友だちを村に招待する",
-    howToStep1Desc: "メニューの招待リンクを送ると、友だちの家が村に建ちます",
+    howToStep1Title: "友達を村に招待する",
+    howToStep1Desc: "メニューの招待リンクを送ると、友達の家が村に建ちます",
     howToStep2Title: "ポストに手紙を入れる",
-    howToStep2Desc: "友だちの家の前のポストまで歩いて、手紙を書きます。手紙は12月25日に開けられます",
-    howToStep3Title: "みんなでツリーを飾る",
-    howToStep3Desc: "手紙が集まるほど、村の大きなツリーに飾りがひとつずつ増えます。ツリーの飾りをタップすると、形や色をかえられます",
+    howToStep2Desc: "友達の家の前のポストまで歩いて、手紙を書きます。手紙は12月25日に開けられます",
+    howToStep3Title: "皆でツリーを飾る",
+    howToStep3Desc: "手紙が集まるほど、村の大きなツリーに飾りが一つずつ増えます。ツリーの飾りをタップすると、形や色を変えられます",
     howToStart: "はじめる",
     howToNext: "次へ",
     howToBack: "戻る",
@@ -448,52 +514,108 @@ const messages = {
     nickname: "ニックネーム",
     nicknameTitle: "この村で使う名前",
     nicknameLabel: "この村で使うニックネーム",
-    nicknameDesc: "友だちに見える名前です。メニューからいつでも変えられます",
+    nicknameDesc: "友達に見える名前です。メニューからいつでも変えられます",
     nicknamePlaceholder: "ニックネームを入力",
     nicknameTooLong: "{max}文字以内で入力してください",
     nicknameConfirm: "この名前にする",
     nicknameSaved: "ニックネームを保存しました",
     letterSaveFailed: "手紙が保存されませんでした。書いた内容は残っているので、もう一度入れてください",
     letterDeleteFailed: "手紙を消せませんでした。少ししてからもう一度やってみてください",
-    letterAlreadySent: "この友だちにはもう手紙を送っています。手紙箱で書き直せます",
+    letterAlreadySent: "この友達にはもう手紙を送っています。手紙箱で書き直せます",
     createVillageFailed: "村を作れませんでした。もう一度やってみてください",
-    creatingVillage: "村をつくっています…",
+    creatingVillage: "村を作っています…",
     inviteInvalidTitle: "この招待リンクは使えません",
-    inviteInvalidDesc: "リンクが間違っているか、村がなくなったようです。招待してくれた人にもう一度聞いてみてください",
-    inviteCoupleFull: "この村はふたりだけの村で、もう満員です",
-    inviteVillageFull: "{max}人がそろって、空き家がありません",
+    inviteInvalidDesc: "リンクが間違っているか、村が無くなったようです。招待してくれた人にもう一度聞いてみてください",
+    inviteCoupleFull: "この村は二人だけの村で、もう満員です",
+    inviteVillageFull: "{max}人が揃って、空き家がありません",
     inviteJoinFailed: "村に入れませんでした。もう一度やってみてください",
     backToStart: "はじめの画面へ",
     inviteLandingTitle: "村への招待が届きました",
     inviteEnter: "この村に入る",
-    createVillageTitle: "村をつくる",
+    createVillageTitle: "村を作る",
     villageNameLabel: "村の名前",
-    villageNamePlaceholder: "例:大学のなかま",
+    villageNamePlaceholder: "例:大学の仲間",
     villageNameTooLong: "{max}文字以内で入力してください",
     villageKindLabel: "村の種類",
-    kindFriends: "友だちの村",
-    kindFriendsDesc: "定員を決めて、みんなで手紙を送り合います",
+    kindFriends: "友達の村",
+    kindFriendsDesc: "定員を決めて、皆で手紙を送り合います",
     kindCouple: "カップルの村",
-    kindCoupleDesc: "ふたりだけの村です。質問と手紙でツリーを飾ります",
+    kindCoupleDesc: "二人だけの村です。質問と手紙でツリーを飾ります",
     villageCapacityLabel: "定員",
     villageCapacityUnit: "人",
-    villageCapacityWarning: "定員はあとから減らせません。定員がそろうとツリーが完成するので、実際に集まる人数で決めてください。それより多く入った場合は、定員が自動で増えます。",
+    villageCapacityWarning: "定員は後から減らせません。定員が揃うとツリーが完成するので、実際に集まる人数で決めてください。それより多く入った場合は、定員が自動で増えます。",
     villageCapacityMinus: "1人減らす",
     villageCapacityPlus: "1人増やす",
-    createVillageButton: "村をつくる",
+    createVillageButton: "村を作る",
     villageCreated: "村ができました!",
     inviteLinkLabel: "招待リンク",
     goCustomize: "キャラクターを着せ替える",
     villages: "村のリスト",
-    villageCurrent: "いまここ",
+    villageCurrent: "今ここ",
     villageResidentCount: "{n}人",
     villageResidentCapacity: "{n}人 / 定員{c}人",
-    villageMyName: "わたしの名前: {name}",
-    villageNew: "新しい村をつくる",
+    villageMyName: "私の名前: {name}",
+    villageNew: "新しい村を作る",
     villageListError: "村のリストを読み込めませんでした",
     villageRetry: "もう一度読み込む",
-    villageBack: "村にもどる",
-    villageDemoNotice: "おためしの村からは、ほかの村へ移動できません",
+    villageBack: "村に戻る",
+    villageDemoNotice: "お試しの村からは、他の村へ移動できません",
+    coupleQuestions: [
+      { q: "相手がご機嫌なときに出るクセは何ですか?" },
+      { q: "相手が眠いときにする行動を一つ教えてください" },
+      { q: "相手がよく使う口癖は何ですか?" },
+      { q: "相手が写真を撮るとき、必ずするポーズは?" },
+      { q: "相手がすねたときに出るサインは何ですか?" },
+      { q: "相手が美味しいものを食べるときにする行動は?" },
+      { q: "相手を笑わせる、私だけの方法は何ですか?" },
+      { q: "クリスマスの写真を撮るなら?", a: "人が多くても有名な大きいツリーの前", b: "誰もいない近所の小さなツリーの前" },
+      { q: "クリスマスケーキは?", a: "いちごの生クリーム", b: "チョコ" },
+      { q: "雪の日は?", a: "外に出て遊ぶ", b: "窓の外を見ながらお家でのんびり" },
+      { q: "遠くからでも相手だとわかる、私だけのポイントは何ですか?" },
+      { q: "相手と必ずやりたいバケットリストを一つ教えてください" },
+      { q: "最初は知らなかったけど、知ってからもっと好きになった相手の一面は何ですか?" },
+      { q: "相手といるときだけ出る、私の姿があるとしたら?" },
+      { q: "相手が言った言葉で、今も心に残っている一言は?" },
+      { q: "相手が一番かっこよく見えた瞬間はいつですか? そのとき相手は何をしていましたか?" },
+      { q: "相手がつらいとき、私にだけ見せる姿があるとしたら?" },
+      { q: "相手について、私だけが知っていると自信があることを一つ" },
+      { q: "今年、相手のおかげで笑った小さな瞬間を一つ書いてください" },
+      { q: "「私だけが知っている相手の取扱説明書」を一行で書いてください (例: お腹が空くと口数が減ります)" },
+    ],
+    coupleTitle: "二人の質問カード",
+    coupleIntro: "1日1問ずつ、{name}さんのことを思い浮かべて答えるのがおすすめです。答えは12月25日に二人で一緒に開きます",
+    coupleStep: "質問 {n}",
+    coupleLetterLabel: "最後の手紙",
+    coupleChoiceMe: "私の選択",
+    coupleChoiceGuess: "{name}さんの選択を予想",
+    couplePlaceholder: "ここに書いてください",
+    coupleLockNote: "答えは12月25日に相手に見えるようになります",
+    coupleSaveNext: "封筒に入れる",
+    coupleSaveEdit: "直して保存",
+    couplePrev: "前へ",
+    coupleNext: "次へ",
+    coupleSaved: "答えを保存しました",
+    coupleSaveFailed: "答えが保存されませんでした。もう一度押してください",
+    coupleLetterStep: "最後に、{name}さんへ手紙を書きましょう",
+    coupleLetterButton: "手紙を書く",
+    coupleLetterEdit: "手紙を直す",
+    coupleLetterLocked: "あと{n}問答えると、手紙が書けます",
+    coupleResultsTitle: "二人の答え",
+    coupleResultsOpen: "二人の答えを見る",
+    coupleMe: "私",
+    coupleGuessRight: "予想的中!",
+    coupleGuessWrong: "惜しい!",
+    coupleNoAnswer: "答えがありません",
+    coupleMailboxPrompt: "質問カード {done}/{total}",
+    coupleSealing: "答えを封筒に入れています",
+    coupleSealed: "答えを封筒に入れました。1日1問ずつ、ゆっくり答えてみてくださいね",
+    coupleHowToTitle: "カップルの村の遊び方",
+    coupleHowToStep1Title: "恋人を村に招待する",
+    coupleHowToStep1Desc: "メニューの招待リンクを送ると、二人だけの村ができます。カップルの村は2人専用です",
+    coupleHowToStep2Title: "1日1問、質問に答える",
+    coupleHowToStep2Desc: "相手の家の前のポストを押すと質問カードが開きます。1日に一つずつ、相手を思い浮かべて答えてみてください",
+    coupleHowToStep3Title: "最後に手紙、そして12月25日",
+    coupleHowToStep3Desc: "質問に全部答えたら、最後に手紙を書きます。答えと手紙が増えるほどツリーが飾られ、12月25日に二人の答えを一緒に開けます",
   },
   ko: {
     appName: "How's your Christmas",
@@ -512,6 +634,10 @@ const messages = {
     gaugeHint: "장식을 누르면 마을 어디에 달렸는지 보여 줘요",
     gaugeLocked: "아직",
     gaugeSecret: "무엇이 달릴지는 비밀이에요",
+    gaugeStampCount: "도장 {n} / 10",
+    gaugeNextIn: "다음 도장까지 {n}%",
+    gaugeSoon: "곧!",
+    gaugeComplete: "도장을 모두 모았어요!",
     tapHint: "가고 싶은 곳을 누르면 걸어가요",
     treeView: "트리 전체 보기",
     treeShort: "트리",
@@ -525,13 +651,14 @@ const messages = {
     inviteCopied: "초대 링크를 복사했어요.",
     inviteCopyFailed: "복사하지 못했어요. 링크를 길게 눌러 복사해 주세요",
     menuHint: "친구 초대는 메뉴에서 할 수 있어요",
+    coupleMenuHint: "연인 초대는 메뉴에서 할 수 있어요",
     inviteCopyButton: "링크 복사",
     logout: "로그아웃",
     skyMode: "하늘",
     skyDay: "아침",
     skyNight: "밤",
     language: "언어",
-    appComingSoon: "앱도 곧 나와요",
+    appComingSoon: "앱으로 출시 예정",
     devLevel: "진행률",
     decorLevelUpTitle: "{n}% 달성!",
     decorNewLabel: "새 장식",
@@ -724,6 +851,62 @@ const messages = {
     villageRetry: "다시 불러오기",
     villageBack: "마을로 돌아가기",
     villageDemoNotice: "연습용 마을에서는 이동할 수 없어요",
+    coupleQuestions: [
+      { q: "상대가 기분 좋을 때 나오는 습관은 무엇인가요?" },
+      { q: "상대가 졸릴 때 하는 행동 하나는?" },
+      { q: "상대가 자주 쓰는 말버릇은 무엇인가요?" },
+      { q: "상대가 사진 찍을 때 꼭 하는 포즈는?" },
+      { q: "상대가 삐졌을 때 나오는 신호는 무엇인가요?" },
+      { q: "상대가 맛있는 걸 먹을 때 하는 행동은?" },
+      { q: "상대를 웃게 만드는 나만의 방법은 무엇인가요?" },
+      { q: "크리스마스 사진을 찍는다면?", a: "사람 많아도 유명한 대형 트리 앞", b: "아무도 없는 동네 작은 트리 앞" },
+      { q: "크리스마스 케이크는?", a: "딸기 생크림", b: "초코" },
+      { q: "눈 오는 날에는?", a: "밖에 나가 놀기", b: "창밖 보며 집콕" },
+      { q: "상대를 멀리서 알아볼 수 있는 나만의 포인트는 무엇인가요?" },
+      { q: "상대와 꼭 하고 싶은 버킷리스트 한 가지는?" },
+      { q: "처음엔 몰랐는데 알고 나서 더 좋아진 상대의 모습은 무엇인가요?" },
+      { q: "상대와 있을 때만 나오는 내 모습이 있다면?" },
+      { q: "상대가 했던 말 중 아직도 기억에 남는 한마디는?" },
+      { q: "상대가 가장 멋있어 보였던 순간은 언제인가요? 그때 상대는 무엇을 하고 있었나요?" },
+      { q: "상대가 힘들 때 나에게만 보여 주는 모습이 있다면?" },
+      { q: "상대에 대해 나만 알고 있다고 자신하는 것 하나는?" },
+      { q: "올해 상대 덕분에 웃었던 사소한 순간을 하나 적어 주세요." },
+      { q: "'나만 아는 상대 사용 설명서'를 한 줄로 적어 주세요. (예: 배고프면 말수가 줄어요)" },
+    ],
+    coupleTitle: "우리 둘의 질문지",
+    coupleIntro: "하루에 하나씩, {name}님을 떠올리며 답하는 걸 추천해요. 답은 12월 25일에 둘이 함께 열어 봐요",
+    coupleStep: "질문 {n}",
+    coupleLetterLabel: "마지막 편지",
+    coupleChoiceMe: "내 선택",
+    coupleChoiceGuess: "{name}님의 선택 예상",
+    couplePlaceholder: "여기에 적어 주세요",
+    coupleLockNote: "답은 12월 25일에 상대에게 보여요",
+    coupleSaveNext: "봉투에 담기",
+    coupleSaveEdit: "고쳐서 저장",
+    couplePrev: "이전",
+    coupleNext: "다음",
+    coupleSaved: "답을 저장했어요",
+    coupleSaveFailed: "답을 저장하지 못했어요. 다시 눌러 주세요",
+    coupleLetterStep: "마지막으로 {name}님께 편지를 써 주세요",
+    coupleLetterButton: "편지 쓰기",
+    coupleLetterEdit: "편지 고치기",
+    coupleLetterLocked: "질문 {n}개를 더 답하면 편지를 쓸 수 있어요",
+    coupleResultsTitle: "우리 둘의 답",
+    coupleResultsOpen: "우리 둘의 답 보기",
+    coupleMe: "나",
+    coupleGuessRight: "예상 적중!",
+    coupleGuessWrong: "아쉬워요!",
+    coupleNoAnswer: "답이 없어요",
+    coupleMailboxPrompt: "질문지 {done}/{total}",
+    coupleSealing: "답을 봉투에 담고 있어요",
+    coupleSealed: "답을 봉투에 담았어요. 하루에 하나씩, 천천히 답해 보세요",
+    coupleHowToTitle: "커플 마을 이용 방법",
+    coupleHowToStep1Title: "연인을 마을에 초대하기",
+    coupleHowToStep1Desc: "메뉴에서 초대 링크를 보내면 둘만의 마을이 완성돼요. 커플 마을은 2명 전용이에요",
+    coupleHowToStep2Title: "하루에 하나씩 질문에 답하기",
+    coupleHowToStep2Desc: "상대 집 앞 우체통을 누르면 질문지가 열려요. 하루에 하나씩, 상대를 떠올리며 답해 보세요",
+    coupleHowToStep3Title: "마지막엔 편지, 그리고 12월 25일",
+    coupleHowToStep3Desc: "질문에 다 답하면 마지막으로 편지를 써요. 답과 편지가 모일수록 트리가 꾸며지고, 12월 25일에 둘의 답을 함께 열어 봐요",
   },
 } satisfies Record<Locale, Messages>;
 
