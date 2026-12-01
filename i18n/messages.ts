@@ -183,6 +183,10 @@ export type Messages = {
   /** 로그인 화면 (F010·F012) */
   loginWithLine: string;
   loginWithKakao: string;
+  /** 구글 로그인 버튼 (12.1) */
+  loginWithGoogle: string;
+  /** 카카오톡·LINE 같은 앱 안 브라우저에서 구글 버튼을 눌렀을 때 안내 (구글이 앱 안 로그인을 막음) */
+  googleInAppHint: string;
   invitedTo: string;
   loginNotifyHint: string;
   /** 마을 화면의 "이용 방법" 안내 (마을에 처음 들어오면 한 번 자동으로 뜨고, 메뉴에서 다시 볼 수 있습니다) */
@@ -491,6 +495,8 @@ const messages = {
     },
     loginWithLine: "LINEではじめる",
     loginWithKakao: "カカオではじめる",
+    loginWithGoogle: "Googleではじめる",
+    googleInAppHint: "アプリ内ブラウザではGoogleログインが使えません。SafariやChromeで開いてください",
     invitedTo: "「{name}」に招待されました",
     loginNotifyHint: "次に来たときに、新しい飾りや手紙のお知らせを確認できます",
     howToOpen: "遊び方",
@@ -782,6 +788,8 @@ const messages = {
     },
     loginWithLine: "LINE으로 시작하기",
     loginWithKakao: "카카오로 시작하기",
+    loginWithGoogle: "Google로 시작하기",
+    googleInAppHint: "앱 안의 브라우저에서는 Google 로그인을 쓸 수 없어요. Safari나 Chrome으로 열어 주세요",
     invitedTo: "{name} 마을에서 초대가 왔어요",
     loginNotifyHint: "다시 들어오면 새 장식과 편지 소식을 알려 드려요",
     howToOpen: "이용 방법",
