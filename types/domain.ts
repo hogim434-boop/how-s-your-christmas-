@@ -11,7 +11,7 @@
 // - Supabase가 자동으로 만들어 준 타입은 types/database.ts에 있습니다 (Task 006). 이 파일은 더 좁은 타입(kind 등)을 위해 그대로 둡니다.
 
 /** 로그인 수단 */
-export type AuthProvider = "line" | "kakao";
+export type AuthProvider = "line" | "kakao" | "google";
 
 /**
  * 마을 종류. 마을을 만들 때 고르고, 만든 뒤에는 바꿀 수 없습니다. [확정 11.25] (PRD 가정 27)
