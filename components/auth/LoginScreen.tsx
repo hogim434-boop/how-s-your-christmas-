@@ -4,12 +4,14 @@
 // 버튼을 누르면 진짜 LINE·카카오 로그인이 시작됩니다. (로드맵 Task 007)
 //  - LINE: 우리 앱의 서버 주소(/auth/line/start)로 이동 → LINE 로그인 화면 → /auth/line/callback
 //  - 카카오: /auth/kakao/start → 카카오 로그인 화면 → /auth/kakao/callback (11.27: LINE처럼 우리 서버가 직접 통신)
+//  - 구글: /auth/google/start → 구글 로그인 화면 → /auth/google/callback (12.1, 같은 직접 통신 방식)
 //  로그인이 끝나면 서버가 알맞은 화면(가려던 곳·초대받은 마을·내 마을·마을 만들기)으로 보내 줍니다.
 
 import type { CSSProperties } from "react";
 import { DM_Serif_Display } from "next/font/google";
 import { MessageCircle } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
+import { GoogleLoginButton } from "./GoogleLoginButton";
 import { KakaoLoginButton } from "./KakaoLoginButton";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Messages } from "@/i18n/messages";
@@ -59,7 +61,17 @@ function noticeText(t: Messages, error?: AuthError, notice?: Notice): string | n
 const BRAND = {
   line: { backgroundColor: "#06C755", color: "#ffffff" },
   kakao: { backgroundColor: "#FEE500", color: "#191600" },
+  // 구글 버튼 규칙: 흰 바탕 + 회색 테두리 + 거의 검은 글자
+  google: { backgroundColor: "#FFFFFF", color: "#1F1F1F", borderColor: "#747775" },
 } as const;
+
+/**
+ * 세 로그인 버튼이 함께 쓰는 모양 (12.1: 구글이 더해져 버튼이 셋이 되면서 화면을 덜 가리게 줄였습니다)
+ *  - 높이 h-14(56px) → h-12(48px): 손가락으로 누르기 편한 최소 크기(44px)보다는 크게 유지
+ *  - 글자 15px → 14px, 버튼 사이 간격 12px → 8px
+ *  → 버튼 셋이 차지하는 높이(160px)가 예전 버튼 둘(124px)과 비슷합니다
+ */
+const BUTTON = `${RISE} flex h-12 items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition hover:brightness-105 active:scale-[0.98]`;
 
 export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice }: LoginScreenProps) {
   const t = useMessages();
@@ -133,30 +145,39 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
       </header>
 
       {/* ── 아래: 로그인 버튼 ── 흰 카드 없이 배경 위에 바로 올립니다 (참고: 동물의 숲·젤다의 타이틀 화면) */}
-      <div className="pointer-events-auto relative mx-auto flex w-full max-w-sm flex-col gap-3 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-auto relative mx-auto flex w-full max-w-xs flex-col gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {/* 일반 <a> 태그를 씁니다. Next.js의 <Link>는 주소를 미리 불러오는데, 이 주소는 불러오는 순간 로그인이 시작되기 때문입니다 */}
         <a
           href={`/auth/line/start${query}`}
-          className={`${RISE} flex h-14 items-center justify-center gap-2 rounded-full text-[15px] font-semibold shadow-[0_10px_30px_rgba(6,199,85,0.35),inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:brightness-105 active:scale-[0.98]`}
+          className={`${BUTTON} shadow-[0_8px_24px_rgba(6,199,85,0.3),inset_0_1px_0_rgba(255,255,255,0.35)]`}
           style={{ ...delay(520), ...BRAND.line }}
         >
-          <MessageCircle className="size-5" aria-hidden="true" />
+          <MessageCircle className="size-[18px]" aria-hidden="true" />
           {t.loginWithLine}
         </a>
         {/* 카카오: 휴대폰에서 카카오톡 앱으로 넘어가도록 카카오 스크립트로 시작합니다. 스크립트를 못 쓰면 LINE처럼 우리 서버의 시작 주소로 갑니다 */}
         <KakaoLoginButton
           query={query}
-          className={`${RISE} flex h-14 items-center justify-center gap-2 rounded-full text-[15px] font-semibold shadow-[0_10px_30px_rgba(254,229,0,0.25),inset_0_1px_0_rgba(255,255,255,0.5)] transition hover:brightness-105 active:scale-[0.98]`}
+          className={`${BUTTON} shadow-[0_8px_24px_rgba(254,229,0,0.2),inset_0_1px_0_rgba(255,255,255,0.5)]`}
           style={{ ...delay(620), ...BRAND.kakao }}
         >
-          <MessageCircle className="size-5" aria-hidden="true" />
+          <MessageCircle className="size-[18px]" aria-hidden="true" />
           {t.loginWithKakao}
         </KakaoLoginButton>
-        <p style={delay(760)} className={`${RISE} px-2 pt-2 text-center text-xs leading-relaxed text-white/75`}>
+        {/* 구글: 카카오톡·LINE 안의 브라우저에서는 구글이 로그인을 막아서, 바깥 브라우저로 열어 줍니다 (GoogleLoginButton.tsx) */}
+        <GoogleLoginButton
+          query={query}
+          inAppHint={t.googleInAppHint}
+          className={`${BUTTON} border shadow-[0_8px_24px_rgba(0,0,0,0.25)] [font-family:Roboto,var(--font-sans)]`}
+          style={{ ...delay(720), ...BRAND.google }}
+        >
+          {t.loginWithGoogle}
+        </GoogleLoginButton>
+        <p style={delay(860)} className={`${RISE} px-2 pt-1 text-center text-xs leading-relaxed text-white/75`}>
           {t.loginNotifyHint}
         </p>
         {/* 게임 타이틀 화면의 구석 글자(버전·저작권 표시)처럼 작고 흐리게 */}
-        <p style={delay(760)} className={`${RISE} text-center text-[10px] uppercase tracking-[0.3em] text-white/45 [font-family:var(--font-sans)]`}>
+        <p style={delay(860)} className={`${RISE} text-center text-[10px] uppercase tracking-[0.3em] text-white/45 [font-family:var(--font-sans)]`}>
           {t.appComingSoon}
         </p>
       </div>
