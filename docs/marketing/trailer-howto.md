@@ -1,0 +1,106 @@
+# 홍보 릴스 원본 클립 다시 찍는 방법
+
+홍보 릴스(`intro-reel-prompt.md`)에 쓰는 3D 장면들을 **촬영 모드**로 찍는 방법입니다.
+결과물(영상·그림)은 저장소 밖 `~/Movies/hyc-reels/`에 저장됩니다.
+
+## 한눈에 보기
+
+```
+① 촬영용 빌드 서버 켜기      bash scripts/trailer/build-server.sh
+② 클립 찍기                 node scripts/trailer/shoot.cjs …
+③ 편집표·가편집본 만들기     python3 scripts/trailer/rough-cut.py
+```
+
+## 촬영 모드가 뭔가요?
+
+연습용 마을 주소 뒤에 `?shoot=클립번호&lang=언어`를 붙이면 촬영 모드가 켜집니다.
+예: `http://localhost:3300/village/demo?shoot=C13&lang=ja`
+
+- 화면 위 버튼·안내는 모두 숨기고 3D만 보여요.
+- 카메라는 평소의 따라가기 카메라 대신, 클립표에 적힌 길로 움직여요.
+- 정해진 시각에 장식 단계 올리기·걷기·창 열기·버튼 누르기·글자 쓰기를 자동으로 해요.
+- 주민 이름은 가짜 이름(유나·하은… / ゆうき·さくら…)이에요.
+- 연습용 마을에서만 켜져요. 운영 사이트(개발 도구가 꺼진 상태)에서는 연습용 마을 자체가 열리지 않아요. `shoot`이 없는 평소 화면은 예전과 똑같이 동작해요.
+
+## 관련 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `lib/trailer/clips.ts` | **클립표.** 클립마다 길이·장식 단계·하늘·옷·사건 시각·카메라 길. 숫자만 고쳐서 다시 찍을 수 있어요 |
+| `lib/trailer/camera.ts` | 카메라 길을 만드는 계산 도구(부드럽게 출발·멈추기, 트리 둘레 돌기 등) |
+| `lib/trailer/shootState.ts` | 촬영 시계와 날아가는 편지 위치(여러 부품이 함께 봄) |
+| `components/village/trailer/` | 촬영용 카메라(`TrailerCamera`), 감독(`ShootDirector`), 날아가는 편지 효과(`FlyingLetter`) |
+| `components/village/VillageView.tsx`, `VillageScene.tsx` | 촬영 모드일 때만 위 부품을 끼우고 화면 버튼을 숨김 |
+| `scripts/trailer/time-shim.js` | 화면 속 시계를 "가상 시계"로 바꿈 (아래 설명) |
+| `scripts/trailer/shoot.cjs` | 브라우저로 한 장씩 찍어 mp4로 만듦 |
+| `scripts/trailer/check-glitch.py` | 찍은 영상에서 깨진 장면(한 장면만 생긴 새까만 네모)을 찾음 |
+| `scripts/trailer/build-server.sh` | 촬영용 빌드 서버 준비 |
+| `scripts/trailer/rough-cut.py` | 편집표(`편집표.md`)와 가편집본(음악 없는 확인용 영상) 만들기 |
+
+## 처음 한 번만 준비할 것
+
+1. **ffmpeg**: `brew install ffmpeg`
+2. **Playwright(브라우저 조종 도구)**: 저장소를 어지럽히지 않게 따로 설치합니다.
+   ```bash
+   mkdir -p ~/Movies/hyc-reels/tools && cd ~/Movies/hyc-reels/tools
+   npm init -y && npm install playwright-core
+   npx playwright install chromium
+   ```
+3. **Python 그림 도구(Pillow)**: `pip3 install pillow` (가편집본 자막용)
+
+## ① 촬영용 빌드 서버 켜기
+
+```bash
+bash scripts/trailer/build-server.sh
+```
+- 프로젝트를 `~/Movies/hyc-reels/shoot-app`에 복사해 운영 방식으로 빌드하고, **3300번 주소**에서 켭니다. 5분쯤 걸려요.
+- 왜 개발 서버(`npm run dev`)를 안 쓰나요? 촬영 도중 Fast Refresh(코드가 바뀌면 화면을 다시 불러오는 기능)가 끼어들어 마을이 처음부터 다시 그려진 적이 있어요.
+- 왜 복사본인가요? 이 폴더의 `.next`를 쓰는 다른 서버가 있을 수 있어서 건드리지 않으려고요.
+- ⚠️ **`clips.ts` 등 코드를 고쳤다면 이 단계를 다시 해야** 촬영에 반영돼요.
+- 서버는 이 창을 닫거나 Ctrl+C로 끌 수 있어요.
+
+## ② 클립 찍기
+
+새 터미널 창에서:
+```bash
+export NODE_PATH=~/Movies/hyc-reels/tools/node_modules
+
+node scripts/trailer/shoot.cjs C13 --preview          # 빠른 미리보기 (540×960, 30fps) → ~/Movies/hyc-reels/preview/
+node scripts/trailer/shoot.cjs C02 C04 --lang ko      # 최종 화질 (1080×1920, 60fps) → ~/Movies/hyc-reels/clips/
+node scripts/trailer/shoot.cjs all --lang ko,ja       # 전부 한국어·일본어로 (1시간쯤)
+node scripts/trailer/shoot.cjs all --lang ko,ja --resume   # 중간에 멈췄다면: 다 찍은 것은 건너뛰고 이어서
+node scripts/trailer/shoot.cjs C13 --preview --stills 0.5,3   # 0.5초·3초 장면을 PNG로도 저장 (확인용)
+```
+- 파일 이름: `C번호_내용_KR.mp4` / `_JP.mp4`
+- 클립마다 찍은 뒤 깨진 장면을 검사하고, 깨졌으면 최대 2번 더 찍어요.
+- 찍는 동안에는 `.partial.mp4`로 저장하고, 다 찍으면 진짜 이름으로 바꿔요. 그래서 중간에 멈춰도 덜 찍힌 파일이 완성본처럼 남지 않아요.
+- 맥이 잠자기에 들어가면 촬영도 멈추지만 영상은 망가지지 않아요(아래 "가상 시계" 덕분). 깨어나면 이어서 찍어요.
+
+### 가상 시계로 한 장씩 찍는 이유
+
+화면을 그대로 녹화하면 컴퓨터가 버벅일 때 영상도 끊겨요. 그래서 `time-shim.js`가 페이지가 열리기 전에 화면 속 시계(`performance.now`, `Date`, `requestAnimationFrame`, `setTimeout`, CSS 애니메이션, `Math.random`)를 모두 가로채고,
+촬영 프로그램이 **1/60초씩 시계를 넘기고 → 한 장 찍기**를 반복합니다. 한 장을 그리는 데 아무리 오래 걸려도 영상 속 시간은 정확히 1/60초씩 흘러요.
+`Math.random`도 고정된 순서로 나와서, 같은 클립을 두 번 찍으면 같은 영상이 나와요(한국어판·일본어판이 똑같이 움직이는 이유).
+
+## ③ 편집표와 가편집본
+
+```bash
+python3 scripts/trailer/rough-cut.py            # 4편 × 한국어·일본어
+python3 scripts/trailer/rough-cut.py R4 --lang ko
+```
+- `~/Movies/hyc-reels/편집표.md`: 릴스마다 컷별로 "어느 클립의 몇 초~몇 초를 몇 배속·몇 % 확대로", 자막·효과음, CapCut 작업 순서, 점검 사항
+- `~/Movies/hyc-reels/rough/rough-R1-KR.mp4` 등: 음악 없이 편집표대로 이어 붙인 확인용 영상(540×960). 진짜 편집은 CapCut에서 원본으로 합니다
+- 컷 시각을 바꾸려면 `rough-cut.py`의 `REELS` 표 숫자를 고치고 다시 실행하세요.
+- `~/Movies/hyc-reels/clips/clips.md`: 클립마다 중요한 순간의 시각(예: C13 0.5초 별 등장)
+
+## 클립을 고치고 싶을 때
+
+1. `lib/trailer/clips.ts`에서 그 클립을 찾아 숫자를 고칩니다. (시간 단위: 초 / 자리 단위: 마을 칸, 트리는 (0, 0), 트리 높이 15.4칸)
+2. 브라우저에서 `http://localhost:3000/village/demo?shoot=C13&lang=ko`(개발 서버)를 열면 바로 확인할 수 있어요. 개발 서버에서는 실제 시계로 흘러가니 모양만 보는 용도예요. (`window.__shoot.begin()`을 개발자 도구 콘솔에서 부르면 0초부터 재생)
+3. 마음에 들면 ① 빌드 서버를 다시 만들고 ② `--preview`로 찍어 확인한 뒤 최종 화질로 찍습니다.
+
+## 지켜야 할 것
+
+- 진짜 조명(pointLight 등)을 새로 넣지 않습니다. 빛나는 효과는 빛나는 점 그림(`softDot`)으로만.
+- 화질을 낮추지 않습니다.
+- 결과 영상은 저장소에 넣지 않습니다(`~/Movies/hyc-reels/`).
