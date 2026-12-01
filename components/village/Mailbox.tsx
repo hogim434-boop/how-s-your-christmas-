@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { markShowThrough } from "./showThrough";
 import { InstancedKit, placement } from "./InstancedKit";
 import { softDot } from "./particles";
@@ -29,6 +29,8 @@ const MAILBOX_PALETTE = {
  *
  * ⚡ 11.25 성능 개선: 상자 5개를 따로 그리지 않고 "한 덩어리"로 합쳐 둡니다.
  *    부품마다 색이 달라서, 색은 꼭짓점마다 적어 둡니다(vertexColors). 모든 우체통이 이 모양·재질을 같이 씁니다.
+ * ⚡ 12.1 성능 개선: 둥근 상자 모양은 삼각형마다 점 3개를 따로 적어서, 같은 점을 여러 번 들고 있었습니다.
+ *    위치·방향·색이 모두 같은 점을 하나로 합쳐(mergeVertices) 그래픽 칩이 같은 점을 한 번만 계산하게 합니다. 모양·색은 그대로입니다.
  */
 const PARTS: { size: [number, number, number]; radius: number; position: [number, number, number]; tilt?: number; color: string }[] = [
   // 기둥
@@ -62,8 +64,11 @@ function getMailboxModel() {
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return g;
   });
-  const geometry = mergeGeometries(pieces);
+  const merged = mergeGeometries(pieces);
+  // 허용 오차를 아주 작게(0.000001) 두어, 사실상 똑같은 값인 점만 합칩니다
+  const geometry = mergeVertices(merged, 1e-6);
   pieces.forEach((g) => g.dispose());
+  merged.dispose();
   mailboxModel = { geometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }) };
   return mailboxModel;
 }
