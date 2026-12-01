@@ -70,6 +70,14 @@ interface NameTagProjectorProps {
   tags: NameTagData[];
 }
 
+/**
+ * 이름표마다 마지막으로 적은 값. 값이 그대로면 다시 적지 않습니다.
+ * ⚡ 12.1 성능: 화면 위 글자 상자의 위치를 매 장면 새로 적으면 브라우저가 그때마다 화면 배치를 다시 확인합니다.
+ *    카메라가 멈춰 있을 때는 위치가 그대로라 적을 필요가 없습니다. (다른 주민 이름표의 remoteTagCache 와 같은 방식)
+ * 💡 WeakMap: 이름표 요소가 새로 그려지면(새 요소) 기록이 없으니 자연스럽게 처음부터 다시 적습니다
+ */
+const houseTagCache = new WeakMap<HTMLElement, { transform: string; visible: boolean }>();
+
 /** 3D 장면 안에서 이름표의 화면 위치를 매 프레임 계산합니다. (화면에는 아무것도 그리지 않음) */
 export function NameTagProjector({ tags }: NameTagProjectorProps) {
   const size = useThree((s) => s.size);
@@ -81,12 +89,31 @@ export function NameTagProjector({ tags }: NameTagProjectorProps) {
     for (const tag of tags) {
       const el = document.getElementById(tagElementId(tag.id));
       if (!el) continue;
+      let last = houseTagCache.get(el);
+      if (!last) {
+        last = { transform: "", visible: el.style.visibility === "visible" };
+        houseTagCache.set(el, last);
+      }
       point.set(...tag.position).project(camera); // -1~1 범위의 화면 좌표로 변환
+      // point.z > 1이면 카메라 뒤쪽이라 보이지 않습니다. 숨길 때는 위치를 계산·기록하지 않습니다
+      if (point.z > 1) {
+        if (last.visible) {
+          last.visible = false;
+          el.style.visibility = "hidden";
+        }
+        continue;
+      }
       const x = (point.x * 0.5 + 0.5) * size.width;
       const y = (-point.y * 0.5 + 0.5) * size.height;
-      // point.z > 1이면 카메라 뒤쪽이라 보이지 않습니다
-      el.style.visibility = point.z > 1 ? "hidden" : "visible";
-      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      const transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      if (transform !== last.transform) {
+        last.transform = transform;
+        el.style.transform = transform;
+      }
+      if (!last.visible) {
+        last.visible = true;
+        el.style.visibility = "visible";
+      }
     }
   });
 
