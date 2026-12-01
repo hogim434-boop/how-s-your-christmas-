@@ -4,7 +4,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Zen_Maru_Gothic } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
-import { DEFAULT_LOCALE, getMessages } from "@/i18n/messages";
+import { DEFAULT_LOCALE } from "@/i18n/messages";
+import { shareMetadata } from "@/i18n/shareMetadata";
 
 // 영어·숫자용 글꼴.
 const geistSans = Geist({
@@ -42,25 +43,14 @@ const nanumSquareRound = localFont({
   declarations: [{ prop: "unicode-range", value: "U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7A3, U+D7B0-D7FF" }],
 });
 
-const t = getMessages(DEFAULT_LOCALE);
-
 // 브라우저 탭과 링크 미리보기에 보이는 정보
 // 💡 링크 미리보기(Open Graph)란? LINE·카카오톡에 주소를 붙여 넣으면 뜨는 제목·설명·그림 상자입니다.
 //    - 그림: app/opengraph-image.jpg (1200×630, 첫 화면을 찍은 것). 이 이름으로 app 폴더에 두면 Next.js가 알아서 연결합니다.
 //      (다시 만들 때: 첫 화면을 1200×630으로 열고 버튼과 소개 문구를 가린 뒤 찍습니다)
 //    - 그림의 전체 주소: Vercel에 배포하면 배포 주소가 자동으로 붙습니다 (따로 넣을 설정 없음)
-export const metadata: Metadata = {
-  title: t.appName,
-  description: t.tagline,
-  openGraph: {
-    type: "website",
-    siteName: t.appName,
-    title: t.appName,
-    description: t.tagline,
-  },
-  // 큰 그림으로 보여 달라는 표시 (X·일부 메신저가 참고합니다)
-  twitter: { card: "summary_large_image", title: t.appName, description: t.tagline },
-};
+//    - 여기는 기본 언어(일본어) 문구입니다. 첫 화면(/)과 초대 링크(/invite/…)는 주소의 ?lang= 값에 맞춰
+//      각 page.tsx의 generateMetadata가 이 문구를 바꿔 끼웁니다 (i18n/shareMetadata.ts)
+export const metadata: Metadata = shareMetadata(DEFAULT_LOCALE);
 
 // 휴대폰에서 화면 폭에 맞춰 보이게 하는 설정
 export const viewport: Viewport = {
