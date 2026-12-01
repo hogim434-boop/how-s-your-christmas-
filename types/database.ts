@@ -271,6 +271,7 @@ export type Database = {
       villages: {
         Row: {
           capacity: number
+          couple_questions: number[] | null
           created_at: string
           created_by: string
           id: string
@@ -283,6 +284,7 @@ export type Database = {
         }
         Insert: {
           capacity: number
+          couple_questions?: number[] | null
           created_at?: string
           created_by: string
           id?: string
@@ -295,6 +297,7 @@ export type Database = {
         }
         Update: {
           capacity?: number
+          couple_questions?: number[] | null
           created_at?: string
           created_by?: string
           id?: string
@@ -324,6 +327,7 @@ export type Database = {
         Args: { p_capacity?: number; p_kind: string; p_name: string }
         Returns: {
           capacity: number
+          couple_questions: number[] | null
           created_at: string
           created_by: string
           id: string
