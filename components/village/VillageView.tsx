@@ -82,6 +82,12 @@ import { ORNAMENT_LEVELS, treeOrnaments as buildTreeOrnaments, type OrnamentDesi
 
 import { OrnamentEditSheet } from "./hud/OrnamentEditSheet";
 import { SKY_THEMES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
+// 개발용 홍보 영상 촬영 모드 (?shoot=, docs/marketing/intro-reel-prompt.md)
+import { findClip, SHOOT_GHOST_NAMES, SHOOT_NAMES, SHOOT_RESIDENTS } from "@/lib/trailer/clips";
+import { shootState, shootTime } from "@/lib/trailer/shootState";
+import { TrailerCamera } from "./trailer/TrailerCamera";
+import { FlyingLetter } from "./trailer/FlyingLetter";
+import { ShootDirector, type ShootActions } from "./trailer/ShootDirector";
 
 interface VillageViewProps {
   /** 주소의 마을 번호 */
@@ -128,10 +134,15 @@ type OverlayState =
   | { kind: "coupleResults" };
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk }: VillageViewProps) {
+  // 개발용 홍보 영상 촬영 모드 (?shoot=C13&lang=ko). 연습용 마을에서만 켜지고, 클립표(lib/trailer/clips.ts)대로 움직입니다.
+  // clip이 없으면(평소) 아래 코드는 모두 지금까지와 똑같이 동작합니다
+  const clip = realVillage ? undefined : findClip(options.shoot);
+  const shootLang = options.lang ?? "ko";
   // 화면 언어와 하늘(아침·밤): 메뉴에서 바꾸고, 이 브라우저에 기억해 둡니다 (11.25 사용자 요청)
   // (이 화면은 브라우저에서만 그려져서, 처음 값을 바로 저장 공간에서 읽어도 서버와 어긋나지 않습니다)
-  const [locale, setLocale] = useState<Locale>(loadLocale);
-  const [sky, setSky] = useState<SkyMode>(loadSky);
+  // 촬영 모드에서는 클립이 정한 언어·하늘로 시작합니다 (저장하지 않음)
+  const [locale, setLocale] = useState<Locale>(() => (clip ? shootLang : loadLocale()));
+  const [sky, setSky] = useState<SkyMode>(() => (clip ? clip.sky : loadSky()));
   const t = getMessages(locale);
   const changeLocale = useCallback((next: Locale) => {
     setLocale(next);
@@ -147,8 +158,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, [locale]);
   // 연습용 마을의 가짜 데이터 (진짜 마을이면 쓰지 않습니다)
   const dummyVillage = useMemo(
-    () => getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple }),
-    [id, options.n, options.level, options.couple],
+    () =>
+      clip
+        ? getDummyVillage({ id, n: SHOOT_RESIDENTS, level: clip.level, names: SHOOT_NAMES[shootLang] })
+        : getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple }),
+    [id, options.n, options.level, options.couple, clip, shootLang],
   );
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
   // 두 쪽의 모양이 같아서(lib/village/data.ts) 아래 코드는 어느 쪽인지 신경 쓰지 않아도 됩니다
@@ -175,7 +189,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const percent = countsProgress ? progressPercent(doneCount, required) : decorLevel * 10;
   // 트리 장식: 마을 단계에 따라 자동으로 달리고, 주민이 바꾼 자리는 바꾼 디자인으로 그립니다.
   // 연습용 마을에서는 바꾼 디자인을 이 화면에만 기억합니다 (새로고침하면 처음으로)
-  const [ornamentDesigns, setOrnamentDesigns] = useState(village.ornamentDesigns);
+  const [ornamentDesigns, setOrnamentDesigns] = useState(clip?.designs ?? village.ornamentDesigns);
   const treeOrnaments = useMemo(() => buildTreeOrnaments(decorLevel, ornamentDesigns), [decorLevel, ornamentDesigns]);
   // 장식 바꾸기 창에서 고르는 중인 모습 (저장 전). 트리에 미리 보여 주고, 바꾸지 않고 닫으면 버립니다
   const [ornamentDraft, setOrnamentDraft] = useState<{ slot: number; design: OrnamentDesign } | null>(null);
@@ -283,34 +297,40 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const [onlineStore] = useState(createOnlineStore);
   // 내 캐릭터가 처음 서 있을 자리: 진짜 마을에서는 사람마다 조금씩 다른 자리 (모두 한 점에 겹쳐 서지 않게)
   const myId = realVillage?.residents.find((r) => r.isMe)?.id;
-  const playerStart = useMemo(() => (myId ? spawnPoint(myId) : undefined), [myId]);
+  // 촬영 모드에서는 클립이 정한 자리에 섭니다
+  const playerStart = useMemo(() => (myId ? spawnPoint(myId) : clip ? clip.start(slots) : undefined), [myId, clip, slots]);
   // 개발용 가짜 주민 (?ghosts=5&ghostwalk=1). 실시간 통신 없이 다른 주민 그리기를 확인·측정합니다
   const residentTotal = village.residents.length;
+  // 촬영 모드에서는 클립이 정한 수의 가짜 주민이 걸어 다닙니다
+  const ghostCount = clip ? (clip.ghosts ?? 0) : options.ghosts;
+  const ghostWalk = clip ? true : options.ghostwalk;
   useEffect(() => {
-    if (options.ghosts <= 0) return;
+    if (ghostCount <= 0) return;
     return startGhosts({
       store: remoteStore,
-      count: options.ghosts,
-      walk: options.ghostwalk,
+      count: ghostCount,
+      walk: ghostWalk,
       obstacles: buildObstacles(slots),
       boundsRadius: walkRadius(residentTotal),
     });
-  }, [options.ghosts, options.ghostwalk, remoteStore, slots, residentTotal]);
+  }, [ghostCount, ghostWalk, remoteStore, slots, residentTotal]);
   // 다른 주민 캐릭터의 머리 위 이름표에 쓸 이름 (주민 id → 이름). 가짜 주민의 이름도 함께 넣습니다
   const remoteNames = useMemo(() => {
-    const names: Record<string, string> = options.ghosts > 0 ? ghostNames(options.ghosts) : {};
+    const names: Record<string, string> = ghostCount > 0 ? ghostNames(ghostCount) : {};
+    // 촬영 모드: 가짜 주민 이름도 그 언어의 이름으로
+    if (clip) for (let i = 0; i < ghostCount; i++) names[ghostId(i)] = SHOOT_GHOST_NAMES[shootLang][i % SHOOT_GHOST_NAMES[shootLang].length];
     for (const r of village.residents) if (!r.isMe) names[r.id] = r.name;
     return names;
-  }, [village.residents, options.ghosts]);
+  }, [village.residents, ghostCount, clip, shootLang]);
 
   // 다른 주민 캐릭터의 꾸미기 값 (주민 id → 값). 꾸민 적 없는 주민은 넣지 않습니다(기본 모습으로 그려짐).
   // 가짜 주민은 서로 다른 옷을 입혀 여러 모습을 한눈에 볼 수 있게 합니다
   const remoteParts = useMemo(() => {
     const map: Record<string, CharacterParts> = {};
-    for (let i = 0; i < options.ghosts; i++) map[ghostId(i)] = partsFromSeed(ghostId(i));
+    for (let i = 0; i < ghostCount; i++) map[ghostId(i)] = partsFromSeed(ghostId(i));
     for (const r of village.residents) if (!r.isMe && r.characterParts) map[r.id] = r.characterParts;
     return map;
-  }, [village.residents, options.ghosts]);
+  }, [village.residents, ghostCount]);
 
   // 3D 모델 파일을 받는 중인지 (drei가 다운로드 진행 상황을 알려 줍니다)
   const { active } = useProgress();
@@ -321,12 +341,12 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // - 닫을 때 "봤음"을 기억해 두어 다시는 자동으로 뜨지 않습니다 (메뉴의 "이용 방법"으로 다시 볼 수 있습니다)
   const noOverlay = overlay === null;
   useEffect(() => {
-    if (active || !noOverlay || loadIntroSeen(village.kind)) return;
+    if (clip || active || !noOverlay || loadIntroSeen(village.kind)) return;
     const timer = setTimeout(() => setOverlay((prev) => prev ?? { kind: "howto" }), INTRO_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [active, noOverlay, village.kind]);
+  }, [clip, active, noOverlay, village.kind]);
   // 메뉴 버튼을 가리키는 한 번짜리 말풍선: 메뉴를 한 번 열면 다시 뜨지 않습니다 (이 브라우저에 기억)
-  const [menuHint, setMenuHint] = useState(() => !loadMenuHintSeen());
+  const [menuHint, setMenuHint] = useState(() => !clip && !loadMenuHintSeen());
   const openMenu = useCallback(() => {
     saveMenuHintSeen();
     setMenuHint(false);
@@ -340,7 +360,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
   // D-day: 처음 한 번만 현재 시각으로 계산 (이 화면은 브라우저에서만 그려져서 서버와 어긋나지 않음)
   // 개발용 ?date= 값이 있으면 그 날짜인 것처럼 보여 줍니다 (12.25 연출 확인용, Task 021)
-  const [now, setNow] = useState(() => parseDevDate(options.date) ?? new Date());
+  const [now, setNow] = useState(() => parseDevDate(clip?.date ?? options.date) ?? new Date());
   const dday = daysUntilChristmas(now);
   // 크리스마스 연출 구간: 12.25 전 / 12.25~12.26 / 12.27 이후
   const phase = christmasPhase(now);
@@ -433,7 +453,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, [id, decorLevel, locked]);
   const [sentLetters, setSentLetters] = useState<SentLetter[]>(() =>
     // 연습용 커플 마을은 답처럼 편지도 이 화면에서만 기억합니다 (답은 비었는데 편지만 남아 있는 일이 없게)
-    realVillage ? realVillage.sentLetters : dummyVillage.kind === "couple" ? [] : loadSentLetters(id, initialSentLetters(dummyVillage)),
+    // 촬영 모드는 아직 아무에게도 보내지 않은 상태로 시작합니다 (우체통의 "넣었음" 불이 켜지는 순간을 찍기 위해)
+    realVillage ? realVillage.sentLetters : dummyVillage.kind === "couple" || clip ? [] : loadSentLetters(id, initialSentLetters(dummyVillage)),
   );
   // 목록을 바꿉니다. 연습용 마을은 이 브라우저의 저장 공간에도 함께 적어 둡니다
   const updateSentLetters = useCallback(
@@ -671,7 +692,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 진짜 마을: 데이터베이스의 내 주민 줄에 저장된 값 (아직 꾸민 적이 없으면 기본 모양)
   // 연습용 마을: 이 브라우저에 저장된 값
   const [characterParts, setCharacterParts] = useState<CharacterParts>(() =>
-    village.isDemo ? loadCharacterParts(id) : (me?.characterParts ?? DEFAULT_PARTS),
+    clip ? clip.parts : village.isDemo ? loadCharacterParts(id) : (me?.characterParts ?? DEFAULT_PARTS),
   );
   const handlePartsConfirm = async (parts: CharacterParts) => {
     // 화면은 먼저 바꾸고(기다리지 않게), 저장 결과는 뒤에 알려 줍니다
@@ -837,6 +858,39 @@ export default function VillageView({ id, options, village: realVillage, level, 
       : null;
   const promptSent = nearResident && !nearResident.isMe && sentTo.includes(nearResident.id);
 
+  // ── 촬영 모드(?shoot=)에서만: 감독이 화면 상태를 바꿀 때 쓰는 일들과, 3D에 끼울 촬영용 카메라 ──
+  const shootActions = useMemo<ShootActions | null>(
+    () =>
+      clip
+        ? {
+            setLevel: setDevLevel,
+            // 하늘은 저장하지 않고 화면에서만 바꿉니다
+            setSky,
+            walkTo: (p) => walkStore.set(p),
+            walkToMailbox: (i) => {
+              const resident = village.residents[i];
+              if (resident) handleMailboxSelect(resident.id);
+            },
+            openWrite: (i) => {
+              const resident = village.residents[i];
+              if (resident) setOverlay({ kind: "write", residentId: resident.id });
+            },
+            openCustomize: () => setOverlay({ kind: "customize" }),
+            flyLetter: (i) => {
+              const m = slots[i]?.mailbox;
+              if (m) shootState.fly = { from: [m.x, 1.4, m.z], at: shootTime() };
+            },
+          }
+        : null,
+    [clip, walkStore, village.residents, handleMailboxSelect, slots],
+  );
+  const trailerScene = useMemo(
+    () => (clip ? { camera: <TrailerCamera clip={clip} />, extra: <FlyingLetter /> } : undefined),
+    [clip],
+  );
+  // 촬영 모드에서는 화면 위 버튼·안내를 모두 숨기고 3D만 보입니다
+  const showHud = !clip;
+
   return (
     // h-dvh: 휴대폰 주소창을 뺀 실제 화면 높이
     <LocaleContext.Provider value={locale}>
@@ -870,26 +924,36 @@ export default function VillageView({ id, options, village: realVillage, level, 
           christmas={phase === "christmas"}
           sky={sky}
           onGroundPointerDown={handleGroundPointerDown}
+          trailer={trailerScene}
         />
       </div>
 
-      {/* 이름표 글자 상자들 (3D 위에 겹침) */}
-      <NameTagLayer tags={nameTags} onlineStore={onlineStore} />
-      {/* 함께 걷는 다른 주민의 머리 위 이름표 */}
-      <RemoteNameTagLayer store={remoteStore} names={remoteNames} />
+      {/* 이름표 글자 상자들 (3D 위에 겹침). 촬영 모드에서는 클립이 끄라고 하면 숨깁니다 */}
+      {(!clip || clip.nameTags !== false) && (
+        <>
+          <NameTagLayer tags={nameTags} onlineStore={onlineStore} />
+          {/* 함께 걷는 다른 주민의 머리 위 이름표 */}
+          <RemoteNameTagLayer store={remoteStore} names={remoteNames} />
+        </>
+      )}
 
-      {/* 우체통 가까이 가면 뜨는 "편지 쓰기" 말풍선 버튼 */}
-      <MailboxPromptLayer
-        label={promptLabel}
-        sentLabel={promptSent ? t.mailboxSent : undefined}
-        onPress={() => nearMailbox && openMailbox(nearMailbox)}
-      />
+      {/* 우체통 가까이 가면 뜨는 "편지 쓰기" 말풍선 버튼 (촬영 모드에서는 클립이 보이라고 할 때만) */}
+      {(!clip || clip.prompt) && (
+        <MailboxPromptLayer
+          label={promptLabel}
+          sentLabel={promptSent ? t.mailboxSent : undefined}
+          onPress={() => nearMailbox && openMailbox(nearMailbox)}
+        />
+      )}
+
+      {/* 촬영 모드: 정해진 시각에 사건을 일으키는 감독 + 탭 표시 */}
+      {clip && shootActions && <ShootDirector clip={clip} lang={shootLang} actions={shootActions} loading={active} />}
 
       {/* 처음 들어올 때: 모델을 다 받을 때까지 화면을 덮는 로딩 화면 (한 번 걷히면 다시 덮지 않음) */}
-      <LoadingCover label={t.villageLoading} sky={sky} onGone={markEntered} />
+      {showHud && <LoadingCover label={t.villageLoading} sky={sky} onGone={markEntered} />}
 
       {/* 그 뒤에 모델을 더 받는 동안(장식 단계가 올라 새 모델이 필요할 때) 보이는 작은 안내 문구 */}
-      {active && (
+      {showHud && active && (
         <p
           role="status"
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-sm"
@@ -899,7 +963,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
         </p>
       )}
 
-      {/* HUD: 화면 전체를 덮지만 pointer-events-none이라 빈 곳을 눌러도 3D(걷기)로 전달됩니다 */}
+      {/* HUD: 화면 전체를 덮지만 pointer-events-none이라 빈 곳을 눌러도 3D(걷기)로 전달됩니다 (촬영 모드에서는 숨김) */}
+      {showHud && (
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between">
         <div className="flex flex-col gap-2">
           <TopBar
@@ -981,8 +1046,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onOpenMenu={openMenu}
         />
       </div>
+      )}
 
-      <Toast message={toast} onDone={clearToast} />
+      {showHud && <Toast message={toast} onDone={clearToast} />}
 
       {/* 겹침 창들 (Overlay 뼈대 재사용) */}
       <Overlay
