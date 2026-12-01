@@ -13,6 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
 import type { AuthProvider } from "@/types/domain";
 import { ensureUser } from "./ensureUser";
+import { googleEmail } from "./googleUrls";
 import { kakaoEmail } from "./kakaoUrls";
 import { lineEmail } from "./lineUrls";
 
@@ -26,8 +27,13 @@ export function signInKakaoUser(supabase: SupabaseClient<Database>, profile: { i
   return signInExternalUser(supabase, { provider: "kakao", sub: profile.id, name: profile.name, email: kakaoEmail(profile.id) });
 }
 
+/** 구글 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다 (12.1) */
+export function signInGoogleUser(supabase: SupabaseClient<Database>, profile: { sub: string; name: string | null }): Promise<string> {
+  return signInExternalUser(supabase, { provider: "google", sub: profile.sub, name: profile.name, email: googleEmail(profile.sub) });
+}
+
 /**
- * LINE·카카오에서 확인된 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다.
+ * LINE·카카오·구글에서 확인된 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다.
  * - supabase: 접속한 사람의 쿠키에 연결된 연결(lib/supabase/server.ts). 로그인 상태가 이 쿠키에 저장됩니다
  * - profile.sub: 그 로그인 수단에서의 사용자 번호 / profile.email: 그 번호로 만든 가짜 이메일 주소
  */
