@@ -13,6 +13,7 @@
 import { useContext, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Minus, PartyPopper, Plus, TriangleAlert } from "lucide-react";
+import { LanguageButton } from "@/components/LanguageButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { NicknameField } from "@/components/village/NicknameField";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
@@ -159,7 +160,11 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
         void handleSubmit();
       }}
     >
-      <h1 className="text-xl font-bold tracking-tight">{t.createVillageTitle}</h1>
+      {/* 제목 줄 오른쪽에 작은 언어 고르기 버튼을 둡니다 (12.1 사용자 요청: 마을 만들기 창에서도 언어를 바꿀 수 있게) */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold tracking-tight">{t.createVillageTitle}</h1>
+        <LanguageButton tone="light" className="shrink-0" />
+      </div>
 
       <div className="flex flex-col gap-1.5">
         {/* 글자 수는 이름표 줄 오른쪽에 둡니다 (줄 하나를 아낌) */}
