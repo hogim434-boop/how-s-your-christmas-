@@ -22,7 +22,7 @@
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const { chromium } = require("playwright-core");
 
 // ── 옵션 읽기 ──
@@ -126,7 +126,27 @@ async function shoot(browser, id, lang) {
   await done;
   await context.close();
   console.log(`\r  ✓ ${path.basename(file)} (${frames}장, ${((Date.now() - started) / 1000).toFixed(0)}초 걸림)`);
-  return info.list;
+  return file;
+}
+
+/** 찍은 영상에 깨진 장면(한 장면만 생긴 새까만 네모)이 있는지 검사합니다 (check-glitch.py) */
+function hasGlitch(file) {
+  const r = spawnSync("python3", [path.join(__dirname, "check-glitch.py"), file], { encoding: "utf8" });
+  if (r.status !== 0) process.stdout.write(r.stdout);
+  return r.status !== 0;
+}
+
+/** 찍고 검사해서, 깨졌으면 최대 2번까지 다시 찍습니다 */
+async function shootChecked(browser, id, lang) {
+  for (let attempt = 1; ; attempt++) {
+    const file = await shoot(browser, id, lang);
+    if (!hasGlitch(file)) return;
+    if (attempt >= 3) {
+      console.log(`  ⚠️ ${path.basename(file)}: 3번 찍어도 깨진 장면이 남았어요. 영상을 직접 확인해 주세요`);
+      return;
+    }
+    console.log(`  ↻ 깨진 장면이 있어 다시 찍어요 (${attempt + 1}번째)`);
+  }
 }
 
 (async () => {
@@ -147,7 +167,7 @@ async function shoot(browser, id, lang) {
       targets = list.map((c) => c.id);
     }
     if (targets.length === 0) throw new Error("찍을 클립 번호를 적어 주세요. 예: node scripts/trailer/shoot.cjs C02 C04");
-    for (const lang of langs) for (const id of targets) await shoot(browser, id, lang);
+    for (const lang of langs) for (const id of targets) await shootChecked(browser, id, lang);
   } finally {
     await browser.close();
   }
