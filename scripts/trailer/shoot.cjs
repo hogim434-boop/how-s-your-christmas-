@@ -15,7 +15,7 @@
 //   --lang ko,ja      언어 (기본 ko)
 //   --preview         미리보기 크기·fps
 //   --fps 60          초당 장면 수 (기본 60, 미리보기 30)
-//   --base URL        앱 주소 (기본 http://localhost:3000)
+//   --base URL        앱 주소 (기본 http://localhost:3300 = 촬영용 빌드 서버)
 //   --out 폴더        저장 폴더 (기본 ~/Movies/hyc-reels/clips, 미리보기는 ~/Movies/hyc-reels/preview)
 //   --stills 0,1.5    이 시각(초)의 장면을 PNG로도 저장 (확인용)
 
@@ -37,7 +37,8 @@ const ids = argv.filter((a, i) => !a.startsWith("--") && !valueFlags.has(argv[i 
 const preview = has("preview");
 const langs = flag("lang", "ko").split(",");
 const fps = Number(flag("fps", preview ? 30 : 60));
-const base = flag("base", "http://localhost:3000");
+// 기본은 촬영용 빌드 서버(3300). 개발 서버(3000)는 촬영 중 Fast Refresh가 끼어들 수 있어 쓰지 않습니다
+const base = flag("base", "http://localhost:3300");
 const out = flag("out", path.join(os.homedir(), "Movies/hyc-reels", preview ? "preview" : "clips"));
 const stills = (flag("stills", "") || "").split(",").filter(Boolean).map(Number);
 // 화면 크기: 휴대폰 크기(360×640)로 그리고 배율로 해상도를 정합니다 (3배 = 1080×1920)
@@ -62,8 +63,10 @@ async function openClip(browser, id, lang) {
   const page = await context.newPage();
   await page.addInitScript({ path: path.join(__dirname, "time-shim.js") });
   page.on("pageerror", (e) => console.log(`  [화면 오류] ${e.message.slice(0, 200)}`));
+  // 촬영 중 페이지가 다른 주소로 바뀌면 알려 줍니다 (원인 찾기용)
+  page.on("framenavigated", (f) => f === page.mainFrame() && console.log(`  [주소 바뀜] ${f.url()}`));
   page.on("console", (m) => {
-    if (m.type() === "error" || m.text().includes("[shoot]")) console.log(`  [console] ${m.text().slice(0, 200)}`);
+    if (process.env.SHOOT_DEBUG || m.type() === "error" || m.text().includes("[shoot]")) console.log(`  [console] ${m.text().slice(0, 200)}`);
   });
   await page.goto(`${base}/village/demo?shoot=${encodeURIComponent(id)}&lang=${lang}`, { waitUntil: "load" });
   // 개발 서버의 "N" 표시 등 Next.js 개발 도구를 숨깁니다
