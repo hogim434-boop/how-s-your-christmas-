@@ -1,9 +1,16 @@
 // 초대 링크를 만들고 복사하는 도우미입니다. (F012)
 // 마을 화면과 마을 만들기 화면이 함께 씁니다.
 
-/** 초대 링크 주소를 만듭니다. 예: inviteUrl("https://example.com", "abc") → "https://example.com/invite/abc" */
-export function inviteUrl(origin: string, code: string): string {
-  return `${origin}/invite/${encodeURIComponent(code)}`;
+import type { Locale } from "@/i18n/messages";
+
+/**
+ * 초대 링크 주소를 만듭니다.
+ * 언어를 주면 주소 끝에 ?lang=언어 를 붙여서, 링크 미리보기와 받는 사람의 첫 화면이 그 언어로 나오게 합니다.
+ * 예: inviteUrl("https://example.com", "abc", "ko") → "https://example.com/invite/abc?lang=ko"
+ */
+export function inviteUrl(origin: string, code: string, locale?: Locale): string {
+  const base = `${origin}/invite/${encodeURIComponent(code)}`;
+  return locale ? `${base}?lang=${locale}` : base;
 }
 
 /**
