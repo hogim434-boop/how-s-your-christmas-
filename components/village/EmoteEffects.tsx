@@ -357,9 +357,12 @@ function moveBox(
     }
     return;
   }
-  const x = Math.round((point.x * 0.5 + 0.5) * size.width);
-  const y = Math.round((-point.y * 0.5 + 0.5) * size.height);
-  const transform = `translate(${x}px, ${y}px)`;
+  // 💡 정수로 반올림하지 않고 소수점 첫째 자리까지 씁니다 (12.2 "걸을 때 손이 떨림" 피드백).
+  //    반올림하면 걷는 동안 몇 장면 멈췄다 1px씩 툭툭 넘어가서, 매끄럽게 움직이는 캐릭터 위에서 떨려 보였습니다.
+  //    (머리 위 😊 배지도 같은 이유로 같은 방식을 씁니다, hud/EmoteWheel.tsx)
+  const x = ((point.x * 0.5 + 0.5) * size.width).toFixed(1);
+  const y = ((-point.y * 0.5 + 0.5) * size.height).toFixed(1);
+  const transform = `translate3d(${x}px, ${y}px, 0)`;
   if (transform !== tag.transform) {
     tag.transform = transform;
     tag.el.style.transform = transform;
