@@ -418,9 +418,23 @@ def build_head(parent, kind, face_image):
 # 머리 모양 목록 (시안). 앱에는 여자 wavy(가운데 가르마 긴 물결 머리)·남자 spiky(뾰족한 앞머리)가 들어 있습니다
 # (11.30 사용자 확정, 사용자 손그림 기반. 그 전에는 여자 lob·남자 zigzag(11.29), 맨 처음은 여자 long·남자 bowl)
 HAIR_STYLES = {
-    "girl": ["twin", "bob", "long", "ponytail", "bun", "sleek", "lob", "curtain", "wavy", "straight", "seethrough"],
-    "boy": ["part", "bowl", "crop", "center", "zigzag", "spiky"],
+    "girl": ["twin", "bob", "long", "ponytail", "bun", "sleek", "lob", "curtain", "wavy", "straight", "seethrough",
+             "wavy_bun", "wavy_bob", "wavy_long"],
+    "boy": ["part", "bowl", "crop", "center", "zigzag", "spiky", "curly", "spiky_crop", "spiky_part", "spiky_curly"],
 }
+# 꾸미기에서 고를 수 있는 머리 (12.2 사용자 결정). 맨 앞이 기본 머리이고, lib/character/parts.ts의 HAIR_SHAPES와 같아야 합니다
+APP_HAIRS = {"girl": ["wavy", "wavy_bun", "wavy_bob"], "boy": ["spiky"]}
+# 12.2 시안: 앱에 들어간 머리(여자 wavy·남자 spiky)를 조금씩 바꾼 변형. 이름 = "원래 머리_변형"
+#  - wavy_bun : wavy 앞머리·정수리 볼륨 그대로 + 뒷머리를 올려 묶고 정수리에 똥머리
+#  - wavy_bob : wavy 앞머리 그대로 + 턱선까지 오는 단발, 끝이 안으로 말림
+#  - wavy_long: wavy 앞머리 그대로 + 물결을 편 긴 생머리
+#  - spiky_crop : 뾰족한 앞머리를 위로 올려 짧게, 귀가 드러남
+#  - spiky_part : 뾰족한 앞머리의 한쪽을 들어 올려 이마가 보이고, 정수리에 옆 가르마 선
+#  - spiky_curly: spiky 실루엣 그대로 + 겉면만 뽀글뽀글
+# 12.2 시안: 남자 curly(곱슬 뽀글 머리) — 머리 전체가 크고 둥근 덩어리 하나.
+#  가는 가닥(시스루처럼)은 휴대폰에서 뭉개지므로, 껍데기 하나의 겉면을 울퉁불퉁하게 부풀려 "뽀글뽀글"을 표현합니다
+CURLY_LUMPS = 9  # 머리 둘레를 한 바퀴 돌 때 뽀글 덩어리 개수
+CURLY_DEPTH = 0.075  # 뽀글 덩어리가 튀어나오는 정도 (머리 크기 대비 비율)
 # 11.30 사용자 손그림으로 만든 모양 (같은 날 확정, 앱에 들어감):
 #  - 여자 wavy : 가운데 가르마로 이마가 양파 모양으로 드러나고, 풍성한 긴 머리가 물결치며 허리께까지 내려옴
 #  - 남자 spiky: 길이가 제각각인 뾰족한 앞머리 가닥. 눈 위쪽 두 곳이 깊게 파여 이마가 보이고, 귀 앞으로 옆머리가 내려옴
@@ -543,10 +557,19 @@ def build_hair(parent, kind, material):
     묶은 머리(양 갈래·포니테일·똥머리)는 둥근 덩어리를 덧붙입니다.
     """
     style = HAIR[kind]
+    # "wavy_bun"처럼 이름에 _가 있으면 앞은 원래 머리(base), 뒤는 변형(variant)입니다
+    base, _, variant = style.partition("_")
+    curly = style in ("curly", "spiky_curly")  # 겉면을 뽀글뽀글하게 할지
     seg, rows = 128, 26
+    if curly:
+        rows = 40  # 뽀글 혹이 각지지 않게 세로 줄을 더 촘촘히
     hx, hz = RX * 1.08, RZ * (1.11 if kind == "girl" else 1.15)  # 남자는 정수리를 조금 더 봉긋하게
-    if style == "wavy":  # 풍성한 머리: 머리통보다 훨씬 큰 껍데기
+    if base == "wavy":  # 풍성한 머리: 머리통보다 훨씬 큰 껍데기
         hx, hz = RX * 1.13, RZ * 1.22  # 가로는 머리통에 더 가깝게 (처음 1.19는 얼굴 옆이 붕 떠 보였습니다)
+    if style == "curly":  # 뽀글 머리: 머리통보다 한 둘레 크게 부푼 둥근 덩어리
+        hx, hz = RX * 1.17, RZ * 1.27
+    if style == "spiky_curly":  # spiky보다 한 둘레만 살짝 부풀립니다 (뽀글 혹이 머리통에 묻히지 않게)
+        hx, hz = RX * 1.1, RZ * 1.18
     z_top = HEAD_Z + hz
     chin = HEAD_Z - RZ + 0.005  # 턱선 높이
 
@@ -585,7 +608,7 @@ def build_hair(parent, kind, material):
                 fringe = HEAD_Z - 0.004 - 0.006 * strand * (1 - over_ear) + 0.034 * over_ear
                 long_back = smooth(math.radians(98), math.radians(112), a)
                 return fringe + (WAVY_END + 0.02 - fringe) * long_back
-            if style == "wavy":
+            if base == "wavy":
                 # 가운데 가르마에서 갈라져 볼까지 내려오는 앞머리 (이마가 양파 모양으로 드러남)
                 # (11.30 사용자 결정: 처음 만든 풍성한 모양으로 되돌리고, 앞머리만 손그림처럼 볼륨 있게)
                 # 이마가 "호리병" 모양으로 드러납니다: 가르마 아래로 좁은 목이 곧게 내려오다가, 양옆으로 비스듬히 벌어져 볼에 닿습니다
@@ -598,6 +621,20 @@ def build_hair(parent, kind, material):
                 shoulder = HEAD_Z - 0.085 - (HEAD_Z - 0.085 - (chin + 0.02)) * smooth(edge, math.radians(84), a)
                 grow = smooth(math.radians(88), math.radians(110), a)
                 side = shoulder + (WAVY_END + 0.012 * math.sin(phi * 9) - shoulder) * grow
+                if variant == "long":  # 물결을 펴서 끝선이 가지런합니다
+                    side = shoulder + (WAVY_END - shoulder) * grow
+                elif variant == "bob":  # 뒤로 가도 길어지지 않고 턱선 조금 아래에서 끝납니다
+                    side = shoulder + (chin - 0.02 - shoulder) * smooth(edge, math.radians(100), a)
+                elif variant == "bun":  # 뒷머리를 올려 묶어서 머리에 붙는 짧은 옆·뒷머리
+                    # 볼 옆 앞머리 끝(edge)에서 목덜미(150도)까지 끝선을 "한 곡선"으로 잇습니다 (12.2 사용자 피드백: 툭툭 튀어나온 곳).
+                    # 처음에는 옆머리 높이를 따로 정해서, 앞머리와 만나는 볼 옆에서 꺾이고 중간에 계단이 생겼습니다.
+                    # 앞머리 끝이 내려오던 기울기를 그대로 이어받아 내려가다가, 목덜미에서 평평해지는 곡선(3차 곡선)입니다
+                    nape_a = math.radians(150)
+                    p0 = HEAD_Z + 0.172 - 0.257  # 앞머리 끝 높이 (위 bang 식에서 a = edge)
+                    p1 = HEAD_Z - 0.16  # 목덜미 높이
+                    m0 = -0.257 * 0.55 / edge * (nape_a - edge)  # 앞머리 끝의 기울기 (곡선이 꺾이지 않게 맞춤)
+                    t = min(1.0, max(0.0, (a - edge) / (nape_a - edge)))
+                    side = p0 * (2 * t**3 - 3 * t**2 + 1) + m0 * (t**3 - 2 * t**2 + t) + p1 * (-2 * t**3 + 3 * t**2)
             elif style == "sleek":  # 매끈한 단발: 턱선 바로 위에서 가지런히 끝남
                 side = chin + 0.015
             elif style == "lob":  # 긴 단발: 턱 아래, 어깨에 닿을 듯한 길이
@@ -625,16 +662,29 @@ def build_hair(parent, kind, material):
                 behind_ear = smooth(math.radians(92), math.radians(128), a)
                 nape = smooth(math.radians(128), math.radians(180), a)
                 side = HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
-            elif style == "spiky":
+            elif base == "spiky":
                 # 손그림의 꺾이는 점들을 곧은 선으로 이어 뾰족한 가닥을 만듭니다
                 col = turn * seg
                 if abs(col) <= 25:
                     for (c0, h0), (c1, h1) in zip(SPIKY_BANG, SPIKY_BANG[1:]):
                         if c0 <= col <= c1:
-                            return HEAD_Z + h0 + (h1 - h0) * (col - c0) / (c1 - c0)
+                            h = h0 + (h1 - h0) * (col - c0) / (c1 - c0)
+                            if variant == "crop":  # 앞머리 전체를 위로 올려 짧게 (가닥 모양은 그대로)
+                                h += 0.08
+                            elif variant == "part":
+                                # 옆 가르마: 한쪽(가르마 쪽) 가닥은 들어 올려 이마를 드러내고, 반대쪽은 살짝 더 내려 쓸어 넘긴 느낌
+                                h += 0.085 * math.exp(-(((col - 10) / 9) ** 2)) - 0.02 * math.exp(-(((col + 12) / 9) ** 2))
+                            return HEAD_Z + h
                 behind_ear = smooth(math.radians(92), math.radians(128), a)
                 nape = smooth(math.radians(128), math.radians(180), a)
+                if variant == "crop":  # 옆은 귀 위에서 끝나 귀가 드러나고, 목덜미도 짧게
+                    return HEAD_Z + 0.04 - 0.11 * behind_ear - 0.015 * nape
                 return HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
+            elif style == "curly":
+                # 뽀글 머리: 이마 위에서 둥근 뽀글 덩어리들이 물결처럼 이어지고, 옆은 귀 위쪽을 덮고, 뒤는 목덜미 위에서 끝납니다
+                bang = HEAD_Z + 0.105 - 0.022 * locks(turn * CURLY_LUMPS + 0.5) - 0.02 * sweep**2
+                behind_ear = smooth(math.radians(92), math.radians(128), a)
+                side = HEAD_Z - 0.03 - 0.012 * locks(turn * CURLY_LUMPS + 0.5) - 0.085 * behind_ear
             elif style == "bowl":  # 덮은 머리: 눈썹 위까지 고르게 내려온 앞머리
                 bang = HEAD_Z + 0.088 - 0.02 * locks(turn * 8.4 + 0.5) - 0.012 * sweep**2
             elif style == "crop":  # 짧은 머리: 이마가 드러나고 옆도 귀 위까지
@@ -649,7 +699,7 @@ def build_hair(parent, kind, material):
     def radius(z):
         """머리 중심보다 아래에서 껍데기가 얼마나 벌어지는지 (1 = 머리 둘레 그대로)"""
         d = HEAD_Z - z
-        if style == "bob":  # 살짝 부풀었다가 끝이 안으로 말립니다
+        if style in ("bob", "wavy_bob"):  # 살짝 부풀었다가 끝이 안으로 말립니다
             t = min(1.0, d / (HEAD_Z - chin))
             return 1 + 0.05 * math.sin(math.pi * t) - 0.13 * t**3
         if style == "sleek":  # 거의 곧게 떨어지다 끝만 살짝 안으로
@@ -658,16 +708,22 @@ def build_hair(parent, kind, material):
         if style == "lob":  # 볼 옆에서 살짝 부풀고 끝이 목 쪽으로 말립니다
             t = min(1.0, d / (HEAD_Z - chin + 0.06))
             return 1 + 0.04 * math.sin(math.pi * t) - 0.17 * t**3
-        if style in ("long", "curtain", "straight", "seethrough"):  # 곧게 떨어집니다
+        if style == "wavy_bun":
+            # 묶은 머리(12.2 사용자 피드백): 머리를 당겨 묶으면 뒷머리 끝이 머리에 찰싹 붙습니다.
+            # 머리통 단면(아래로 갈수록 둥글게 좁아짐)을 그대로 따라가고, 머리카락 두께(0.03)와 약간의 틈만큼만 바깥에 둡니다.
+            # 💡 물결 머리 껍데기는 머리통보다 13% 커서(hx), 그 비율만큼 나눠 줘야 머리통 크기에 맞습니다
+            head = math.sqrt(max(0.0, 1 - (d / RZ) ** 2))  # 이 높이에서 머리통 단면 크기 (1 = 가장 넓은 곳)
+            return (head + 0.14) * RX / hx  # 0.14 ≈ (두께 0.03 + 틈 0.008) ÷ 머리 반지름
+        if style in ("long", "curtain", "straight", "seethrough", "wavy_long"):  # 곧게 떨어집니다
             return 1 - 0.1 * min(1.0, d / 0.33) ** 2
-        if style in ("zigzag", "spiky"):  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
+        if base in ("zigzag", "spiky", "curly"):  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
             return math.sqrt(max(0.0, 1 - (d / (RZ * 1.1)) ** 2))
         return 1 - 0.13 * min(1.0, d / 0.175) ** 2  # 머리에 붙어 내려갑니다
 
     def volume(z, phi):
         """wavy 전용: 머리 중심 아래에서 옆·뒤로 얼마나 부푸는지 (1 = 그대로). 물결도 여기서 넣습니다"""
         if style != "wavy" or z >= HEAD_Z:
-            return 1.0
+            return radius(z) if z < HEAD_Z else 1.0  # wavy 변형은 각자의 둘레(단발·생머리·묶은 머리)를 씁니다
         a = abs(phi)
         t = min(1.0, (HEAD_Z - z) / (HEAD_Z - WAVY_END))  # 0 = 머리 중심 높이, 1 = 머리카락 끝
         weight = 0.3 + 0.7 * smooth(math.radians(50), math.radians(95), a)  # 얼굴 앞쪽은 덜 부풉니다
@@ -677,6 +733,35 @@ def build_hair(parent, kind, material):
         bulge = amount * weight * math.sin(math.pi * t**0.8)
         wave = 0.022 * t * math.sin(t * 15 + 3 * phi)  # 아래로 갈수록 커지는 물결
         return 1 + bulge + wave - 0.1 * t**2
+
+    def tuck_to_head(r, z, z_end, phi, dx, dy, hy):
+        """
+        묶은 머리의 뒷머리 끝선을 피부에 찰싹 붙입니다 (12.2 사용자 피드백: 갈색 머리카락 끝이 피부 위에 턱처럼 떠 있음).
+        머리카락은 두께 0.03짜리 껍데기라 끝에서 그만큼 계단이 생깁니다. 끝에서 0.06 위부터 겉면을 점점 피부 쪽으로
+        끌어내려, 끝에서는 피부와 거의 같은 높이가 되게 합니다. 남는 두께는 머리통 안으로 들어가 보이지 않습니다.
+        💡 뒷머리만 붙입니다 (사용자 확정: 앞머리·옆머리는 그대로). 귀 뒤(정면에서 115도)부터 서서히 붙기 시작해
+           뒤통수 쪽(140도 넘어)에서 완전히 붙습니다. 귀 위까지 붙이면 귀 모양대로 혹이 생깁니다
+        """
+        tuck = smooth(z_end + 0.06, z_end, z) * smooth(math.radians(115), math.radians(140), abs(phi))
+        if tuck <= 0:
+            return r
+        # 이 높이에서 머리통 단면 크기 (1 = 가장 넓은 곳) + 피부와의 틈 (머리 반지름의 1.2% ≈ 0.003)
+        size = math.sqrt(max(0.0, 1 - ((HEAD_Z - z) / RZ) ** 2)) + 0.012
+        # 머리카락 점 (dx·hx·r, 0.01 + dy·hy·r)이 머리통 타원(가로 RX·size,앞뒤 RY·size) 위에 오는 r을 구합니다 (2차 방정식)
+        a = (dx * hx / RX) ** 2 + (dy * hy / RY) ** 2
+        b = 2 * 0.01 * dy * hy / RY**2
+        c = (0.01 / RY) ** 2 - size**2
+        flush = (-b + math.sqrt(max(0.0, b * b - 4 * a * c))) / (2 * a)
+        r = r + (flush - r) * tuck
+        # 귀는 머리통 밖으로 튀어나와 있어서, 그대로 붙이면 귀가 머리카락을 뚫고 나옵니다.
+        # 귀(+ 머리카락 두께와 틈) 안에 들어간 점은 귀 바깥까지 조금씩 밀어냅니다
+        for _ in range(40):
+            x, y = dx * hx * r, 0.01 + dy * hy * r
+            ear = ((abs(x) - RX * 0.97) / 0.066) ** 2 + ((y - 0.015) / 0.078) ** 2 + ((z - (HEAD_Z - 0.035)) / 0.088) ** 2
+            if ear >= 1:
+                break
+            r *= 1.01
+        return r
 
     bm = bmesh.new()
     top = bm.verts.new((0, 0.01, z_top))
@@ -690,14 +775,25 @@ def build_hair(parent, kind, material):
         for j in range(1, rows + 1):
             z = z_top - (z_top - z_end) * (1 - math.cos(j / rows * math.pi / 2))
             r = math.sqrt(max(0.0, 1 - ((z - HEAD_Z) / hz) ** 2)) if z >= HEAD_Z else radius(z)
-            if style == "wavy" and z < HEAD_Z:
+            if base == "wavy" and z < HEAD_Z:
                 r = volume(z, phi)
-            if style == "wavy":
+            if base == "wavy":
                 # 앞머리 볼륨: 가르마 양옆(정면에서 35도쯤)의 머리카락을 바깥으로 도톰하게 부풀립니다. 가르마 자리는 그대로라 골이 집니다
                 a = abs(phi)
                 # (sin을 1.5제곱: 가르마 바로 옆에서는 천천히 부풀어, 가르마가 깊게 패인 주름처럼 보이지 않습니다)
                 puff = math.sin(math.pi * min(1.0, a / math.radians(70))) ** 1.5 * smooth(-0.12, 0.02, z - HEAD_Z)
                 r *= 1 + 0.075 * puff
+            if style == "wavy_bun" and z < HEAD_Z:
+                r = tuck_to_head(r, z, z_end, phi, dx, dy, hy)
+            if curly:
+                # 뽀글뽀글: 둘레 방향과 높이 방향으로 번갈아 튀어나온 둥근 혹을 만듭니다.
+                # 줄마다 반 칸씩 엇갈리게 놓아(벽돌 쌓기처럼) 바둑판 줄무늬로 보이지 않게 합니다
+                ring = (z_top - z) / 0.11  # 높이 방향 혹 하나의 크기 0.11
+                shift = 0.5 * math.floor(ring)  # 줄마다 반 칸 엇갈림
+                u = abs(math.sin(math.pi * (phi / (2 * math.pi) * CURLY_LUMPS + shift)))
+                v = abs(math.sin(math.pi * ring))
+                depth = CURLY_DEPTH * (0.6 if style == "spiky_curly" else 1.0)  # spiky 변형은 혹을 작게 (옆으로 퍼지지 않게)
+                r *= 1 + depth * (u * v) ** 0.6 * smooth(0.0, 0.03, z_top - z)  # 정수리 한가운데는 매끈하게
             col.append(bm.verts.new((dx * hx * r, 0.01 + dy * hy * r, z)))
         cols.append(col)
     for k in range(seg):
@@ -707,7 +803,7 @@ def build_hair(parent, kind, material):
             bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
     if style == "seethrough":
         add_see_locks(bm, hx, RY * 1.08, hz)
-    if style == "wavy":
+    if base == "wavy":
         # 정수리 볼륨: 가르마 양옆을 봉긋하게 올리고 한가운데는 눌러, 위에서 봐도 두 갈래로 부푼 모양이 되게 합니다
         for v in bm.verts:
             if v.co.z > HEAD_Z + 0.05 and v.co.y < 0.14:
@@ -722,7 +818,14 @@ def build_hair(parent, kind, material):
         # 뒤통수 위쪽에서 묶어 아래로 늘어뜨린 머리
         add_ellipsoid(bm, (0, 0.27, HEAD_Z + 0.07), (0.06, 0.055, 0.06), seg=16, rings=10)
         add_ellipsoid(bm, (0, 0.335, HEAD_Z - 0.06), (0.078, 0.07, 0.15), seg=20, rings=12)
-    elif style == "bun":
+    elif style == "spiky_part":
+        # 옆 가르마 선: 앞머리를 들어 올린 쪽 정수리에 얕고 가는 골을 앞에서 뒤로 냅니다
+        part_x = 0.07  # 앞머리를 들어 올린 쪽(세로줄 번호 +, x +)과 같은 쪽
+        for v in bm.verts:
+            if v.co.z > HEAD_Z + 0.08 and v.co.y < 0.12:
+                fade = smooth(0.12, -0.05, v.co.y) * smooth(0.08, 0.16, v.co.z - HEAD_Z)
+                v.co.z -= fade * 0.006 * math.exp(-(((v.co.x - part_x) / 0.014) ** 2))
+    elif style in ("bun", "wavy_bun"):
         # 정수리의 동그란 똥머리
         add_ellipsoid(bm, (0, 0.06, z_top + 0.035), (0.1, 0.095, 0.08), seg=20, rings=12)
     obj = finish("Hair", bm, material, parent)
@@ -756,8 +859,15 @@ COLORS = {
     "red": "#d4453e", "pink": "#f4b9c1", "yellow": "#e9b53c", "green": "#3f7f62", "sky": "#a9c3e6",
     "navy": "#2f3f6b", "purple": "#8f88cc", "brown": "#8a5a3c", "cream": "#f6ecd9", "black": "#2b2b31",
 }
+# 머리 색 (12.2 사용자 요청: 머리 색도 고름). 옷 색 목록은 머리로는 어색한 색이 많아서 머리에 어울리는 색을 따로 둡니다.
+# 💡 lib/character/parts.ts의 HAIR_COLORS와 같아야 합니다. 여자 기본은 brown, 남자 기본은 chocolate (PALETTE의 hair 색)
+HAIR_COLORS = {
+    "brown": "#8a5a3c", "chocolate": "#4a3427", "black": "#2b2b31", "blonde": "#e0b866", "orange": "#c8743a",
+    "wine": "#9c3b3b", "pink": "#f4b9c1", "purple": "#8f88cc", "sky": "#a9c3e6", "silver": "#d8d4cf",
+}
 # 재질 이름 → 그 재질의 색을 정하는 부위 (예: 운동화 몸통 색은 신발 색을 따릅니다. 털·밑창·줄무늬는 늘 흰색)
 COLOR_PART = {
+    "hair": "hair",  # 12.2: 머리 색도 고릅니다 (색 목록은 HAIR_COLORS)
     "top": "top", "bottom": "bottom", "mitten": "gloves", "knit": "gloves",
     "scarf": "scarf", "shoe": "shoes", "boots": "shoes", "sneaker": "shoes",
 }
@@ -1055,7 +1165,7 @@ def build_character(kind, outfit=None):
             # 색을 따로 골랐으면(예: top_color="red") 그 색을 씁니다
             picked = outfit.get(COLOR_PART.get(key, "") + "_color")
             if picked:
-                hex_color = COLORS[picked]
+                hex_color = (HAIR_COLORS if key == "hair" else COLORS)[picked]
             cache[key] = make_material(key.capitalize() + "Color", hex_color, rough=rough)
             # 앱용 묶음 파일을 만들 때 쓰는 꼬리표: 색을 고르는 부위면 "part:부위", 아니면 정해진 색
             cache[key]["tag"] = "part:" + COLOR_PART[key] if key in COLOR_PART else hex_color
@@ -1124,7 +1234,9 @@ def depends_on(name, outfit=None):
     """조각 이름 → 그 조각의 모양을 정하는 것들. outfit을 주면 "긴바지의 다리 자락은 신발에 따라 달라진다"까지 반영합니다"""
     if outfit and name.endswith("_Bottom") and outfit["bottom"] == "pants":
         return ("bottom", "shoes")  # 긴바지는 털 부츠일 때 바짓단이 짧아집니다 (build_leg)
-    if name in ("HeadSkin", "Hair"):
+    if name == "Hair":
+        return ("base", "hair")  # 머리카락은 고른 머리 모양마다 다른 조각입니다
+    if name == "HeadSkin":
         return ("base",)
     if name == "Neck" or name.endswith("_Skin"):
         return ()
@@ -1149,7 +1261,33 @@ def build_kit(path):
     seen = set()
     kept = []
     count = 0
+
+    def keep(obj, values, outfit, graph):
+        """만든 캐릭터의 조각 하나를 꼬리표를 붙여 묶음에 넣습니다 (같은 조각이 이미 있으면 건너뜁니다)"""
+        when = ";".join(f"{d}={values[d]}" for d in depends_on(obj.name, outfit))
+        key = (obj.name, when)
+        if key in seen:
+            return
+        seen.add(key)
+        # 두께 같은 꾸밈을 실제 모양으로 굳히고, 자리·회전도 모양에 구워 넣습니다
+        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+        mesh.transform(obj.matrix_world)
+        if obj.name != "HeadSkin":
+            layer = mesh.uv_layers[0] if mesh.uv_layers else mesh.uv_layers.new(name="UVMap")
+            for item in layer.data:
+                item.uv = UV_WHITE
+        tag = "#ffffff" if obj.name == "HeadSkin" else obj.data.materials[0]["tag"]
+        mesh.materials.clear()
+        mesh.materials.append(kit_material)
+        piece = bpy.data.objects.new(f"{obj.name}@{when}"[:60], mesh)
+        piece["kit"] = 1
+        piece["when"] = when
+        piece["color"] = tag
+        piece["limb"] = LIMBS.get(obj.name[:4], 0)
+        kept.append(piece)
+
     for kind in ("girl", "boy"):
+        HAIR[kind] = APP_HAIRS[kind][0]  # 옷 조각은 기본 머리로 만듭니다
         for top in CATALOG["top"]:
             for scarf in CATALOG["scarf"]:
                 # 장갑은 돌아가며 한 번씩만 만들어지면 됩니다.
@@ -1164,34 +1302,26 @@ def build_kit(path):
                 build_character(kind, outfit)
                 bpy.context.view_layer.update()
                 graph = bpy.context.evaluated_depsgraph_get()
-                values = {"base": kind, **outfit}
+                values = {"base": kind, "hair": HAIR[kind], **outfit}
                 fresh = [o for o in bpy.data.objects if not o.get("kit")]
                 for obj in fresh:
-                    if obj.type != "MESH":
-                        continue
-                    when = ";".join(f"{d}={values[d]}" for d in depends_on(obj.name, outfit))
-                    key = (obj.name, when)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    # 두께 같은 꾸밈을 실제 모양으로 굳히고, 자리·회전도 모양에 구워 넣습니다
-                    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
-                    mesh.transform(obj.matrix_world)
-                    if obj.name != "HeadSkin":
-                        layer = mesh.uv_layers[0] if mesh.uv_layers else mesh.uv_layers.new(name="UVMap")
-                        for item in layer.data:
-                            item.uv = UV_WHITE
-                    tag = "#ffffff" if obj.name == "HeadSkin" else obj.data.materials[0]["tag"]
-                    mesh.materials.clear()
-                    mesh.materials.append(kit_material)
-                    piece = bpy.data.objects.new(f"{obj.name}@{when}"[:60], mesh)
-                    piece["kit"] = 1
-                    piece["when"] = when
-                    piece["color"] = tag
-                    piece["limb"] = LIMBS.get(obj.name[:4], 0)
-                    kept.append(piece)
+                    if obj.type == "MESH":
+                        keep(obj, values, outfit, graph)
                 for obj in fresh:
                     bpy.data.objects.remove(obj, do_unlink=True)
+        # 기본이 아닌 머리(똥머리·단발 등): 머리카락 조각만 더 넣습니다 (얼굴·옷은 머리와 상관없이 같습니다)
+        for style in APP_HAIRS[kind][1:]:
+            HAIR[kind] = style
+            build_character(kind)
+            bpy.context.view_layer.update()
+            graph = bpy.context.evaluated_depsgraph_get()
+            fresh = [o for o in bpy.data.objects if not o.get("kit")]
+            for obj in fresh:
+                if obj.name == "Hair":
+                    keep(obj, {"base": kind, "hair": style}, None, graph)
+            for obj in fresh:
+                bpy.data.objects.remove(obj, do_unlink=True)
+        HAIR[kind] = APP_HAIRS[kind][0]
     for piece in kept:
         bpy.context.collection.objects.link(piece)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_extras=True)
@@ -1234,18 +1364,57 @@ def build_thumbs(folder):
                 )
 
 
+def build_hair_thumbs(folder):
+    """
+    꾸미기 창의 머리 카드용 그림: 머리카락 조각만 남기고 비스듬히 찍습니다. 파일 이름은 hair_모양_색.png
+    (12.2 사용자 요청: 얼굴까지 찍으면 머리만 둥둥 떠 있어 무서워 보여서 머리카락만 보여 줍니다)
+    """
+    os.makedirs(folder, exist_ok=True)
+    for kind, styles in APP_HAIRS.items():
+        for style in styles:
+            for color in HAIR_COLORS:
+                HAIR[kind] = style
+                bpy.ops.wm.read_factory_settings(use_empty=True)
+                build_character(kind, {"hair_color": color})
+                for obj in list(bpy.data.objects):
+                    if obj.type == "MESH" and obj.name != "Hair":
+                        bpy.data.objects.remove(obj, do_unlink=True)
+                bpy.context.view_layer.update()
+                points = [o.matrix_world @ Vector(c) for o in bpy.data.objects if o.type == "MESH" for c in o.bound_box]
+                low = Vector([min(p[i] for p in points) for i in range(3)])
+                high = Vector([max(p[i] for p in points) for i in range(3)])
+                bpy.context.scene.render.film_transparent = True
+                render_previews(
+                    os.path.join(folder, f"hair_{style}_{color}"),
+                    views=("quarter",),
+                    size=(192, 192),
+                    target=(low + high) / 2,
+                    ortho=max(high - low) * 1.22,
+                )
+        HAIR[kind] = styles[0]
+
+
 # ---- 실행 --------------------------------------------------------------------
 if "--blend" in ARGS:
     # 확인용 Blender 파일: 여자·남자를 나란히 세워 저장합니다 (Blender에서 직접 돌려 보는 용도, 앱 파일은 안 건드림)
+    # --lineup bun,bob,long/crop,part,curly 처럼 주면 "여자 모양들/남자 모양들"을 한 줄로 모두 세웁니다
     blend_path = os.path.abspath(ARGS[ARGS.index("--blend") + 1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for blend_kind, blend_x in (("girl", -0.45), ("boy", 0.45)):
+    if "--lineup" in ARGS:
+        girl_list, boy_list = ARGS[ARGS.index("--lineup") + 1].split("/")
+        lineup = [("girl", s) for s in girl_list.split(",")] + [("boy", s) for s in boy_list.split(",")]
+    else:
+        lineup = [("girl", HAIR["girl"]), ("boy", HAIR["boy"])]
+    gap = 0.9  # 캐릭터 사이 간격
+    for i, (blend_kind, blend_style) in enumerate(lineup):
+        HAIR[blend_kind] = blend_style
+        blend_x = (i - (len(lineup) - 1) / 2) * gap  # 가운데를 기준으로 좌우 대칭으로 늘어세웁니다
         before = set(bpy.data.objects)
         build_character(blend_kind)
         for obj in set(bpy.data.objects) - before:
             if obj.parent is None:
                 obj.location.x = blend_x
-                obj.name = f"Chibi_{blend_kind}_{HAIR[blend_kind]}"
+                obj.name = f"Chibi_{blend_kind}_{blend_style}"
     # 파일을 열자마자 색이 보이게, 3D 화면을 "재질 미리보기"로 맞춰 둡니다
     for screen in bpy.data.screens:
         for area in screen.areas:
@@ -1266,6 +1435,8 @@ elif "--hairs" in ARGS:
             bpy.ops.wm.read_factory_settings(use_empty=True)
             build_character(hair_kind)
             render_previews(os.path.join(hair_dir, f"{hair_kind}_{hair_style}"))
+elif "--hair-thumbs" in ARGS:
+    build_hair_thumbs(os.path.abspath(ARGS[ARGS.index("--hair-thumbs") + 1]))
 elif THUMB_DIR:
     build_thumbs(os.path.abspath(THUMB_DIR))
 elif KIT_PATH:
