@@ -152,7 +152,8 @@ export type Messages = {
   letterDeleteConfirm: string;
   letterDeleted: string;
   cancel: string;
-  /** 캐릭터 꾸미기 창 (F016): 부위 6가지 이름 */
+  /** 캐릭터 꾸미기 창 (F016): 머리 + 부위 5가지 이름 */
+  partHair: string;
   partTop: string;
   partBottom: string;
   partScarf: string;
@@ -168,6 +169,8 @@ export type Messages = {
   /** 꾸미기: 모양·색 고르기 묶음 이름 */
   partShape: string;
   partColor: string;
+  /** 머리 색 이름 (색 키 → 이름. 키는 lib/character/parts.ts의 HAIR_COLORS) */
+  hairColorNames: Record<string, string>;
   /** 옷 모양 이름 (모양 키 → 이름. 키는 lib/character/parts.ts의 PART_SHAPES) */
   shapeNames: Record<string, string>;
   /** 색 이름 (색 키 → 이름. 키는 lib/character/parts.ts의 PART_COLORS) */
@@ -455,6 +458,7 @@ const messages = {
     letterDeleteConfirm: "この手紙を削除しますか？",
     letterDeleted: "手紙を削除しました",
     cancel: "キャンセル",
+    partHair: "髪型",
     partTop: "トップス",
     partBottom: "ボトムス",
     partScarf: "マフラー",
@@ -468,7 +472,23 @@ const messages = {
     baseBoy: "男の子",
     partShape: "形",
     partColor: "色",
+    hairColorNames: {
+      brown: "ブラウン",
+      chocolate: "ダークブラウン",
+      black: "黒髪",
+      blonde: "金髪",
+      orange: "オレンジ",
+      wine: "ワインレッド",
+      pink: "ピンク",
+      purple: "ラベンダー",
+      sky: "水色",
+      silver: "シルバー",
+    },
     shapeNames: {
+      wavy: "ロングヘア",
+      wavy_bun: "お団子ヘア",
+      wavy_bob: "ボブ",
+      spiky: "ショートヘア",
       cardigan: "カーディガン",
       sweater: "ニットセーター",
       puffer: "ダウンジャケット",
@@ -762,6 +782,7 @@ const messages = {
     letterDeleteConfirm: "이 편지를 지울까요?",
     letterDeleted: "편지를 지웠어요",
     cancel: "취소",
+    partHair: "머리",
     partTop: "상의",
     partBottom: "하의",
     partScarf: "목도리",
@@ -775,7 +796,23 @@ const messages = {
     baseBoy: "남자",
     partShape: "모양",
     partColor: "색",
+    hairColorNames: {
+      brown: "갈색",
+      chocolate: "진갈색",
+      black: "검정",
+      blonde: "금발",
+      orange: "주황",
+      wine: "와인",
+      pink: "분홍",
+      purple: "보라",
+      sky: "하늘",
+      silver: "은색",
+    },
     shapeNames: {
+      wavy: "물결 긴 머리",
+      wavy_bun: "똥머리",
+      wavy_bob: "단발",
+      spiky: "짧은 머리",
       cardigan: "가디건",
       sweater: "니트 스웨터",
       puffer: "패딩 점퍼",
