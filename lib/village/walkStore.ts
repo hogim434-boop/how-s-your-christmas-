@@ -11,13 +11,24 @@
 import { useSyncExternalStore } from "react";
 
 /** 걸어갈 목표. 땅을 누를 때마다 id가 바뀝니다 (같은 자리를 다시 눌러도 새 목표로 받아들이기 위해) */
-export type WalkTarget = { x: number; z: number; id: number };
+export type WalkTarget = {
+  x: number;
+  z: number;
+  id: number;
+  /** true면 "그 자리에 멈춤"(감정표현을 누를 때, Task 029-2). 누른 자리 표시(TapMarker)를 띄우지 않습니다 */
+  quiet?: boolean;
+};
 
 export type WalkStore = {
   /** 지금 목표 (없으면 null) */
   get: () => WalkTarget | null;
   /** 새 목표 넣기 */
   set: (point: { x: number; z: number }) => void;
+  /**
+   * 지금 선 자리에 멈춥니다 (감정표현을 누를 때). 목표를 "지금 자리"로 바꾸므로
+   * 함께 걷기에서도 다른 사람에게 "여기 멈췄어요"가 전해집니다. 누른 자리 표시는 띄우지 않습니다.
+   */
+  stop: () => void;
   /** 목표가 바뀔 때 불러 줄 함수 등록. 돌려받은 함수를 부르면 등록이 풀립니다 */
   subscribe: (listener: () => void) => () => void;
   /**
@@ -45,6 +56,11 @@ export function createWalkStore(): WalkStore {
     },
     set: (point) => {
       target = { x: point.x, z: point.z, id: (target?.id ?? 0) + 1 };
+      listeners.forEach((listener) => listener());
+    },
+    stop: () => {
+      if (!hasPos) return;
+      target = { x: pos.x, z: pos.z, id: (target?.id ?? 0) + 1, quiet: true };
       listeners.forEach((listener) => listener());
     },
     subscribe: (listener) => {

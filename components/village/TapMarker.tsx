@@ -23,7 +23,8 @@ export function TapMarker({ store, heightAt }: TapMarkerProps) {
   // 걸어갈 목표가 바뀌면 이 부품만 다시 그려집니다 (lib/village/walkStore.ts)
   const target = useWalkTarget(store);
   // key를 target.id로 줘서, 새로 누를 때마다 처음부터 다시 시작합니다
-  if (!target) return null;
+  // 감정표현으로 멈춘 것(quiet)은 땅을 누른 게 아니라서 표시하지 않습니다
+  if (!target || target.quiet) return null;
   return <Ring key={target.id} x={target.x} z={target.z} heightAt={heightAt} />;
 }
 
