@@ -4,6 +4,7 @@
 // - 땅을 누르면(target이 바뀌면) 그 자리로 일정한 속도로 걸어갑니다.
 // - 가는 방향으로 부드럽게 몸을 돌리고, 도착하면 멈춥니다.
 // - 걸을 땐 팔다리를 앞뒤로 흔들고, 서 있을 땐 숨 쉬듯 살짝 흔들립니다 (chibiModel.ts의 animateChibi).
+// - 감정표현 버튼을 누르면 그 자리에 멈춰, 보던 방향 그대로 동작합니다. 머리 주변에 효과가 터집니다 (Task 029, lib/village/emotes.ts).
 // - 트리·집·우체통·가로등과 마을 경계는 buildObstacles가 만든 동그라미로 막습니다.
 // 💡 "한 장면 동안 얼마나 걷는지" 계산은 lib/village/walker.ts에 있습니다. (Task 025-2)
 //    같은 마을에 접속한 다른 주민(RemotePlayers.tsx)도 같은 계산을 써서, 누구의 화면에서든 똑같이 걷습니다.
@@ -21,6 +22,16 @@ import type { CharacterParts } from "@/types/domain";
 import { CHIBI_MODEL_URL, animateChibi, createChibi, disposeChibi, setChibiNight } from "./chibiModel";
 import { useNight } from "./nightContext";
 import { softDot } from "./particles";
+import { EMOTE_EFFECT_HEIGHT, placeEmoteBursts, placeEmoteEffect } from "./EmoteEffects";
+import { MY_EMOTE_ID, currentEmotePose, type EmoteStore } from "@/lib/village/emoteStore";
+import type { CharacterScreen } from "@/lib/village/emoteWheel";
+
+/** 효과 자리 계산용 임시 좌표 (매 장면 새로 만들지 않게 하나를 재사용합니다) */
+const EFFECT_POINT = new THREE.Vector3();
+/** 캐릭터가 화면 어디에 보이는지 계산용 임시 좌표 */
+const SCREEN_POINT = new THREE.Vector3();
+/** 머리 꼭대기 높이 (발에서부터). 머리 위 감정표현 배지와 꽃잎 메뉴 자리에 씁니다 */
+const HEAD_TOP = 2.3;
 
 /** 캐릭터를 감싸는 묶음의 크기 배율 (캐릭터 자체의 크기는 chibiModel.ts의 CHIBI_SCALE) */
 export const PLAYER_SCALE = 1;
@@ -40,9 +51,13 @@ interface PlayerProps {
   heightAt: (x: number, z: number) => number;
   /** 처음 서 있을 자리. 주지 않으면 광장 앞 기본 자리(PLAYER_START) */
   start?: Point;
+  /** 감정표현 보관함 (Task 029). 주면 내 감정표현 동작과 머리 주변 효과를 보여 줍니다 */
+  emoteStore?: EmoteStore;
+  /** 내 캐릭터가 화면 어디에 보이는지 적어 둘 곳 (Task 029-3: 머리 위 감정표현 배지·꽃잎 메뉴). 매 장면 값만 고칩니다 */
+  screen?: CharacterScreen;
 }
 
-export function Player({ parts, store, slots, boundsRadius, heightAt, start }: PlayerProps) {
+export function Player({ parts, store, slots, boundsRadius, heightAt, start, emoteStore, screen }: PlayerProps) {
   // 걸어갈 목표. 땅을 누를 때마다 id가 바뀝니다. 없으면 제자리
   const target = useWalkTarget(store);
   const night = useNight();
@@ -66,6 +81,8 @@ export function Player({ parts, store, slots, boundsRadius, heightAt, start }: P
   // 걷기 상태 (자리·방향·앞으로 지나갈 경유지). 화면을 다시 그리지 않고 프레임마다 바로 읽고 씁니다
   const walker = useRef(createWalker(spawn.x, spawn.z));
   const walking = useRef(false);
+  // 감정표현: 마지막으로 반영한 감정표현 번호
+  const emoteSeq = useRef(-1);
 
   // 새 목표가 들어오면 지금 서 있는 곳에서 그 목표까지, 트리·집을 돌아가는 길을 찾습니다 (walker.ts의 planRoute)
   useEffect(() => {
@@ -83,11 +100,8 @@ export function Player({ parts, store, slots, boundsRadius, heightAt, start }: P
     walking.current = next;
   };
 
-  useFrame((_, delta) => {
-    const g = group.current;
-    if (!g) return;
-    // 팔다리 동작 (서 있을 때도 숨 쉬듯 조금 움직이므로 매 장면 부릅니다)
-    animateChibi(chibi, delta, walking.current);
+  /** 한 장면만큼 걷습니다 (서 있는 중이면 아무것도 하지 않음) */
+  const move = (g: THREE.Group, delta: number) => {
     const w = walker.current;
     // 서 있는 중이면(경유지가 없으면) 아무것도 하지 않습니다
     if (w.route.length === 0) return;
@@ -109,6 +123,46 @@ export function Player({ parts, store, slots, boundsRadius, heightAt, start }: P
     g.position.y = heightAt(w.x, w.z);
     store.setPos(w.x, w.z);
     setWalking(true);
+  };
+
+  /**
+   * 감정표현을 막 시작한 장면 (Task 029-2): 걷는 중이었으면 그 자리에 멈춥니다.
+   * (store.stop → 다른 사람에게도 "여기 멈췄어요"가 전해짐)
+   * 💡 몸 방향은 바꾸지 않습니다. 친구·카메라 쪽으로 저절로 돌게 했더니 "멋대로 돈다"는 피드백(12.2)이 있어 뺐습니다.
+   */
+  const startEmote = () => {
+    const w = walker.current;
+    if (w.route.length > 0) {
+      w.route = [];
+      setWalking(false);
+      store.stop();
+    }
+  };
+
+  useFrame(({ camera, size }, delta) => {
+    const g = group.current;
+    if (!g) return;
+    // 감정표현 (Task 029): 새로 시작했는지 보고, 지금 순간의 자세를 구합니다
+    const entry = emoteStore?.read(MY_EMOTE_ID);
+    if (entry && entry.seq !== emoteSeq.current) {
+      emoteSeq.current = entry.seq;
+      startEmote();
+    }
+    const emote = emoteStore ? currentEmotePose(emoteStore, MY_EMOTE_ID, performance.now()) : null;
+    // 팔다리 동작 (서 있을 때도 숨 쉬듯 조금 움직이므로 매 장면 부릅니다). 감정표현 중이면 그 자세를 섞습니다
+    animateChibi(chibi, delta, walking.current, emote);
+    move(g, delta);
+    // 감정표현 효과를 머리 위로 옮깁니다. 캐릭터를 옮긴 "뒤"에 해야 한 장면씩 늦게 따라오지 않습니다
+    if (emoteStore) {
+      EFFECT_POINT.set(g.position.x, g.position.y + EMOTE_EFFECT_HEIGHT, g.position.z);
+      placeEmoteEffect(emoteStore, MY_EMOTE_ID, EFFECT_POINT, camera, size);
+      placeEmoteBursts(emoteStore, camera, size, heightAt);
+    }
+    // 내 캐릭터가 화면에 보이는 자리(발·머리)를 적어 둡니다. 머리 위 배지·꽃잎 메뉴가 이 값을 따라갑니다
+    // still(가만히 서 있음): 머리 위 감정표현 배지를 보일지 정하는 데 씁니다 (hud/EmoteWheel.tsx)
+    // 💡 동작(emote)이 끝나도 머리 위 효과(손·하트 등)가 남아 있는 동안은 still이 아닙니다.
+    //    (12.2: 인사 요청의 손은 5초 떠 있는데 동작은 1.8초에 끝나, 그 사이 배지가 다시 떠서 손과 겹쳤음)
+    if (screen) writeScreen(screen, g.position, camera, size, !walking.current && !emoteStore?.read(MY_EMOTE_ID));
   });
 
   return (
@@ -129,6 +183,28 @@ export function Player({ parts, store, slots, boundsRadius, heightAt, start }: P
       )}
     </group>
   );
+}
+
+/** 발과 머리 꼭대기를 화면 좌표(CSS px)로 바꿔 screen에 적습니다. still = 가만히 서 있는지 */
+function writeScreen(
+  screen: CharacterScreen,
+  pos: THREE.Vector3,
+  camera: THREE.Camera,
+  size: { width: number; height: number },
+  still: boolean,
+) {
+  screen.still = still;
+  SCREEN_POINT.set(pos.x, pos.y, pos.z).project(camera);
+  const footInFront = SCREEN_POINT.z <= 1;
+  screen.footX = (SCREEN_POINT.x * 0.5 + 0.5) * size.width;
+  screen.footY = (-SCREEN_POINT.y * 0.5 + 0.5) * size.height;
+  SCREEN_POINT.set(pos.x, pos.y + HEAD_TOP, pos.z).project(camera);
+  screen.headX = (SCREEN_POINT.x * 0.5 + 0.5) * size.width;
+  screen.headY = (-SCREEN_POINT.y * 0.5 + 0.5) * size.height;
+  screen.visible =
+    footInFront && screen.footX > 0 && screen.footX < size.width && screen.headY > 0 && screen.footY < size.height;
+  // 배지(hud/EmoteWheel.tsx)가 이 장면 안에서 바로 자리를 옮기게 알립니다
+  screen.listeners.forEach((listener) => listener());
 }
 
 useGLTF.preload(CHIBI_MODEL_URL);

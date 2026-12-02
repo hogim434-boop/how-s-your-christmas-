@@ -24,8 +24,12 @@ const LOOK_OFFSET = { y: 3, z: -2 };
 /** 트리 전체 보기: 수평선 위 각도와 거리 */
 const TREE_VIEW_PITCH_DEG = 10;
 const TREE_VIEW_DISTANCE = 44;
-/** 따라가는 빠르기 (클수록 빨리 따라옴) */
-const FOLLOW_SPEED = 3;
+/**
+ * 따라가는 빠르기 (클수록 빨리 따라옴)
+ * 걷는 동안 카메라가 뒤처지는 거리 ≈ 걷는 빠르기(초당 4.5칸) ÷ 이 값
+ * - 3: 약 1.5칸 뒤처짐 → 12.2 "조금만 더 빨리 따라오게" 요청으로 4.5(약 1칸)로 올림
+ */
+const FOLLOW_SPEED = 4.5;
 
 /** 장면 안의 캐릭터를 찾을 때 쓰는 이름 (Player.tsx와 같은 값) */
 export const PLAYER_OBJECT_NAME = "player";
@@ -54,6 +58,7 @@ export function FollowCamera({ treeView = false }: FollowCameraProps) {
   const goalLook = useRef(new THREE.Vector3());
   const playerRef = useRef<THREE.Object3D | null>(null);
 
+  // 우선순위 -1: 다른 모든 useFrame(캐릭터·이름표·감정표현 효과)보다 먼저 카메라를 옮깁니다
   useFrame(({ camera, scene }, delta) => {
     const player = findPlayer(scene, playerRef);
     const playerPos = player ? player.position : new THREE.Vector3(PLAYER_START.x, 0, PLAYER_START.z);
@@ -83,7 +88,11 @@ export function FollowCamera({ treeView = false }: FollowCameraProps) {
     camera.position.lerp(goalPos.current, t);
     look.current.lerp(goalLook.current, t);
     camera.lookAt(look.current);
-  });
+    // 💡 카메라의 "화면 계산용 행렬"은 원래 그리는 순간에야 새로 계산됩니다.
+    //    여기서 바로 갱신해야, 이어서 머리 위 배지·효과·이름표 자리를 계산하는 코드가 "이번 장면" 카메라로 계산합니다.
+    //    (12.2: 안 하면 한 장면 늦은 카메라로 계산돼, 카메라가 따라오는 동안 배지가 떨려 보였음)
+    camera.updateMatrixWorld();
+  }, -1);
 
   return null;
 }

@@ -18,6 +18,8 @@ import { DEFAULT_PARTS } from "@/lib/character/parts";
 import type { CharacterParts } from "@/types/domain";
 import { CHIBI_MODEL_URL, CHIBI_NAME_TAG_HEIGHT, animateChibi, createChibi, disposeChibi, setChibiNight, type Chibi } from "./chibiModel";
 import { placeRemoteNameTag } from "./NameTag";
+import { EMOTE_EFFECT_HEIGHT, placeEmoteEffect } from "./EmoteEffects";
+import { currentEmotePose, type EmoteStore } from "@/lib/village/emoteStore";
 import { useNight } from "./nightContext";
 import { softDot } from "./particles";
 import { NO_SHADOW_CAST, PLAYER_SCALE } from "./Player";
@@ -62,9 +64,11 @@ export interface RemotePlayersProps {
   heightAt: (x: number, z: number) => number;
   /** 주민 id → 꾸미기 값. 목록에 없는 주민(아직 꾸미지 않은 주민)은 기본 모습으로 그립니다 */
   partsById: Readonly<Record<string, CharacterParts>>;
+  /** 감정표현 보관함 (Task 029). 주면 다른 주민의 감정표현 동작과 머리 주변 효과를 보여 줍니다 */
+  emoteStore?: EmoteStore;
 }
 
-export function RemoteChibis({ store, slots, boundsRadius, heightAt, partsById }: RemotePlayersProps) {
+export function RemoteChibis({ store, slots, boundsRadius, heightAt, partsById, emoteStore }: RemotePlayersProps) {
   // 주민이 들어오거나 나갈 때만 바뀌는 id 목록
   const ids = useRemoteIds(store);
   // 화면에 만들어 둔 주민 id. 접속 목록(ids)을 한 장면에 한 명씩 따라갑니다 (한꺼번에 만들면 멈칫하므로)
@@ -84,7 +88,7 @@ export function RemoteChibis({ store, slots, boundsRadius, heightAt, partsById }
     const now = performance.now();
     const resumed = lastFrameAt.current > 0 && now - lastFrameAt.current > SNAP_AFTER_PAUSE_MS;
     lastFrameAt.current = now;
-    updateAvatars(avatars.current, store, delta, obstacles, boundsRadius, heightAt, camera, size, resumed);
+    updateAvatars(avatars.current, store, delta, obstacles, boundsRadius, heightAt, camera, size, resumed, emoteStore, now);
     // 아직 만들지 않은 주민이 있으면 이번 장면에 한 명만 추가합니다. 나간 주민은 목록에서 지웁니다
     const next = ids.find((id) => !shown.has(id));
     if (next !== undefined || shown.size > ids.length) {
@@ -136,6 +140,10 @@ function updateAvatars(
   size: { width: number; height: number },
   /** 그리기가 오래 멈췄다가 방금 다시 시작됐는지. true면 모두를 목표 자리에 바로 세웁니다 */
   resumed: boolean,
+  /** 감정표현 보관함 (없으면 감정표현을 보여 주지 않음) */
+  emoteStore: EmoteStore | undefined,
+  /** 지금 시각(performance.now). 감정표현이 시작된 지 얼마나 지났는지 잴 때 씁니다 */
+  now: number,
 ) {
   if (avatars.size === 0) return;
   // 카메라에 보이는 범위(시야)를 구합니다. 다른 부품이 이번 장면에 카메라를 옮겼을 수 있어 먼저 맞춰 둡니다
@@ -188,12 +196,19 @@ function updateAvatars(
     VIEW_SPHERE.center.set(w.x, a.group.position.y + VIEW_SPHERE_Y, w.z);
     VIEW_SPHERE.radius = VIEW_SPHERE_RADIUS;
     if (FRUSTUM.intersectsSphere(VIEW_SPHERE)) {
-      animateChibi(a.chibi, delta, a.walking);
+      // 감정표현 중이면 그 자세를 섞습니다 (Task 029). 시작 시각으로 계산하므로 화면 밖에 있던 동안의 박자도 맞습니다
+      const emote = emoteStore ? currentEmotePose(emoteStore, id, now) : null;
+      animateChibi(a.chibi, delta, a.walking, emote);
     }
 
     // 머리 위 이름표를 캐릭터를 옮긴 "뒤"에 맞춥니다 (먼저 하면 한 장면씩 늦게 따라옵니다)
     TAG_POINT.set(w.x, a.group.position.y + CHIBI_NAME_TAG_HEIGHT, w.z);
     placeRemoteNameTag(id, TAG_POINT, camera, size);
+    // 감정표현 효과 (감정표현 중이 아닌 주민이면 보관함 확인 한 번으로 끝납니다)
+    if (emoteStore) {
+      TAG_POINT.set(w.x, a.group.position.y + EMOTE_EFFECT_HEIGHT, w.z);
+      placeEmoteEffect(emoteStore, id, TAG_POINT, camera, size);
+    }
   }
 }
 

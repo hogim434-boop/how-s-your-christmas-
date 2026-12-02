@@ -24,6 +24,8 @@ import { FENCE_INNER_GAP, FENCE_MARGIN, type HouseSlot } from "@/lib/village/lay
 import { createTerrain } from "@/lib/village/terrain";
 import type { WalkStore } from "@/lib/village/walkStore";
 import type { RemoteStore } from "@/lib/village/remoteStore";
+import type { EmoteStore } from "@/lib/village/emoteStore";
+import type { CharacterScreen } from "@/lib/village/emoteWheel";
 import type { Point } from "@/lib/village/collision";
 import { SKY_THEMES, VILLAGE_COLORS, type SkyMode } from "@/lib/village/theme";
 import { ShadowFlags } from "./ShadowFlags";
@@ -59,6 +61,10 @@ interface VillageSceneProps {
   walkStore: WalkStore;
   /** 같은 마을에 접속해 있는 다른 주민들의 자리·목표 보관함 (lib/village/remoteStore.ts). 비어 있으면 아무도 그리지 않습니다 */
   remoteStore: RemoteStore;
+  /** 감정표현 보관함 (Task 029, lib/village/emoteStore.ts). 주면 나와 다른 주민의 감정표현 동작·머리 주변 효과를 보여 줍니다 */
+  emoteStore?: EmoteStore;
+  /** 내 캐릭터가 화면 어디에 보이는지 적어 둘 곳 (Task 029-3: 캐릭터를 누르면 감정표현 꽃잎 메뉴) */
+  characterScreen?: CharacterScreen;
   /** 내 캐릭터의 꾸미기 값 */
   playerParts: CharacterParts;
   /** 다른 주민의 꾸미기 값 (주민 id → 값) */
@@ -104,6 +110,8 @@ function VillageScene({
   onOrnamentPick,
   walkStore,
   remoteStore,
+  emoteStore,
+  characterScreen,
   playerParts,
   remoteParts,
   playerStart,
@@ -220,11 +228,14 @@ function VillageScene({
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
           heightAt={terrain.heightAt}
           start={playerStart}
+          emoteStore={emoteStore}
+          screen={characterScreen}
         />
         {/* 함께 걷기: 같은 마을에 접속해 있는 다른 주민들 (보관함이 비어 있으면 아무것도 그리지 않음) */}
         <RemotePlayers
           store={remoteStore}
           partsById={remoteParts}
+          emoteStore={emoteStore}
           slots={slots}
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
           heightAt={terrain.heightAt}
