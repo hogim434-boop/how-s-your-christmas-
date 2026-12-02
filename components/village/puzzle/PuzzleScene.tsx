@@ -87,6 +87,8 @@ type Pose = {
 
 const santaGirl: CharacterParts = {
   base: "girl",
+  hair: "wavy",
+  hairColor: "brown",
   top: "santa",
   topColor: "red",
   bottom: "skirt",
@@ -100,6 +102,8 @@ const santaGirl: CharacterParts = {
 };
 const friendBoy: CharacterParts = {
   base: "boy",
+  hair: "spiky",
+  hairColor: "chocolate",
   top: "puffer",
   topColor: "green",
   bottom: "pants",
@@ -113,6 +117,8 @@ const friendBoy: CharacterParts = {
 };
 const friendGirl: CharacterParts = {
   base: "girl",
+  hair: "wavy",
+  hairColor: "brown",
   top: "sweater",
   topColor: "yellow",
   bottom: "skirt",

@@ -25,12 +25,17 @@ export type NotificationKind = "new_ornament" | "unlock";
 
 /**
  * 캐릭터 꾸미기 값 (F016, 11.28 확정).
- * - base: 여자("girl")·남자("boy") 중 고른 캐릭터. 머리카락과 얼굴은 여기에 따라 고정됩니다. 체형은 하나입니다.
+ * - base: 여자("girl")·남자("boy") 중 고른 캐릭터. 얼굴은 여기에 따라 고정됩니다. 체형은 하나입니다.
+ * - hair: 머리 모양. 캐릭터마다 고를 수 있는 머리가 다릅니다 (12.2: 여자만 물결 머리·똥머리·단발 중에서 고름).
+ * - hairColor: 머리 색 (12.2). 옷과는 다른 머리용 색 목록에서 고릅니다.
+ *   머리 칸이 생기기 전에 저장한 값은 그 캐릭터의 기본 머리·기본 머리 색으로 읽습니다.
  * - 부위 5가지(상의·하의·장갑·목도리·신발)마다 "모양 이름"과 "색 이름"을 하나씩 가집니다.
  *   고를 수 있는 모양·색 목록은 lib/character/parts.ts에 있습니다. 장갑·목도리의 모양은 "none"(안 함)일 수 있습니다.
  */
 export type CharacterParts = {
   base: string;
+  hair: string;
+  hairColor: string;
   top: string;
   topColor: string;
   bottom: string;
