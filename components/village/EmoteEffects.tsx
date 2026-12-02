@@ -10,12 +10,13 @@
 //    화면 좌표로 바꿔 효과 상자를 그 자리로 옮깁니다.
 //
 // ⚡ 가볍게 지키는 규칙 (12.2 무게 점검: 화면 위 HTML 조각이 많으면 아이폰에서 부담이 될 수 있음)
-//    - 한 사람당 조각 최대 4개 (MAX_PARTICLES), 효과를 보여 주는 사람은 최대 8명 (MAX_EFFECT_PEOPLE) → 화면 전체 최대 32개
+//    - 한 사람당 조각 최대 5개 (MAX_PARTICLES), 효과를 보여 주는 사람은 최대 8명 (MAX_EFFECT_PEOPLE) → 화면 전체 최대 40개
+//      (12.2: 축하의 종이 조각을 3개 → 5개로 늘리며 4 → 5)
 //    - transform·opacity로만 움직입니다 (그림자·흐림 효과 없음 → 브라우저가 다시 칠하지 않고 겹쳐 붙이기만 함)
-//    - 그림은 작은 SVG 아이콘 11개(모두 약 25KB, public/emotes)를 처음 한 번만 받아 둡니다. 끝나면 화면에서 바로 지웁니다.
+//    - 그림은 작은 SVG 아이콘 10개(모두 약 23KB, public/emotes)를 처음 한 번만 받아 둡니다. 끝나면 화면에서 바로 지웁니다.
 //
 // 💡 함께 효과 (Task 030): 하이파이브한 두 사람이 가까이 있으면, 둘 사이 위쪽에 큰 🙌가 한 번 더 터집니다.
-//    조각 4개 × 동시에 최대 2개(MAX_BURSTS) → 화면 위 조각은 최대 32 + 8 = 40개
+//    조각 4개 × 동시에 최대 2개(MAX_BURSTS) → 화면 위 조각은 최대 40 + 8 = 48개
 //    (12.2: 예전 "가까이에서 같은 감정표현이면 저절로 맞장구" 기능은 폐기)
 
 import { useEffect, type CSSProperties } from "react";
@@ -28,7 +29,7 @@ import { useRemoteIds, type RemoteStore } from "@/lib/village/remoteStore";
 /** 효과의 기준점 높이 (캐릭터 발에서부터. 머리 꼭대기 조금 위) */
 export const EMOTE_EFFECT_HEIGHT = 2.65;
 /** 한 사람당 조각 수의 상한 */
-export const MAX_PARTICLES = 4;
+export const MAX_PARTICLES = 5;
 /** 효과를 동시에 보여 주는 사람 수의 상한 (넘으면 나 + 가장 최근에 한 사람 순) */
 export const MAX_EFFECT_PEOPLE = 8;
 /**
@@ -81,12 +82,14 @@ const EFFECTS: Record<PoseKind, Particle[]> = {
     { glyph: "sparkling-heart", x: 10, y: 2, size: 11, motion: "move", dx: 14, dy: -42, delay: 0.3 },
     { glyph: "red-heart", x: -10, y: 4, size: 9, motion: "move", dx: -2, dy: -46, delay: 0.6 },
   ],
-  // 🎉 축하: 점프할 때 빨강·초록·금색 종이 조각이 팡 퍼지고, 🎉가 톡
+  // 🎉 축하: 점프할 때 빨강·초록·금색 종이 조각 5개가 부채꼴로 팡 퍼짐
+  //    (12.2: 가운데 🎉 그림은 뛰어오르는 머리와 겹쳐 빼고, 조각을 3개 → 5개로 늘림)
   party: [
-    { glyph: "", x: -4, y: -4, size: 8, motion: "move", dx: -46, dy: -30, rot: 260, delay: 0.3, color: RED },
-    { glyph: "", x: 4, y: -4, size: 8, motion: "move", dx: 44, dy: -36, rot: -240, delay: 0.3, color: GREEN },
-    { glyph: "", x: 0, y: -8, size: 8, motion: "move", dx: 10, dy: -54, rot: 200, delay: 0.32, color: GOLD },
-    { glyph: "party-popper", x: 0, y: -14, size: 18, motion: "pop", delay: 0.35 },
+    { glyph: "", x: -4, y: -4, size: 8, motion: "move", dx: -50, dy: -22, rot: 260, delay: 0.3, color: RED },
+    { glyph: "", x: -2, y: -6, size: 8, motion: "move", dx: -28, dy: -48, rot: -220, delay: 0.31, color: GOLD },
+    { glyph: "", x: 0, y: -8, size: 8, motion: "move", dx: 4, dy: -58, rot: 200, delay: 0.32, color: GREEN },
+    { glyph: "", x: 2, y: -6, size: 8, motion: "move", dx: 30, dy: -46, rot: 240, delay: 0.31, color: RED },
+    { glyph: "", x: 4, y: -4, size: 8, motion: "move", dx: 48, dy: -26, rot: -260, delay: 0.3, color: GREEN },
   ],
   // 🥶 추워: 눈송이가 하늘하늘 내려옴
   cold: [
@@ -212,7 +215,7 @@ const ALL_ICONS = [
 let preloaded = false;
 /**
  * 아이콘을 미리 받아 둡니다 (처음 감정표현을 할 때 그림이 늦게 떠 비어 보이지 않게).
- * 11개, 모두 합쳐 약 25KB. 마을 화면에 처음 들어올 때 한 번만 합니다.
+ * 10개, 모두 합쳐 약 23KB. 마을 화면에 처음 들어올 때 한 번만 합니다.
  */
 function preloadIcons() {
   if (preloaded || typeof window === "undefined") return;
