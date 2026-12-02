@@ -249,6 +249,9 @@ export type Database = {
           line_notify_id: string | null
           name: string
           provider_user_id: string
+          signup_invite_code: string | null
+          signup_via: string | null
+          signup_via_estimated: boolean
         }
         Insert: {
           auth_provider: string
@@ -257,6 +260,9 @@ export type Database = {
           line_notify_id?: string | null
           name: string
           provider_user_id: string
+          signup_invite_code?: string | null
+          signup_via?: string | null
+          signup_via_estimated?: boolean
         }
         Update: {
           auth_provider?: string
@@ -265,6 +271,9 @@ export type Database = {
           line_notify_id?: string | null
           name?: string
           provider_user_id?: string
+          signup_invite_code?: string | null
+          signup_via?: string | null
+          signup_via_estimated?: boolean
         }
         Relationships: []
       }
