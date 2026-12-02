@@ -8,6 +8,7 @@
 //    - 채널: 마을마다 하나. 이름은 "village:<마을 번호>"이고, 그 마을 주민만 들어올 수 있습니다 (마이그레이션 07)
 //    - Presence(접속 상태): "지금 누가 이 채널에 있는지" 목록. 접속 여부만 알립니다
 //    - Broadcast(방송): 채널에 있는 모두에게 보내는 짧은 메시지. 걸어갈 목표를 여기에 실어 보냅니다
+//      (진행률이 바뀌었다는 알림, 감정표현(Task 029)도 같은 통로로 보냅니다)
 // 💡 아끼는 규칙 (무료 한도: 프로젝트 전체 초당 100개)
 //    - 자리를 계속 보내지 않고, 땅을 눌러 목표가 생길 때만 보냅니다
 //    - 혼자 접속해 있으면 아무것도 보내지 않습니다
@@ -34,6 +35,11 @@ import {
   spawnPoint,
   villageTopic,
 } from "./liveProtocol";
+import { EMOTE_EVENT, parseEmote, type EmoteKind } from "./emotes";
+import type { EmoteStore } from "./emoteStore";
+import { GREET_EVENT, GREET_OK_EVENT, parseGreet, parseGreetOk } from "./greet";
+import type { GreetStore } from "./greetStore";
+import { MY_EMOTE_ID } from "./emotes";
 import type { OnlineStore } from "./onlineStore";
 import type { RemoteMove, RemoteStore } from "./remoteStore";
 import type { WalkStore } from "./walkStore";
@@ -67,6 +73,10 @@ interface LiveWalkOptions {
   remoteStore: RemoteStore;
   /** 접속 중인 주민 목록 보관함 (집 이름표의 "접속 중" 점에 씁니다) */
   onlineStore: OnlineStore;
+  /** 감정표현 보관함 (Task 029). 다른 주민의 감정표현 방송을 받으면 여기에 넣습니다 */
+  emoteStore?: EmoteStore;
+  /** 함께 인사 보관함 (Task 030). 다른 주민의 인사 요청·받기 방송을 받으면 여기에 넣습니다 */
+  greetStore?: GreetStore;
   /** 화면이 아직 모르는 주민의 방송이 왔을 때 (방금 입주한 사람) → 마을 정보를 다시 읽게 합니다 */
   onUnknownResident: () => void;
   /** 다른 주민이 편지를 쓰거나 지웠다는 알림이 왔을 때 → 진행 숫자를 다시 읽게 합니다 */
@@ -79,6 +89,19 @@ export interface LiveWalkHandle {
   announceProgress: () => void;
   /** 실시간 통로가 지금 이어져 있는지 */
   isConnected: () => boolean;
+  /**
+   * 내 감정표현을 같은 마을에 접속한 사람들에게 알립니다 (Task 029). 혼자면 보내지 않습니다.
+   * 💡 걷기 방송과 "보낼 수 있는 간격"을 함께 씁니다: 방금 걷기·감정표현 방송을 보냈으면 이번 감정표현은 건너뜁니다.
+   *    (내 화면에서는 그대로 보입니다. 사람이 많을수록 간격이 넓어져 무료 한도를 넘지 않게 합니다)
+   */
+  sendEmote: (kind: EmoteKind) => void;
+  /**
+   * 내 인사 요청을 보냅니다 (Task 030). 받는 쪽은 내가 손 흔드는 것도 함께 보므로 감정표현 방송은 따로 보내지 않습니다.
+   * 💡 놓치면 안 되는 방송이라 걷기 간격 규칙을 따르지 않습니다. 대신 greetStore가 30초에 한 번만 허락합니다.
+   */
+  sendGreet: () => void;
+  /** 누군가의 인사 요청을 받았다고(하이파이브) 알립니다. to = 요청한 사람의 사용자 번호 */
+  sendGreetOk: (to: string) => void;
 }
 
 /** 소수 둘째 자리까지만 보냅니다 (1cm 단위면 충분하고, 메시지가 작아집니다) */
@@ -94,6 +117,8 @@ export function useLiveWalk({
   walkStore,
   remoteStore,
   onlineStore,
+  emoteStore,
+  greetStore,
   onUnknownResident,
   onProgressChanged,
 }: LiveWalkOptions): LiveWalkHandle {
@@ -103,7 +128,16 @@ export function useLiveWalk({
   const progressHandler = useRef(onProgressChanged);
   const bounds = useRef(boundsRadius);
   // 연결돼 있는 동안에만 들어 있는 "바깥에서 부를 수 있는 기능" (아래에서 돌려주는 함수들이 이 상자를 봅니다)
-  const live = useRef<{ sendProgress: () => void; isSubscribed: () => boolean } | null>(null);
+  const live = useRef<{
+    sendProgress: () => void;
+    sendEmote: (kind: EmoteKind) => void;
+    sendGreet: () => void;
+    sendGreetOk: (to: string) => void;
+    isSubscribed: () => boolean;
+  } | null>(null);
+  // 감정표현 보관함도 상자에 담습니다 (바뀌어도 연결을 다시 맺지 않게)
+  const emotes = useRef(emoteStore);
+  const greets = useRef(greetStore);
   // 주민 목록이 바뀌면(새 주민의 집이 그려지면) 보여 줄 사람을 다시 고르는 함수. 연결돼 있을 때만 들어 있습니다
   const reconcile = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -111,8 +145,10 @@ export function useLiveWalk({
     unknownHandler.current = onUnknownResident;
     progressHandler.current = onProgressChanged;
     bounds.current = boundsRadius;
+    emotes.current = emoteStore;
+    greets.current = greetStore;
     reconcile.current?.();
-  }, [residentIds, onUnknownResident, onProgressChanged, boundsRadius]);
+  }, [residentIds, onUnknownResident, onProgressChanged, boundsRadius, emoteStore, greetStore]);
 
   useEffect(() => {
     if (!enabled || !myId) return;
@@ -225,7 +261,70 @@ export function useLiveWalk({
         progressHandler.current();
       }, wait);
     };
-    live.current = { sendProgress, isSubscribed: () => subscribed };
+    /**
+     * 내 감정표현을 방송합니다. 혼자거나, 방금 방송을 보내 간격이 아직 안 지났으면 건너뜁니다.
+     * 감정표현을 한 자리(지금 선 자리)를 함께 실어, 받는 쪽이 나를 그 자리에 세우게 합니다 (걷다가 누르면 멈추므로)
+     */
+    const sendEmote = (kind: EmoteKind) => {
+      if (!channel || !subscribed) return;
+      if (present.every((key) => key === myId)) return;
+      const now = Date.now();
+      if (now - lastSentAt < sendIntervalMs(Math.max(1, present.length))) return;
+      lastSentAt = now;
+      const pos = clampToBounds(myPoint(), bounds.current);
+      void channel
+        .send({ type: "broadcast", event: EMOTE_EVENT, payload: { id: myId, k: kind, x: round2(pos.x), z: round2(pos.z) } })
+        .catch(() => {});
+    };
+    /** 다른 주민의 감정표현 방송을 받았을 때: 그 자리에 멈춰 세우고, 지금 화면에 그려진 주민이면 감정표현을 보여 줍니다 */
+    const onEmote = (payload: unknown) => {
+      const emote = parseEmote(payload, bounds.current);
+      if (!emote || emote.id === myId) return;
+      // 감정표현을 한 자리 = 그 사람이 멈춘 자리. 걷기 소식처럼 기억해 둡니다 (상한 밖이라 안 그리는 사람도)
+      known.set(emote.id, { x: emote.x, z: emote.z, tx: emote.x, tz: emote.z });
+      // 그리지 않는 주민(상한 밖·아직 모르는 주민)은 캐릭터가 없어 보여 줄 곳이 없습니다
+      if (!residentSet.current.has(emote.id)) return;
+      syncStore(emote.id);
+      if (!remoteStore.read(emote.id)) return;
+      emotes.current?.play(emote.id, emote.kind);
+    };
+    /** 다른 사람이 아무도 없으면(혼자면) 보내지 않습니다 */
+    const canBroadcast = () => channel !== null && subscribed && !present.every((key) => key === myId);
+    /** 내 인사 요청을 보냅니다 (Task 030). 지금 선 자리를 함께 실어, 받는 쪽이 나를 그 자리에 세웁니다 */
+    const sendGreet = () => {
+      if (!canBroadcast()) return;
+      const pos = clampToBounds(myPoint(), bounds.current);
+      void channel!.send({ type: "broadcast", event: GREET_EVENT, payload: { id: myId, x: round2(pos.x), z: round2(pos.z) } }).catch(() => {});
+    };
+    /** 누군가의 인사 요청을 받았다고 알립니다 */
+    const sendGreetOk = (to: string) => {
+      if (!canBroadcast()) return;
+      const pos = clampToBounds(myPoint(), bounds.current);
+      void channel!
+        .send({ type: "broadcast", event: GREET_OK_EVENT, payload: { id: myId, to, x: round2(pos.x), z: round2(pos.z) } })
+        .catch(() => {});
+    };
+    /** 다른 주민의 인사 요청을 받았을 때: 그 자리에 세워 손을 흔들게 하고, 카드를 띄웁니다 */
+    const onGreet = (payload: unknown) => {
+      const greet = parseGreet(payload, bounds.current);
+      if (!greet || greet.id === myId || !residentSet.current.has(greet.id)) return;
+      const pos = { x: greet.x, z: greet.z };
+      known.set(greet.id, { ...pos, tx: greet.x, tz: greet.z });
+      syncStore(greet.id);
+      if (remoteStore.read(greet.id)) emotes.current?.play(greet.id, "hello", { greet: true });
+      // 캐릭터를 그리지 않는 주민(상한 밖)의 요청도 카드는 띄웁니다. 받으면 내 쪽 하이파이브는 보입니다
+      greets.current?.receiveRequest(greet.id, pos);
+    };
+    /** 누군가 인사 요청을 받았을 때(하이파이브): 나에게 온 것이든 다른 두 사람의 것이든, 모두의 화면에서 보여 줍니다 */
+    const onGreetOk = (payload: unknown) => {
+      const ok = parseGreetOk(payload, bounds.current);
+      if (!ok || ok.id === myId || !residentSet.current.has(ok.id)) return;
+      known.set(ok.id, { x: ok.x, z: ok.z, tx: ok.x, tz: ok.z });
+      syncStore(ok.id);
+      // 내 요청이면 보관함에서는 "me"로 적혀 있습니다
+      greets.current?.receiveAccept(ok.id, ok.to === myId ? MY_EMOTE_ID : ok.to, { x: ok.x, z: ok.z });
+    };
+    live.current = { sendProgress, sendEmote, sendGreet, sendGreetOk, isSubscribed: () => subscribed };
 
     const clearOthers = () => {
       present = [];
@@ -345,6 +444,9 @@ export function useLiveWalk({
       ch.on("presence", { event: "sync" }, onPresenceSync);
       ch.on("broadcast", { event: MOVE_EVENT }, (message) => onMove(message.payload));
       ch.on("broadcast", { event: PROGRESS_EVENT }, onProgress);
+      ch.on("broadcast", { event: EMOTE_EVENT }, (message) => onEmote(message.payload));
+      ch.on("broadcast", { event: GREET_EVENT }, (message) => onGreet(message.payload));
+      ch.on("broadcast", { event: GREET_OK_EVENT }, (message) => onGreetOk(message.payload));
       ch.subscribe((status, error) => {
         // 이미 버린 채널이 뒤늦게 알려 온 것은 무시합니다
         if (disposed || channel !== ch) return;
@@ -430,6 +532,9 @@ export function useLiveWalk({
     () => ({
       announceProgress: () => live.current?.sendProgress(),
       isConnected: () => live.current?.isSubscribed() ?? false,
+      sendEmote: (kind: EmoteKind) => live.current?.sendEmote(kind),
+      sendGreet: () => live.current?.sendGreet(),
+      sendGreetOk: (to: string) => live.current?.sendGreetOk(to),
     }),
     [],
   );
