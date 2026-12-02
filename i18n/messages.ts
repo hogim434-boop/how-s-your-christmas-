@@ -198,10 +198,13 @@ export type Messages = {
   howToStep2Desc: string;
   howToStep3Title: string;
   howToStep3Desc: string;
+  /** 4단계: 장식 꾸미기 (12.2 추가) */
+  howToStep4Title: string;
+  howToStep4Desc: string;
   howToStart: string;
   howToNext: string;
   howToBack: string;
-  /** 예: "3단계 중 {n}단계" (화면 읽기 도구용) */
+  /** 예: "4단계 중 {n}단계" (화면 읽기 도구용). {total}은 전체 단계 수 */
   howToStepOf: string;
   /** 로그인 실패·취소 안내 (로그인 화면에 ?error=... 로 왔을 때) */
   loginCancelled: string;
@@ -313,8 +316,10 @@ export type Messages = {
   coupleMailboxPrompt: string;
   /** 답을 봉투에 담는 연출 중 (화면 읽기 도구용) / 담은 뒤 안내 */
   coupleSealing: string;
+  /** 커플 마을 편지함 맨 위의 질문지 카드 설명. {done}/{total}은 내가 답한 질문 수 (12.1 추가) */
+  coupleLetterboxCard: string;
   coupleSealed: string;
-  /** 커플 마을 전용 이용 방법 (3단계) */
+  /** 커플 마을 전용 이용 방법 (4단계) */
   coupleHowToTitle: string;
   coupleHowToStep1Title: string;
   coupleHowToStep1Desc: string;
@@ -322,6 +327,8 @@ export type Messages = {
   coupleHowToStep2Desc: string;
   coupleHowToStep3Title: string;
   coupleHowToStep3Desc: string;
+  coupleHowToStep4Title: string;
+  coupleHowToStep4Desc: string;
 };
 
 /** 질문 하나의 문구. 🎲 질문이면 a·b 선택지가 있습니다 */
@@ -506,11 +513,13 @@ const messages = {
     howToStep2Title: "ポストに手紙を入れる",
     howToStep2Desc: "友達の家の前のポストまで歩いて、手紙を書きます。手紙は12月25日に開けられます",
     howToStep3Title: "皆でツリーを飾る",
-    howToStep3Desc: "手紙が集まるほど、村の大きなツリーに飾りが一つずつ増えます。ツリーの飾りをタップすると、形や色を変えられます",
+    howToStep3Desc: "手紙が集まるほど、村の大きなツリーに飾りが一つずつ増えます",
+    howToStep4Title: "飾りを好きなデザインに変える",
+    howToStep4Desc: "飾りをタップすると形や色を変えられます。村が50・80・100%になると模様・飾り・仕上げも選べます",
     howToStart: "はじめる",
     howToNext: "次へ",
     howToBack: "戻る",
-    howToStepOf: "ステップ {n}/3",
+    howToStepOf: "ステップ {n}/{total}",
     loginCancelled: "ログインをキャンセルしました",
     loginFailed: "ログインに失敗しました。もう一度お試しください",
     loginStateMismatch: "ログイン中にエラーが発生しました。最初からやり直してください",
@@ -589,7 +598,7 @@ const messages = {
       { q: "「私だけが知っている相手のトリセツ」を書いてください（例：お腹が空くと口数が減ります）" },
     ],
     coupleTitle: "ふたりの質問カード",
-    coupleIntro: "1日1問ずつ、{name}さんのことを思い浮かべて答えるのがおすすめです。答えは12月25日にふたりで一緒に開きます",
+    coupleIntro: "{name}さんのことを思い浮かべて、一つずつ答えてみてください。答えは12月25日にふたりで一緒に開きます",
     coupleStep: "質問 {n}",
     coupleLetterLabel: "最後の手紙",
     coupleChoiceMe: "自分の答え",
@@ -614,14 +623,17 @@ const messages = {
     coupleNoAnswer: "未回答",
     coupleMailboxPrompt: "質問カード {done}/{total}",
     coupleSealing: "答えを封筒に入れています",
-    coupleSealed: "答えを封筒に入れました。1日1問ずつ、ゆっくり答えてみてくださいね",
+    coupleLetterboxCard: "自分の答え {done}/{total} · 12月25日にふたりで開きます",
+    coupleSealed: "答えを封筒に入れました。次の質問はポストやレターボックスから続けて書けます",
     coupleHowToTitle: "カップルの村の遊び方",
     coupleHowToStep1Title: "恋人を村に招待する",
     coupleHowToStep1Desc: "メニューの招待リンクを送ると、ふたりだけの村ができます。カップルの村は2人専用です",
-    coupleHowToStep2Title: "1日1問、質問に答える",
-    coupleHowToStep2Desc: "相手の家の前のポストを押すと質問カードが開きます。1日に一つずつ、相手を思い浮かべて答えてみてください",
+    coupleHowToStep2Title: "質問に一つずつ答える",
+    coupleHowToStep2Desc: "相手の家の前のポストや自分のレターボックスを押すと質問カードが開きます。相手を思い浮かべて一つずつ答えてみてください",
     coupleHowToStep3Title: "最後に手紙、そして12月25日",
     coupleHowToStep3Desc: "質問に全部答えたら、最後に手紙を書きます。答えと手紙が増えるほどツリーが飾られ、12月25日にふたりの答えを一緒に開けます",
+    coupleHowToStep4Title: "飾りをふたり好みのデザインに",
+    coupleHowToStep4Desc: "飾りをタップすると形や色を変えられます。村が50・80・100%になると模様・飾り・仕上げも選べます",
   },
   ko: {
     appName: "How's your Christmas",
@@ -799,11 +811,13 @@ const messages = {
     howToStep2Title: "우체통에 편지 넣기",
     howToStep2Desc: "친구 집 앞 우체통까지 걸어가서 편지를 써요. 편지는 12월 25일에 열어 볼 수 있어요",
     howToStep3Title: "함께 트리 꾸미기",
-    howToStep3Desc: "편지가 모일수록 마을의 대왕 트리에 장식이 하나씩 늘어나요. 트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요",
+    howToStep3Desc: "편지가 모일수록 마을의 대왕 트리에 장식이 하나씩 늘어나요",
+    howToStep4Title: "장식을 내 마음대로 꾸미기",
+    howToStep4Desc: "트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요. 마을이 50·80·100%가 되면 무늬·꾸미기·마무리도 열려요",
     howToStart: "시작하기",
     howToNext: "다음",
     howToBack: "이전",
-    howToStepOf: "3단계 중 {n}단계",
+    howToStepOf: "{total}단계 중 {n}단계",
     loginCancelled: "로그인을 취소했어요",
     loginFailed: "로그인하지 못했어요. 다시 시도해 주세요",
     loginStateMismatch: "로그인 확인에 실패했어요. 다시 시도해 주세요",
@@ -882,7 +896,7 @@ const messages = {
       { q: "'나만 아는 상대 사용 설명서'를 한 줄로 적어 주세요. (예: 배고프면 말수가 줄어요)" },
     ],
     coupleTitle: "우리 둘의 질문지",
-    coupleIntro: "하루에 하나씩, {name}님을 떠올리며 답하는 걸 추천해요. 답은 12월 25일에 둘이 함께 열어 봐요",
+    coupleIntro: "{name}님을 떠올리며 하나씩 답해 보세요. 답은 12월 25일에 둘이 함께 열어 봐요",
     coupleStep: "질문 {n}",
     coupleLetterLabel: "마지막 편지",
     coupleChoiceMe: "내 선택",
@@ -907,14 +921,17 @@ const messages = {
     coupleNoAnswer: "답이 없어요",
     coupleMailboxPrompt: "질문지 {done}/{total}",
     coupleSealing: "답을 봉투에 담고 있어요",
-    coupleSealed: "답을 봉투에 담았어요. 하루에 하나씩, 천천히 답해 보세요",
+    coupleLetterboxCard: "내가 담은 답 {done}/{total} · 12월 25일에 함께 열어요",
+    coupleSealed: "답을 봉투에 담았어요. 다음 질문은 우체통이나 편지함에서 이어서 쓸 수 있어요",
     coupleHowToTitle: "커플 마을 이용 방법",
     coupleHowToStep1Title: "연인을 마을에 초대하기",
     coupleHowToStep1Desc: "메뉴에서 초대 링크를 보내면 둘만의 마을이 완성돼요. 커플 마을은 2명 전용이에요",
-    coupleHowToStep2Title: "하루에 하나씩 질문에 답하기",
-    coupleHowToStep2Desc: "상대 집 앞 우체통을 누르면 질문지가 열려요. 하루에 하나씩, 상대를 떠올리며 답해 보세요",
+    coupleHowToStep2Title: "질문에 하나씩 답하기",
+    coupleHowToStep2Desc: "상대 집 앞 우체통이나 내 편지함을 누르면 질문지가 열려요. 상대를 떠올리며 하나씩 답해 보세요",
     coupleHowToStep3Title: "마지막엔 편지, 그리고 12월 25일",
     coupleHowToStep3Desc: "질문에 다 답하면 마지막으로 편지를 써요. 답과 편지가 모일수록 트리가 꾸며지고, 12월 25일에 둘의 답을 함께 열어 봐요",
+    coupleHowToStep4Title: "장식을 우리 마음대로 꾸미기",
+    coupleHowToStep4Desc: "트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요. 마을이 50·80·100%가 되면 무늬·꾸미기·마무리도 열려요",
   },
 } satisfies Record<Locale, Messages>;
 
