@@ -58,6 +58,19 @@ export type Messages = {
   customize: string;
   invite: string;
   menu: string;
+  /** 감정표현 (Task 029): 펼치기 버튼 이름과, 동작마다 버튼 이름 (화면 읽기용) */
+  emote: string;
+  emoteNames: { hello: string; like: string; party: string; thanks: string; cold: string; wow: string };
+  /** 함께 인사 (Task 030). {name} 자리에 이름이 들어갑니다 */
+  greetName: string;
+  greetSub: string;
+  greetAccept: string;
+  /** 하이파이브 배너: "하은님 ✋✋ 민준님 하이파이브!" 끝말과, 배너에서 나를 부르는 말 */
+  greetBanner: string;
+  /** 같은 요청에 여럿이 받아 3명·4명이 함께 하이파이브했을 때 */
+  greetBanner3: string;
+  greetBanner4: string;
+  greetMe: string;
   /** 친구에게 쓰는 편지 창 제목. {name} 자리에 이름 */
   writeLetterTitle: string;
   /** 초대 링크 복사 결과 안내 */
@@ -367,6 +380,15 @@ const messages = {
     customize: "着せ替え",
     invite: "招待",
     menu: "メニュー",
+    emote: "リアクション",
+    emoteNames: { hello: "やあ", like: "すき", party: "おめでとう", thanks: "ありがとう", cold: "さむい", wow: "びっくり" },
+    greetName: "{name}さん",
+    greetSub: "ハイタッチしよう！",
+    greetAccept: "ハイタッチ",
+    greetBanner: "ハイタッチ成功！",
+    greetBanner3: "3人でハイタッチ成功！",
+    greetBanner4: "4人でハイタッチ成功！",
+    greetMe: "あなた",
     writeLetterTitle: "{name}さんへ手紙を書く",
     inviteCopied: "招待リンクをコピーしました。グループLINEに貼り付けて送ってください",
     inviteCopyFailed: "コピーに失敗しました。リンクを長押ししてコピーしてください",
@@ -665,6 +687,15 @@ const messages = {
     customize: "꾸미기",
     invite: "초대",
     menu: "메뉴",
+    emote: "감정표현",
+    emoteNames: { hello: "안녕", like: "좋아", party: "축하해", thanks: "고마워", cold: "추워", wow: "놀람" },
+    greetName: "{name}님",
+    greetSub: "하이파이브 해요!",
+    greetAccept: "하이파이브",
+    greetBanner: "하이파이브 성공!",
+    greetBanner3: "셋이서 하이파이브 성공!",
+    greetBanner4: "넷이서 하이파이브 성공!",
+    greetMe: "나",
     writeLetterTitle: "{name}님께 편지 쓰기",
     inviteCopied: "초대 링크를 복사했어요.",
     inviteCopyFailed: "복사하지 못했어요. 링크를 길게 눌러 복사해 주세요",

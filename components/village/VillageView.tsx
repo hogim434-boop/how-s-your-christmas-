@@ -9,6 +9,10 @@ import { useRouter } from "next/navigation";
 import VillageScene from "./VillageScene";
 import { createWalkStore } from "@/lib/village/walkStore";
 import { createRemoteStore } from "@/lib/village/remoteStore";
+import { MY_EMOTE_ID, createEmoteStore } from "@/lib/village/emoteStore";
+import { createGreetStore } from "@/lib/village/greetStore";
+import { HIGHFIVE_NEAR } from "@/lib/village/greet";
+import type { EmoteKind } from "@/lib/village/emotes";
 import { createOnlineStore } from "@/lib/village/onlineStore";
 import { buildObstacles } from "@/lib/village/collision";
 import { PROGRESS_POLL_LIVE_MS, PROGRESS_POLL_MS, spawnPoint } from "@/lib/village/liveProtocol";
@@ -17,6 +21,11 @@ import { ghostId, ghostNames, startGhosts } from "@/lib/dummy/ghosts";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import type { Notice } from "@/lib/auth/next";
 import { NameTagLayer, RemoteNameTagLayer, type NameTagData } from "./NameTag";
+import { EmoteEffectLayer } from "./EmoteEffects";
+import { EmoteWheel } from "./hud/EmoteWheel";
+import { GreetCard } from "./hud/GreetCard";
+import { HighfiveBanner, type HighfiveBannerMessage } from "./hud/HighfiveBanner";
+import { createCharacterScreen } from "@/lib/village/emoteWheel";
 import { MailboxPromptLayer } from "./MailboxPrompt";
 import { approachPoint, type Spot } from "@/lib/village/proximity";
 import { LoadingCover } from "./hud/LoadingCover";
@@ -44,7 +53,8 @@ import { LetterReader } from "@/components/letters/LetterReader";
 import { QuestionSheet } from "@/components/couple/QuestionSheet";
 import { CoupleAnswersView } from "@/components/couple/CoupleAnswersView";
 import { SECONDARY_BUTTON } from "@/components/ui/styles";
-import { answeredCount, type AnswerMap } from "@/lib/couple/questions";
+import { allAnswered, answeredCount, type AnswerMap } from "@/lib/couple/questions";
+import { ChevronRight, NotebookPen } from "lucide-react";
 import { saveAnswer } from "@/lib/couple/store";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
@@ -232,6 +242,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 걸어갈 목표: React 상태가 아니라 작은 보관함에 넣습니다. (11.26 성능)
   // 땅을 누를 때 이 화면 전체가 아니라 캐릭터와 "누른 자리 표시"만 다시 그려집니다 → lib/village/walkStore.ts
   const [walkStore] = useState(createWalkStore);
+  // 감정표현 꽃잎 메뉴 (Task 029-3): 내 캐릭터 머리 위의 😊 배지를 누르면 열립니다
+  const [wheelOpen, setWheelOpen] = useState(false);
+  // 땅 누르기 처리에서 읽으려고 ref에도 둡니다 (매번 함수를 새로 만들지 않게)
+  const wheelOpenRef = useRef(false);
+  useEffect(() => {
+    wheelOpenRef.current = wheelOpen;
+  }, [wheelOpen]);
+  // 내 캐릭터가 화면 어디에 보이는지 (Player.tsx가 매 장면 값만 고침). 머리 위 배지와 꽃잎 메뉴 자리에 씁니다
+  const [characterScreen] = useState(createCharacterScreen);
   const handleGroundPointerDown = useCallback(
     (point: { x: number; z: number }) => {
       // 장식 바꾸기 창이 열려 있을 때 땅을 누르면: 걷지 않고 창만 닫습니다 (바꾸던 것은 취소)
@@ -239,6 +258,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
       if (ornamentOpen.current) {
         setOrnamentDraft(null);
         setOverlay(null);
+        return;
+      }
+      // 감정표현 꽃잎 메뉴가 열려 있을 때도: 걷지 않고 메뉴만 접습니다 (Task 029-3)
+      if (wheelOpenRef.current) {
+        setWheelOpen(false);
         return;
       }
       walkStore.set(point);
@@ -296,6 +320,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const [remoteStore] = useState(createRemoteStore);
   // 접속 중인 주민 목록 (캐릭터를 그리지 않는 9번째 접속자도 포함). 집 이름표의 초록 점에 씁니다
   const [onlineStore] = useState(createOnlineStore);
+  // 감정표현(Task 029): 누가 어떤 감정표현을 하는 중인지. 3D가 직접 읽으므로 눌러도 이 화면 전체는 다시 그려지지 않습니다
+  const [emoteStore] = useState(() => createEmoteStore());
+  // 화면을 떠날 때 말풍선 타이머를 멈춥니다
+  useEffect(() => () => emoteStore.clear(), [emoteStore]);
+  // 함께 인사(Task 030): 지금 떠 있는 인사 요청들. 위쪽 카드만 이 보관함을 읽어 다시 그려집니다
+  const [greetStore] = useState(() => createGreetStore());
+  useEffect(() => () => greetStore.clear(), [greetStore]);
   // 내 캐릭터가 처음 서 있을 자리: 진짜 마을에서는 사람마다 조금씩 다른 자리 (모두 한 점에 겹쳐 서지 않게)
   const myId = realVillage?.residents.find((r) => r.isMe)?.id;
   // 촬영 모드에서는 클립이 정한 자리에 섭니다
@@ -305,6 +336,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 촬영 모드에서는 클립이 정한 수의 가짜 주민이 걸어 다닙니다
   const ghostCount = clip ? (clip.ghosts ?? 0) : options.ghosts;
   const ghostWalk = clip ? true : options.ghostwalk;
+  // ?ghostemote=1: 가짜 주민이 몇 초마다 감정표현 (촬영 모드에서는 하지 않음)
+  const ghostEmote = !clip && options.ghostemote;
   useEffect(() => {
     if (ghostCount <= 0) return;
     return startGhosts({
@@ -313,8 +346,12 @@ export default function VillageView({ id, options, village: realVillage, level, 
       walk: ghostWalk,
       obstacles: buildObstacles(slots),
       boundsRadius: walkRadius(residentTotal),
+      emoteStore: ghostEmote ? emoteStore : undefined,
+      greetStore: ghostEmote ? greetStore : undefined,
+      // ?ghostaccept=2: 내 인사 요청을 가짜 주민 2명이 차례로 받음 (여럿이 하이파이브할 때 확인용)
+      greetAccepts: options.ghostaccept,
     });
-  }, [ghostCount, ghostWalk, remoteStore, slots, residentTotal]);
+  }, [ghostCount, ghostWalk, ghostEmote, options.ghostaccept, emoteStore, greetStore, remoteStore, slots, residentTotal]);
   // 다른 주민 캐릭터의 머리 위 이름표에 쓸 이름 (주민 id → 이름). 가짜 주민의 이름도 함께 넣습니다
   const remoteNames = useMemo(() => {
     const names: Record<string, string> = ghostCount > 0 ? ghostNames(ghostCount) : {};
@@ -496,10 +533,70 @@ export default function VillageView({ id, options, village: realVillage, level, 
     walkStore,
     remoteStore,
     onlineStore,
+    emoteStore,
+    greetStore,
     onUnknownResident: refreshProgress,
     // 다른 주민이 편지를 쓰거나 지웠다는 알림이 오면 진행 숫자를 다시 읽어 트리를 바로 바꿉니다
     onProgressChanged: refreshProgress,
   });
+  // 감정표현 버튼을 눌렀을 때: 내 화면에서 바로 보여 주고, 같은 마을에 접속한 사람들에게 알립니다 (Task 029)
+  // 👋 안녕은 "인사 요청"도 됩니다 (Task 030): 다른 사람들 화면에 [하이파이브] 카드가 뜨고
+  //    내 머리 위에는 손이 떠올라 5초 동안 기다립니다 (누가 받으면 그 손에 상대 손이 날아와 짝!).
+  //    요청 방송을 받은 쪽은 내가 손 흔드는 것도 함께 보므로, 이때는 감정표현 방송을 따로 보내지 않습니다
+  //    (대기 시간은 12.2에 폐기. 손이 떠 있는 5초 동안은 머리 위 배지가 숨어 있어 연달아 보낼 수 없습니다)
+  const playEmote = useCallback(
+    (kind: EmoteKind) => {
+      setWheelOpen(false);
+      if (kind === "hello") {
+        greetStore.request(walkStore.getPos() ?? playerStart ?? { x: 0, z: 0 });
+        emoteStore.play(MY_EMOTE_ID, kind, { greet: true });
+        live.sendGreet();
+        return;
+      }
+      emoteStore.play(MY_EMOTE_ID, kind);
+      live.sendEmote(kind);
+    },
+    [emoteStore, greetStore, live, walkStore, playerStart],
+  );
+  // 카드의 [하이파이브]를 눌렀을 때: 받을 수 있었으면 모두에게 알립니다 (하이파이브 장면은 아래 onHighfive가 띄움)
+  const acceptGreet = useCallback(
+    (from: string) => {
+      const pos = walkStore.getPos() ?? playerStart ?? { x: 0, z: 0 };
+      if (!greetStore.accept(from, pos)) return;
+      // 꽃잎 메뉴가 열려 있었으면 접습니다 (열린 메뉴의 ✕ 배지가 하이파이브 손과 겹치지 않게)
+      setWheelOpen(false);
+      live.sendGreetOk(from);
+    },
+    [greetStore, live, walkStore, playerStart],
+  );
+  // 하이파이브 완료 카드 (12.2 배너 시안 A안): 요청 카드가 있던 자리에 남색 카드로 "하은님 · 나 / 하이파이브 성공!"
+  const [highfiveBanner, setHighfiveBanner] = useState<HighfiveBannerMessage | null>(null);
+  const clearHighfiveBanner = useCallback(() => setHighfiveBanner(null), []);
+  // 배너에 쓸 이름: 나는 "나"(あなた), 다른 사람은 "○○님"(○○さん)
+  const bannerName = useCallback(
+    (id: string) => (id === MY_EMOTE_ID ? t.greetMe : t.greetName.replace("{name}", remoteNames[id] ?? "")),
+    [t.greetMe, t.greetName, remoteNames],
+  );
+  // 하이파이브가 맺어지면 (내 것이든 다른 두 사람의 것이든): 두 사람이 함께 하이파이브,
+  // 가까이 있으면 둘 사이에 🙌 함께 효과, 그리고 누가 누구랑 했는지 완료 카드
+  useEffect(
+    () =>
+      greetStore.onHighfive(({ from, fromPos, by, byPos }) => {
+        emoteStore.play(from, "highfive");
+        emoteStore.play(by, "highfive");
+        if (Math.hypot(fromPos.x - byPos.x, fromPos.z - byPos.z) <= HIGHFIVE_NEAR) {
+          emoteStore.burst((fromPos.x + byPos.x) / 2, (fromPos.z + byPos.z) / 2);
+        }
+        // 같은 요청에 여럿이 받으면(3명·4명) 새 카드로 바꾸지 않고 지금 카드에 이름을 덧붙입니다
+        const request = `${from}-${greetStore.read(from)?.startedAt ?? 0}`;
+        setHighfiveBanner((prev) =>
+          prev && prev.request === request
+            ? { ...prev, names: [...prev.names, bannerName(by)] }
+            : { id: (prev?.id ?? 0) + 1, request, names: [bannerName(from), bannerName(by)] },
+        );
+      }),
+    [greetStore, emoteStore, bannerName],
+  );
   // 다른 앱을 보다가 돌아왔을 때도 진행 숫자를 다시 읽습니다 (그 사이 친구가 쓴 편지·새 주민을 반영)
   const isRealVillage = realVillage !== undefined;
   useEffect(() => {
@@ -841,6 +938,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
     setOverlay(null);
   };
   const overlayOpen = overlay !== null;
+  // 감정표현을 쓸 수 있는 때: 3D가 다 뜬 뒤, 다른 창이 없고 걷는 화면일 때 (트리 전체 보기에서는 내 캐릭터가 작아서 뺌)
+  const emoteReady = entered && !overlayOpen && !isTreeView && !clip;
+  // 쓸 수 없게 되면(창이 열리거나 트리 전체 보기) 꽃잎 메뉴를 접습니다 (그리는 도중에 맞추는 방식)
+  const [seenEmoteReady, setSeenEmoteReady] = useState(emoteReady);
+  if (emoteReady !== seenEmoteReady) {
+    setSeenEmoteReady(emoteReady);
+    if (!emoteReady) setWheelOpen(false);
+  }
+
 
   // 말풍선 버튼 글자. 창이 열려 있거나 트리 전체 보기 중이면 숨깁니다
   const nearResident = nearMailbox ? village.residents.find((r) => r.id === nearMailbox) : undefined;
@@ -916,6 +1022,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onOrnamentPick={handleOrnamentPick}
           walkStore={walkStore}
           remoteStore={remoteStore}
+          emoteStore={emoteStore}
+          characterScreen={characterScreen}
           playerParts={characterParts}
           remoteParts={remoteParts}
           playerStart={playerStart}
@@ -937,6 +1045,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
           <RemoteNameTagLayer store={remoteStore} names={remoteNames} />
         </>
       )}
+
+      {/* 감정표현 효과 (나와 다른 주민의 머리 주변에 터지는 겨울 만화 기호) */}
+      {!clip && <EmoteEffectLayer store={emoteStore} remoteStore={remoteStore} />}
 
       {/* 우체통 가까이 가면 뜨는 "편지 쓰기" 말풍선 버튼 (촬영 모드에서는 클립이 보이라고 할 때만) */}
       {(!clip || clip.prompt) && (
@@ -1030,6 +1141,35 @@ export default function VillageView({ id, options, village: realVillage, level, 
           </div>
         </div>
 
+        {/* 감정표현 (Task 029): 걷는 화면에서 다른 창이 없을 때만 (트리 전체 보기에서는 내 캐릭터가 작아 숨김)
+            내 캐릭터가 멈춰 있으면 머리 위에 작은 😊 배지가 뜨고, 누르면 꽃잎 메뉴가 펼쳐집니다 (12.2: 캐릭터 누르기·왼쪽 아래 버튼은 걷기와 겹쳐 뺌) */}
+        {emoteReady && (
+          <EmoteWheel
+            screen={characterScreen}
+            open={wheelOpen}
+            onToggle={() => setWheelOpen((prev) => !prev)}
+            labels={{ open: t.emote, close: t.close, names: t.emoteNames }}
+            onPick={playEmote}
+          />
+        )}
+        {/* 함께 인사 (Task 030, 12.2 배너 시안 A안 "초대 카드"): 위쪽 가운데에 요청 카드(5초)와 하이파이브 완료 카드(2.6초)를 세로로 쌓습니다.
+            내가 카드의 [하이파이브]를 누르면 요청 카드가 사라지고 같은 자리에 완료 카드가 떠서 "카드가 바뀐 것"처럼 보입니다 */}
+        {emoteReady && (
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+92px)] z-40 flex flex-col items-center gap-2 px-4">
+            <GreetCard
+              store={greetStore}
+              names={remoteNames}
+              labels={{ name: t.greetName, sub: t.greetSub, accept: t.greetAccept }}
+              onAccept={acceptGreet}
+            />
+            <HighfiveBanner
+              message={highfiveBanner}
+              labels={{ two: t.greetBanner, three: t.greetBanner3, four: t.greetBanner4 }}
+              onDone={clearHighfiveBanner}
+            />
+          </div>
+        )}
+
         <BottomBar
           treeView={isTreeView}
           showHint={!overlayOpen && !isTreeView}
@@ -1100,6 +1240,37 @@ export default function VillageView({ id, options, village: realVillage, level, 
         {couple && !locked && (
           <button type="button" onClick={() => setOverlay({ kind: "coupleResults" })} className={`${SECONDARY_BUTTON} mb-3`}>
             {t.coupleResultsOpen}
+          </button>
+        )}
+        {/* 커플 마을 질문지 카드 (12.25 전, 12.1 사용자 요청)
+            질문지 답은 편지가 아니라서 아래 "받은 편지/보낸 편지" 숫자에 들어가지 않습니다.
+            그래서 0으로 보여 헷갈리지 않게, 내가 답한 수를 여기 따로 보여 주고 누르면 다음 질문이 열립니다 */}
+        {couple && locked && partner && (
+          <button
+            type="button"
+            onClick={() => setOverlay({ kind: "couple" })}
+            className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-[#e6e8f0] bg-white p-3.5 text-left transition active:scale-[0.99]"
+          >
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ backgroundColor: `${UI_COLORS.accent}1a`, color: UI_COLORS.accent }}
+            >
+              <NotebookPen className="size-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold" style={{ color: UI_COLORS.navy }}>
+                {t.coupleTitle}
+              </span>
+              <span className="mt-0.5 block text-[13px]" style={{ color: UI_COLORS.muted }}>
+                {/* 질문을 다 답했고 편지를 아직 안 썼으면 편지 쓰기를 알려 줍니다 */}
+                {allAnswered(couple.questions, myAnswers) && !sentTo.includes(partner.id)
+                  ? t.coupleLetterStep.replace("{name}", partner.name)
+                  : t.coupleLetterboxCard
+                      .replace("{done}", String(answeredCount(couple.questions, myAnswers)))
+                      .replace("{total}", String(couple.questions.length))}
+              </span>
+            </span>
+            <ChevronRight className="size-4 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
           </button>
         )}
         <LetterboxPanel
