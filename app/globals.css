@@ -198,6 +198,201 @@
   }
 }
 
+/* 감정표현의 겨울 만화 기호 (components/village/EmoteEffects.tsx, Task 029-2) */
+/* 모두 transform·opacity만 바꿔서, 브라우저가 다시 칠하지 않고 겹쳐 붙이기만 합니다 */
+/* 1) move: 시작 자리에서 (--dx, --dy)만큼 움직이며 사라짐 (하트가 떠오름, 종이 조각이 퍼짐, 눈송이가 내려옴) */
+@keyframes emote-move {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(var(--tilt)) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.15), calc(var(--dy) * 0.15)) rotate(var(--tilt)) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(calc(var(--tilt) + var(--rot))) scale(0.9);
+  }
+}
+
+/* 2) pop: 톡 튀어나와(살짝 넘치게 커졌다가) 잠깐 있다가 위로 떠오르며 사라짐 */
+@keyframes emote-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.3);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.25);
+  }
+  24% {
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+}
+
+/* 3) wave: 톡 튀어나와 좌우로 까딱까딱 (손 흔들기) */
+/* 감정표현 꽃잎 메뉴 (Task 029-3): 머리 위 가운데(--px, --py만큼 떨어진 곳)에서 제자리로 튀어나옴 */
+/*
+ * 함께 인사 (Task 030): "손이 떠올라 기다리다가 → 누가 받으면 손이 하나 더 날아와 짝!"
+ * 4) hold: 인사 요청 동안(5초) 머리 위에 손 하나가 떠올라 살랑살랑 기다림
+ * 5) clap-mine: 이미 들고 있던 내 손. 살짝 뒤로 젖혔다가(힘 모으기) 짝! 하고 앞으로
+ *    (12.2: 손바닥끼리 맞닿는 손으로 바꾸며, 부딪힐 때 너무 겹쳐 보이지 않게 밀어내는 폭을 3px → 1px로 줄임)
+ * 6) clap-other: 상대 손. 옆(--dx)에서 날아와 짝! 하고 맞부딪힘 (24% ≈ 0.36초 = 몸이 뛰어오르는 때)
+ * 7) clap-ring: 짝! 하는 순간 금색 고리가 퍼지며 사라짐
+ */
+@keyframes emote-hold {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) rotate(var(--tilt)) scale(0.4);
+  }
+  5% {
+    opacity: 1;
+    transform: translateY(-3px) rotate(var(--tilt)) scale(1.15);
+  }
+  9% {
+    transform: translateY(0) rotate(var(--tilt)) scale(1);
+  }
+  30% {
+    transform: translateY(-3px) rotate(calc(var(--tilt) - 6deg)) scale(1);
+  }
+  50% {
+    transform: translateY(0) rotate(var(--tilt)) scale(1);
+  }
+  70% {
+    transform: translateY(-3px) rotate(calc(var(--tilt) - 6deg)) scale(1);
+  }
+  93% {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--tilt)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) rotate(var(--tilt)) scale(0.9);
+  }
+}
+
+@keyframes emote-clap-mine {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--tilt)) scale(1);
+  }
+  18% {
+    transform: translate(-4px, 2px) rotate(calc(var(--tilt) - 14deg)) scale(1);
+  }
+  24% {
+    transform: translate(1px, -2px) rotate(calc(var(--tilt) + 4deg)) scale(1.06);
+  }
+  34% {
+    transform: translate(0, 0) rotate(var(--tilt)) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--tilt)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -8px) rotate(var(--tilt)) scale(0.9);
+  }
+}
+
+@keyframes emote-clap-other {
+  0% {
+    opacity: 0;
+    transform: translate(var(--dx), 8px) rotate(calc(var(--tilt) - 30deg)) scale(0.7);
+  }
+  10% {
+    opacity: 1;
+  }
+  24% {
+    transform: translate(-1px, -2px) rotate(calc(var(--tilt) - 4deg)) scale(1.06);
+  }
+  34% {
+    transform: translate(0, 0) rotate(var(--tilt)) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--tilt)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -8px) rotate(var(--tilt)) scale(0.9);
+  }
+}
+
+@keyframes emote-clap-ring {
+  0%,
+  22% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes emote-petal {
+  0% {
+    opacity: 0;
+    transform: translate(var(--px), var(--py)) scale(0.3);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes emote-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.15) rotate(-18deg);
+  }
+  26% {
+    transform: scale(1) rotate(18deg);
+  }
+  40% {
+    transform: rotate(-18deg);
+  }
+  54% {
+    transform: rotate(18deg);
+  }
+  68% {
+    transform: rotate(-8deg);
+  }
+  82% {
+    opacity: 1;
+    transform: rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) rotate(0deg);
+  }
+}
+
 /* 장식 바꾸기 창의 동그란 미리 보기: 모습이 바뀌면 한 번 통 튑니다 (components/village/hud/OrnamentEditSheet.tsx) */
 @keyframes ornament-pop {
   0% {
