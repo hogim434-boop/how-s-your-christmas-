@@ -115,6 +115,10 @@ export type DummyOptions = {
   ghosts: number;
   /** 개발용: true면 가짜 주민이 걸어 다닙니다 */
   ghostwalk: boolean;
+  /** 개발용: true면 가짜 주민이 몇 초마다 감정표현을 합니다 (Task 029 확인용) */
+  ghostemote: boolean;
+  /** 개발용: 내 인사 요청을 반드시 받는 가짜 주민 수 (0~3, Task 030 여럿 하이파이브 확인용). 0이면 절반 확률로 한 명 */
+  ghostaccept: number;
   /** 개발용: true면 화면에 초당 장면 수(FPS)를 보여 줍니다 */
   fps: boolean;
   /** 개발용: true면 다른 주민을 예전 방식(한 명씩 따로 그리기)으로 그립니다. 새 방식(Task 026)과 비교할 때 씁니다 */
@@ -129,7 +133,7 @@ export type DummyOptions = {
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -155,6 +159,8 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     couple: first(params.couple) === "1",
     ghosts: clamp(num(params.ghosts, 0), 0, MAX_GHOSTS),
     ghostwalk: first(params.ghostwalk) === "1",
+    ghostemote: first(params.ghostemote) === "1",
+    ghostaccept: clamp(num(params.ghostaccept, 0), 0, 3),
     fps: first(params.fps) === "1",
     classic: first(params.classic) === "1",
     date: first(params.date) || undefined,
