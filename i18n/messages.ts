@@ -430,7 +430,7 @@ const messages = {
     letterEdited: "手紙を書き直しました",
     letterTooLong: "{max}文字以内で入力してください",
     lettersClosed: "今年のポストの受付は終了しました",
-    letterPaper: "便箋",
+    letterPaper: "デザイン",
     paperPlain: "クリーム",
     paperSnow: "雪",
     paperTree: "ツリー",
