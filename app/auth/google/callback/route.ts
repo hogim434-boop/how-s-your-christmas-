@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
 
     // ③ Supabase 로그인 상태 만들기
     const supabase = await createClient();
-    const userId = await signInGoogleUser(supabase, profile);
+    const userId = await signInGoogleUser(supabase, profile, from.invite);
 
     // ④ 이동
     return done(await destinationAfterLogin(supabase, userId, from));

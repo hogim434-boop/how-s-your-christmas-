@@ -18,28 +18,42 @@ import { kakaoEmail } from "./kakaoUrls";
 import { lineEmail } from "./lineUrls";
 
 /** LINE 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다 */
-export function signInLineUser(supabase: SupabaseClient<Database>, profile: { sub: string; name: string | null }): Promise<string> {
-  return signInExternalUser(supabase, { provider: "line", sub: profile.sub, name: profile.name, email: lineEmail(profile.sub) });
+export function signInLineUser(
+  supabase: SupabaseClient<Database>,
+  profile: { sub: string; name: string | null },
+  inviteCode: string | null,
+): Promise<string> {
+  return signInExternalUser(supabase, { provider: "line", sub: profile.sub, name: profile.name, email: lineEmail(profile.sub) }, inviteCode);
 }
 
 /** 카카오 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다 */
-export function signInKakaoUser(supabase: SupabaseClient<Database>, profile: { id: string; name: string | null }): Promise<string> {
-  return signInExternalUser(supabase, { provider: "kakao", sub: profile.id, name: profile.name, email: kakaoEmail(profile.id) });
+export function signInKakaoUser(
+  supabase: SupabaseClient<Database>,
+  profile: { id: string; name: string | null },
+  inviteCode: string | null,
+): Promise<string> {
+  return signInExternalUser(supabase, { provider: "kakao", sub: profile.id, name: profile.name, email: kakaoEmail(profile.id) }, inviteCode);
 }
 
 /** 구글 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다 (12.1) */
-export function signInGoogleUser(supabase: SupabaseClient<Database>, profile: { sub: string; name: string | null }): Promise<string> {
-  return signInExternalUser(supabase, { provider: "google", sub: profile.sub, name: profile.name, email: googleEmail(profile.sub) });
+export function signInGoogleUser(
+  supabase: SupabaseClient<Database>,
+  profile: { sub: string; name: string | null },
+  inviteCode: string | null,
+): Promise<string> {
+  return signInExternalUser(supabase, { provider: "google", sub: profile.sub, name: profile.name, email: googleEmail(profile.sub) }, inviteCode);
 }
 
 /**
  * LINE·카카오·구글에서 확인된 사용자를 로그인시키고 그 사람의 Supabase 계정 번호를 돌려줍니다.
  * - supabase: 접속한 사람의 쿠키에 연결된 연결(lib/supabase/server.ts). 로그인 상태가 이 쿠키에 저장됩니다
  * - profile.sub: 그 로그인 수단에서의 사용자 번호 / profile.email: 그 번호로 만든 가짜 이메일 주소
+ * - inviteCode: 초대 링크로 들어왔다면 그 초대 코드, 아니면 null. 처음 가입할 때 "가입 경로"로 적어 둡니다 (12.2)
  */
 async function signInExternalUser(
   supabase: SupabaseClient<Database>,
   profile: { provider: AuthProvider; sub: string; name: string | null; email: string },
+  inviteCode: string | null,
 ): Promise<string> {
   const admin = createAdminClient();
   const { email, provider } = profile;
@@ -78,7 +92,7 @@ async function signInExternalUser(
   }
 
   // 2) 사용자 줄 만들기 (이미 있으면 그대로)
-  await ensureUser({ id: userId, provider, providerUserId: profile.sub, name: profile.name });
+  await ensureUser({ id: userId, provider, providerUserId: profile.sub, name: profile.name, inviteCode });
 
   // 3-b) 표를 써서 로그인 상태 만들기 → 쿠키에 저장됩니다
   const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });

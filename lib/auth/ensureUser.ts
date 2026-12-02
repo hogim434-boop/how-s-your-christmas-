@@ -18,11 +18,14 @@ export type EnsureUserInput = {
   providerUserId: string;
   /** 로그인 닉네임 (다듬어서 저장합니다) */
   name: unknown;
+  /** 초대 링크로 들어왔다면 그 초대 코드, 그냥 첫 화면(/)으로 왔다면 null (12.2 가입 경로 기록) */
+  inviteCode: string | null;
 };
 
 /**
  * 사용자 줄이 없으면 만들고, 이미 있으면 그대로 둡니다.
  * - 이름은 "처음 만들 때만" 넣습니다. 다시 로그인해도 덮어쓰지 않습니다 (나중에 이름 고치기가 생겨도 안전하도록)
+ * - 가입 경로(초대 링크 / 첫 화면)도 처음 만들 때만 적힙니다. 나중에 초대 링크로 다시 로그인해도 바뀌지 않습니다
  * - 실패하면 오류를 던집니다 (부른 쪽에서 로그인 실패 안내로 처리)
  */
 export async function ensureUser(input: EnsureUserInput): Promise<void> {
@@ -33,6 +36,8 @@ export async function ensureUser(input: EnsureUserInput): Promise<void> {
       auth_provider: input.provider,
       provider_user_id: input.providerUserId,
       name: normalizeName(input.name),
+      signup_via: input.inviteCode ? "invite" : "direct",
+      signup_invite_code: input.inviteCode,
     },
     // onConflict: 같은 id가 이미 있으면 / ignoreDuplicates: 아무것도 바꾸지 않고 넘어갑니다
     { onConflict: "id", ignoreDuplicates: true },

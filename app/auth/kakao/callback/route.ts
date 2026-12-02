@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     const profile = await fetchKakaoUser(accessToken);
     // ④ Supabase 로그인 상태 만들기
     const supabase = await createClient();
-    const userId = await signInKakaoUser(supabase, profile);
+    const userId = await signInKakaoUser(supabase, profile, from.invite);
     // ⑤ 이동
     return done(await destinationAfterLogin(supabase, userId, from));
   } catch (cause) {
