@@ -45,11 +45,11 @@ interface GaugePanelProps {
   onClose: () => void;
 }
 
-/** 종이 카드의 색 (크림색 종이 + 갈색 잉크) */
+/** 종이 카드의 색 (흰 종이 + 갈색 잉크) */
 export const PAPER = {
-  bg: "#fdf3df",
+  bg: "#ffffff",
   /** 종이에 찍힌 작은 점무늬 */
-  dots: "rgba(176,140,100,0.12)",
+  dots: "rgba(0,0,0,0.05)",
   ink: "#3b2f2a",
   /** 덜 중요한 글자 */
   faded: "#8a7a6a",
