@@ -15,7 +15,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { PART_KEYS, colorField, colorHex } from "@/lib/character/parts";
+import { PART_KEYS, colorField, colorHex, hairColorHex, hairColorOf, hairOf } from "@/lib/character/parts";
 import type { CharacterParts } from "@/types/domain";
 import type { EmotePose } from "@/lib/village/emotes";
 import { markShowThrough } from "./showThrough";
@@ -90,13 +90,15 @@ const TINT = new THREE.Color();
 
 /** 고른 옷에 맞는 조각을 골라 색을 칠하고 한 덩어리로 합칩니다 */
 function buildGeometry(pieces: Piece[], parts: CharacterParts, deepSkin: boolean): THREE.BufferGeometry {
-  const chosen = parts as unknown as Record<string, string>;
+  // 머리는 그 캐릭터에 있는 머리로 맞춥니다 (머리 칸이 없는 예전 값·다른 기기에서 온 값도 머리가 빠지지 않게)
+  const chosen = { ...parts, hair: hairOf(parts) } as unknown as Record<string, string>;
   const list: THREE.BufferGeometry[] = [];
   for (const piece of pieces) {
     if (!piece.when.every(([key, value]) => chosen[key] === value)) continue;
     // 색: "part:top"이면 그 부위에 고른 색, 아니면 조각에 정해진 색
     const part = PART_KEYS.find((p) => piece.color === `part:${p}`);
-    TINT.set(part ? colorHex(chosen[colorField(part)]) : piece.color);
+    if (piece.color === "part:hair") TINT.set(hairColorHex(hairColorOf(parts)));
+    else TINT.set(part ? colorHex(chosen[colorField(part)]) : piece.color);
     if (deepSkin && piece.skin) TINT.multiply(VILLAGE_SKIN);
     const source = piece.geometry;
     const count = source.attributes.position.count;
