@@ -46,7 +46,10 @@ const SHAPES: Record<ShellShape, { heads: number; radius: number; duration: numb
  * 폭죽을 쏘는 자리 7곳 (트리 뒤쪽 = z가 음수). x·height는 터지는 위치, delay·period는 박자입니다.
  * 박자를 서로 어긋나게 해서 하늘에 늘 서너 발이 보입니다.
  */
-const SHELLS: { shape: ShellShape; x: number; height: number; z: number; delay: number; period: number }[] = [
+/** 폭죽 쏘는 자리 하나 (x·z는 터지는 자리, height는 트리 높이 위로 얼마나, delay·period는 박자) */
+export type FireworkShell = { shape: ShellShape; x: number; height: number; z: number; delay: number; period: number };
+
+const SHELLS: FireworkShell[] = [
   { shape: "chrysanthemum", x: -6.2, height: 2.5, z: -5, delay: 0, period: 4.3 },
   { shape: "ring", x: -3.4, height: 7, z: -7, delay: 1.7, period: 4.7 },
   { shape: "willow", x: 0.5, height: 8.5, z: -9, delay: 3.1, period: 5.3 },
@@ -121,7 +124,10 @@ function particle(over: Partial<EmitCallbackSettings>): EmitCallbackSettings {
 }
 
 /** dim = true면 밤 폭죽을 절반 밝기로 그립니다 (12.25 연출 때 앞의 "Merry Christmas" 글자 폭죽이 묻히지 않게) */
-export function VfxFireworks({ dim = false }: { dim?: boolean }) {
+/**
+ * shells: 쏘는 자리 목록을 바꿀 때만 줍니다 (퍼즐 그림 촬영용, components/village/puzzle). 안 주면 마을의 7곳
+ */
+export function VfxFireworks({ dim = false, shells = SHELLS }: { dim?: boolean; shells?: readonly FireworkShell[] }) {
   const night = useNight();
   const intensity = night ? (dim ? 1.0 : 2.0) : 1;
 
@@ -172,13 +178,13 @@ export function VfxFireworks({ dim = false }: { dim?: boolean }) {
     const emit = vfxStore.getState().emit;
     // 화면을 오래 떠났다 돌아왔으면 박자를 새로 잡습니다 (밀린 폭죽이 한꺼번에 터지지 않게)
     if (!launchers.current || now - lastTime.current > 1.5) {
-      launchers.current = SHELLS.slice(0, detail.shells).map((s) => ({ next: now + s.delay, count: 0, rising: null }));
+      launchers.current = shells.slice(0, detail.shells).map((s) => ({ next: now + s.delay, count: 0, rising: null }));
       bursts.current = [];
     }
     lastTime.current = now;
 
     launchers.current.forEach((launcher, index) => {
-      const shell = SHELLS[index];
+      const shell = shells[index];
       const shape = SHAPES[shell.shape];
 
       // ① 쏘아 올리기 시작

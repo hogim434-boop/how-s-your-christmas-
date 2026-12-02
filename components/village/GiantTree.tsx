@@ -61,9 +61,42 @@ function applyTreeGlow(object: THREE.Object3D, night: boolean, lit: boolean) {
 interface GiantTreeProps {
   /** 전구 줄 업그레이드(9단계)가 켜졌는지. 켜지면 트리가 더 밝고 따뜻하게 스스로 빛납니다 */
   lit?: boolean;
+  /**
+   * 퍼즐 그림 촬영용: 색을 주면 트리를 그 색 한 가지로만 칠한 "실루엣"으로 그립니다
+   * (모양만 보이고 무엇이 달렸는지는 안 보이게). 안 주면 마을 그대로
+   */
+  silhouette?: string;
 }
 
-export function GiantTree({ lit = false }: GiantTreeProps) {
+/**
+ * 트리를 한 가지 색으로 칠하는 재질. 잎 그림의 투명한 부분(잎 모양)만 그대로 살려 가장자리 모양은 유지합니다.
+ * 빛은 그대로 받게 해서(MeshStandardMaterial) 가지마다 밝고 어두운 차이가 생겨 입체감이 남습니다.
+ */
+function silhouetteMaterial(original: THREE.MeshStandardMaterial, color: string): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({
+    color,
+    map: original.map,
+    side: THREE.DoubleSide,
+    roughness: 0.85,
+    metalness: 0,
+    // 밤이라 그늘진 쪽이 너무 까맣게 꺼지지 않도록 같은 색으로 살짝 스스로 빛나게 합니다
+    emissive: color,
+    emissiveIntensity: 0.32,
+  });
+  if (original.map) {
+    m.alphaTest = 0.5;
+    // 그림의 색은 버리고 투명도만 씁니다 → 잎 모양은 남고 색은 한 가지
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        "diffuseColor.a *= texture2D( map, vMapUv ).a;",
+      );
+    };
+  }
+  return m;
+}
+
+export function GiantTree({ lit = false, silhouette }: GiantTreeProps) {
   const { scene } = useGLTF(MODEL_URL);
   const night = useNight();
 
@@ -74,6 +107,7 @@ export function GiantTree({ lit = false }: GiantTreeProps) {
       if (!mesh.isMesh) return;
       const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       mesh.material = list.map((original) => {
+        if (silhouette) return silhouetteMaterial(original as THREE.MeshStandardMaterial, silhouette);
         const m = original.clone() as THREE.MeshStandardMaterial;
         // 원본은 "금속 40%"로 되어 있어, 비칠 주변 풍경이 없는 우리 장면에서는 거의 검게 보입니다 → 금속감 끔
         m.metalness = 0;
@@ -104,9 +138,11 @@ export function GiantTree({ lit = false }: GiantTreeProps) {
       if (mesh.material.length === 1) mesh.material = mesh.material[0];
     });
     return copy;
-  }, [scene]);
+  }, [scene, silhouette]);
 
-  useEffect(() => applyTreeGlow(object, night, lit), [object, night, lit]);
+  useEffect(() => {
+    if (!silhouette) applyTreeGlow(object, night, lit);
+  }, [object, night, lit, silhouette]);
 
   return (
     <primitive

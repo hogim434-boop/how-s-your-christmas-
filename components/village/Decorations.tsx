@@ -19,7 +19,7 @@ import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInsta
 import { BULB_COLORS, BulbString, festoonBulbGeometry, stringPoint } from "./BulbString";
 import { InstancedKit, placement } from "./InstancedKit";
 import { NIGHT_GLOW, useNight } from "./nightContext";
-import { VfxFireworks } from "./VfxFireworks";
+import { VfxFireworks, type FireworkShell } from "./VfxFireworks";
 import { softDot } from "./particles";
 import { giftLayout, visibleStages } from "@/lib/decor/decorTable";
 import {
@@ -1061,13 +1061,13 @@ function StarShape() {
 }
 
 /** 트리 꼭대기의 큰 별과 폭죽 (10단계) */
-function StarAndFireworks({ dimFireworks }: { dimFireworks: boolean }) {
+function StarAndFireworks({ dimFireworks, shells, hideStar }: { dimFireworks: boolean; shells?: readonly FireworkShell[]; hideStar: boolean }) {
   return (
     <group>
-      <StarSleeve />
-      <StarShape />
+      {!hideStar && <StarSleeve />}
+      {!hideStar && <StarShape />}
       {/* 폭죽: 트리 뒤쪽 하늘 5곳에서 번갈아 터집니다 (모두 한 덩어리로 그림) */}
-      <VfxFireworks dim={dimFireworks} />
+      <VfxFireworks dim={dimFireworks} shells={shells} />
     </group>
   );
 }
@@ -1152,9 +1152,15 @@ interface DecorationsProps {
   santaFlying?: boolean;
   /** true면 12.25 연출 기간입니다: 글자 폭죽이 잘 보이도록 일반 폭죽을 조금 어둡게 합니다 */
   christmas?: boolean;
+  /** 폭죽 쏘는 자리를 바꿀 때만 줍니다 (퍼즐 그림 촬영용). 안 주면 마을 그대로 */
+  fireworkShells?: readonly FireworkShell[];
+  /** 퍼즐 그림 촬영용: 별·루돌프 썰매·트리 장식(전구 포함)을 빼고 찍을 때만 true. 안 주면 마을 그대로 */
+  hideStar?: boolean;
+  hideTreeDecor?: boolean;
+  hideSantaRudolph?: boolean;
 }
 
-export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlying = false, christmas = false }: DecorationsProps) {
+export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlying = false, christmas = false, fireworkShells, hideStar = false, hideSantaRudolph = false, hideTreeDecor = false }: DecorationsProps) {
   const keys = new Set(visibleStages(level).map((s) => s.key));
   // 단계가 올라간 순간을 기억합니다: 그 구간에 새로 생긴 장식만 등장 연출을 합니다 (reveal.tsx)
   // 💡 화면을 그리는 도중에 "이전 값과 달라졌는지" 비교해 상태를 맞추는 방법입니다 (React가 권하는 방식)
@@ -1183,12 +1189,12 @@ export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlyi
       <RevealSparkles />
       {keys.has("string_lights") && <StringLights />}
       <AmbientProps />
-      <TreeOrnaments ornaments={ornaments} onPick={onOrnamentPick} />
+      {!hideTreeDecor && <TreeOrnaments ornaments={ornaments} onPick={onOrnamentPick} />}
       {keys.has("house_decor") && <HouseDecor slots={slots} />}
-      {keys.has("santa_rudolph") && <SantaRudolph flying={santaFlying} />}
-      {keys.has("tree_lights") && <TreeLights warm={keys.has("tree_lights_upgrade")} />}
-      {keys.has("tree_lights_upgrade") && <TreeTwinkleLights />}
-      {keys.has("star") && <StarAndFireworks dimFireworks={christmas} />}
+      {keys.has("santa_rudolph") && !hideSantaRudolph && <SantaRudolph flying={santaFlying} />}
+      {keys.has("tree_lights") && !hideTreeDecor && <TreeLights warm={keys.has("tree_lights_upgrade")} />}
+      {keys.has("tree_lights_upgrade") && !hideTreeDecor && <TreeTwinkleLights />}
+      {keys.has("star") && <StarAndFireworks dimFireworks={christmas} shells={fireworkShells} hideStar={hideStar} />}
       <Gifts level={level} />
     </group>
     </RevealContext.Provider>
