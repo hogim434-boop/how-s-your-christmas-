@@ -17,6 +17,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PART_KEYS, colorField, colorHex } from "@/lib/character/parts";
 import type { CharacterParts } from "@/types/domain";
+import type { EmotePose } from "@/lib/village/emotes";
 import { markShowThrough } from "./showThrough";
 
 /** 캐릭터 모델 파일 (모든 옷 모양이 들어 있는 묶음) */
@@ -119,16 +120,24 @@ function buildGeometry(pieces: Piece[], parts: CharacterParts, deepSkin: boolean
   return mergeGeometries(list, false) ?? new THREE.BufferGeometry();
 }
 
-// 셰이더(그래픽 장치에서 도는 작은 프로그램)에 끼워 넣는 조각들: 팔다리에 속한 점을 회전축 둘레로 앞뒤로 돌립니다
+// 셰이더(그래픽 장치에서 도는 작은 프로그램)에 끼워 넣는 조각들: 팔다리에 속한 점을 회전축 둘레로 돌립니다
+// - uSwing: 앞뒤로 돌리는 각도 (걷기·감정표현)
+// - uSpread: 옆으로 돌리는 각도 (감정표현의 V자 만세·손 흔들기, Task 029-2). 먼저 앞뒤로 돌린 뒤 옆으로 돌립니다
+//   ⚡ 점마다 회전 계산이 한 번 늘 뿐이라(31명 × 약 8천 점) 그래픽 장치에는 거의 부담이 없습니다
 const SWING_PARS = /* glsl */ `
 attribute vec4 aLimb;
 uniform vec4 uSwing;
+uniform vec4 uSpread;
 `;
 const SWING_NORMAL = /* glsl */ `
 float chibiAngle = aLimb.w < 0.5 ? 0.0 : aLimb.w < 1.5 ? uSwing.x : aLimb.w < 2.5 ? uSwing.y : aLimb.w < 3.5 ? uSwing.z : uSwing.w;
+float chibiSide = aLimb.w < 0.5 ? 0.0 : aLimb.w < 1.5 ? uSpread.x : aLimb.w < 2.5 ? uSpread.y : aLimb.w < 3.5 ? uSpread.z : uSpread.w;
 float chibiCos = cos( chibiAngle );
 float chibiSin = sin( chibiAngle );
-mat3 chibiTurn = mat3( 1.0, 0.0, 0.0, 0.0, chibiCos, chibiSin, 0.0, - chibiSin, chibiCos );
+float chibiSideCos = cos( chibiSide );
+float chibiSideSin = sin( chibiSide );
+mat3 chibiTurn = mat3( chibiSideCos, chibiSideSin, 0.0, - chibiSideSin, chibiSideCos, 0.0, 0.0, 0.0, 1.0 )
+  * mat3( 1.0, 0.0, 0.0, 0.0, chibiCos, chibiSin, 0.0, - chibiSin, chibiCos );
 objectNormal = chibiTurn * objectNormal;
 `;
 const SWING_POSITION = /* glsl */ `
@@ -154,6 +163,8 @@ export type Chibi = {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   /** 팔다리 각도 (왼팔, 오른팔, 왼다리, 오른다리). 그래픽 장치가 매 장면 읽습니다 */
   swing: THREE.Vector4;
+  /** 팔다리를 옆으로 돌리는 각도 (같은 순서). 감정표현에서만 씁니다 (Task 029-2) */
+  spread: THREE.Vector4;
   /** 스스로 밝히는 정도. 그래픽 장치가 매 장면 읽습니다 (setChibiNight로 바꿉니다) */
   glow: { value: number };
   /** 걷는 동작이 얼마나 켜져 있는지 (0 = 서 있음, 1 = 걷는 중). 서서히 바뀝니다 */
@@ -172,6 +183,7 @@ export type Chibi = {
 export function createChibi(scene: THREE.Object3D, parts: CharacterParts, offset = 0, deepSkin = true): Chibi {
   const kit = readKit(scene);
   const swing = new THREE.Vector4();
+  const spread = new THREE.Vector4();
   const glow = { value: 0 };
   // 색은 점마다 칠한 색 × 얼굴 그림 (옷 조각은 그림의 흰 칸을 쓰므로 칠한 색 그대로 나옵니다)
   // side: DoubleSide = 면의 안쪽도 그립니다. 머리카락은 속이 빈 껍데기라서, 이 값이 없으면 앞에서 볼 때
@@ -185,6 +197,7 @@ export function createChibi(scene: THREE.Object3D, parts: CharacterParts, offset
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSwing = { value: swing };
+    shader.uniforms.uSpread = { value: spread };
     shader.uniforms.uGlow = glow;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + GLOW_PARS)
@@ -200,7 +213,7 @@ export function createChibi(scene: THREE.Object3D, parts: CharacterParts, offset
   mesh.scale.setScalar(CHIBI_SCALE);
   // 반투명해진 집 뒤에 있어도 캐릭터는 또렷하게 보이게 합니다 (showThrough.ts)
   markShowThrough(mesh);
-  return { mesh, swing, glow, blend: 0, stride: 0, breath: offset };
+  return { mesh, swing, spread, glow, blend: 0, stride: 0, breath: offset };
 }
 
 /** 낮·밤에 맞춰 캐릭터가 스스로 밝히는 정도를 정합니다 (밤에만 밝힙니다) */
@@ -225,8 +238,10 @@ const BLEND_RATE = 12;
  * 한 장면만큼 팔다리를 움직입니다.
  * - 걷는 중: 팔과 다리를 서로 엇갈려 앞뒤로 흔들고, 걸음마다 몸이 살짝 통통 튑니다
  * - 서 있는 중: 숨 쉬듯 팔을 아주 조금 흔듭니다
+ * - emote(감정표현, Task 029): 주면 그 자세를 위 자세와 섞습니다 (lib/village/emotes.ts의 emotePose)
+ *   💡 걷기 시작하면 감정표현이 자연스럽게 사라집니다: 걷는 정도(blend)만큼 감정표현을 덜 섞기 때문입니다.
  */
-export function animateChibi(chibi: Chibi, delta: number, walking: boolean) {
+export function animateChibi(chibi: Chibi, delta: number, walking: boolean, emote?: EmotePose | null) {
   const dt = Math.min(delta, 0.1);
   chibi.blend += ((walking ? 1 : 0) - chibi.blend) * Math.min(1, dt * BLEND_RATE);
   if (chibi.blend < 0.001) {
@@ -238,7 +253,41 @@ export function animateChibi(chibi: Chibi, delta: number, walking: boolean) {
   chibi.breath += dt;
   const step = Math.sin(chibi.stride) * chibi.blend;
   const sway = Math.sin(chibi.breath * 1.7) * 0.045 * (1 - chibi.blend);
-  chibi.swing.set(-step * ARM_SWING + sway, step * ARM_SWING + sway, step * LEG_SWING, -step * LEG_SWING);
+  let leftArm = -step * ARM_SWING + sway;
+  let rightArm = step * ARM_SWING + sway;
+  let leftLeg = step * LEG_SWING;
+  let rightLeg = -step * LEG_SWING;
   // 걸음마다 통통: 발이 엇갈리는 순간에 가장 높습니다
-  chibi.mesh.position.y = Math.abs(Math.cos(chibi.stride)) * 0.05 * chibi.blend;
+  let lift = Math.abs(Math.cos(chibi.stride)) * 0.05 * chibi.blend;
+  let leftSpread = 0;
+  let rightSpread = 0;
+  let stretch = 0;
+  let bow = 0;
+  let tilt = 0;
+  if (emote) {
+    // 서 있을수록(1 - blend) 감정표현이 또렷하고, 걷기 시작하면 사라집니다
+    const still = 1 - chibi.blend;
+    const w = emote.weight * still;
+    leftArm += (emote.leftArm - leftArm) * w;
+    rightArm += (emote.rightArm - rightArm) * w;
+    leftLeg += (emote.leftLeg - leftLeg) * w;
+    rightLeg += (emote.rightLeg - rightLeg) * w;
+    leftSpread = emote.leftSpread * w;
+    rightSpread = emote.rightSpread * w;
+    bow = emote.bow * w;
+    tilt = emote.sway * w;
+    // 높이·늘어남은 레시피가 시작·끝에 0이 되도록 만들어 두어, 섞지 않고 그대로 씁니다
+    lift += emote.lift * still;
+    stretch = emote.stretch * still;
+  }
+  chibi.swing.set(leftArm, rightArm, leftLeg, rightLeg);
+  // 옆으로 벌리기: 왼팔(+X 쪽)과 오른팔(-X 쪽)은 "바깥쪽"의 회전 방향이 반대라 오른쪽은 부호를 뒤집습니다
+  chibi.spread.set(leftSpread, -rightSpread, 0, 0);
+  chibi.mesh.position.y = lift;
+  // 몸 전체 기울이기 (발을 축으로). 걷는 방향은 캐릭터를 감싼 묶음(group)이 돌리므로 겹치지 않습니다
+  chibi.mesh.rotation.set(bow, 0, tilt);
+  // 찌그러짐·늘어남: 위아래로 늘어난 만큼 옆은 가늘게 해서 부피가 그대로인 것처럼 보이게 합니다
+  const sy = 1 + stretch;
+  const sxz = 1 / Math.sqrt(sy);
+  chibi.mesh.scale.set(CHIBI_SCALE * sxz, CHIBI_SCALE * sy, CHIBI_SCALE * sxz);
 }
