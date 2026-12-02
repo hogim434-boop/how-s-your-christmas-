@@ -64,7 +64,7 @@ describe("emoteStore (감정표현 보관함)", () => {
   it("currentEmotePose: 시작 시각에서 지난 시간으로 자세를 계산한다", () => {
     const store = createEmoteStore(now);
     expect(currentEmotePose(store, "a", clock)).toBeNull();
-    store.play("a", "thanks");
+    store.play("a", "party");
     expect(currentEmotePose(store, "a", clock)!.weight).toBe(0);
     expect(currentEmotePose(store, "a", clock + 800)!.weight).toBe(1);
     // 동작이 끝난 뒤(효과는 아직 남아 있어도)에는 자세 없음

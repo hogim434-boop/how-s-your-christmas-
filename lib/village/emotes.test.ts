@@ -65,17 +65,6 @@ describe("emotePose (감정표현 자세)", () => {
     expect(peak.p.rightSpread).toBeGreaterThan(Math.PI / 2);
   });
 
-  it("고마워: 앞으로 꾸벅 두 번", () => {
-    let bows = 0;
-    let down = false;
-    for (const { p } of samples("thanks")) {
-      const now = p.bow > 0.15;
-      if (now && !down) bows += 1;
-      down = now;
-    }
-    expect(bows).toBe(2);
-  });
-
   it("추워: 몸을 움츠리고(납작) 두 팔로 감싼다(안쪽으로 모음)", () => {
     const p = emotePose("cold", 0.9)!;
     expect(p.stretch).toBeLessThan(0);
@@ -100,7 +89,9 @@ describe("parseEmote (받은 감정표현 방송 확인)", () => {
   });
 
   it("isEmoteKind: 목록에 있는 이름만", () => {
-    expect(isEmoteKind("thanks")).toBe(true);
+    expect(isEmoteKind("party")).toBe(true);
+    // 12.2에 삭제한 🙇 고마워: 예전 화면이 보내도 받지 않습니다
+    expect(isEmoteKind("thanks")).toBe(false);
     expect(isEmoteKind("toString")).toBe(false);
     expect(isEmoteKind(undefined)).toBe(false);
   });

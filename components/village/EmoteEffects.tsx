@@ -88,12 +88,6 @@ const EFFECTS: Record<PoseKind, Particle[]> = {
     { glyph: "", x: 0, y: -8, size: 8, motion: "move", dx: 10, dy: -54, rot: 200, delay: 0.32, color: GOLD },
     { glyph: "party-popper", x: 0, y: -14, size: 18, motion: "pop", delay: 0.35 },
   ],
-  // 🙇 고마워: 꾸벅할 때마다 금색 별이 반짝이며 떠오름
-  thanks: [
-    { glyph: "glowing-star", x: -16, y: 0, size: 15, motion: "move", dx: -4, dy: -20, delay: 0.15 },
-    { glyph: "sparkles", x: 16, y: -6, size: 12, motion: "move", dx: 4, dy: -18, delay: 0.45 },
-    { glyph: "glowing-star", x: 0, y: -18, size: 13, motion: "move", dx: 0, dy: -16, delay: 0.85 },
-  ],
   // 🥶 추워: 눈송이가 하늘하늘 내려옴
   cold: [
     { glyph: "snowflake", x: -18, y: -16, size: 12, motion: "move", dx: -4, dy: 12, rot: 90 },

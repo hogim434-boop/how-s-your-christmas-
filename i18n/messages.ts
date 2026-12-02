@@ -60,7 +60,7 @@ export type Messages = {
   menu: string;
   /** 감정표현 (Task 029): 펼치기 버튼 이름과, 동작마다 버튼 이름 (화면 읽기용) */
   emote: string;
-  emoteNames: { hello: string; like: string; party: string; thanks: string; cold: string; wow: string };
+  emoteNames: { hello: string; like: string; party: string; cold: string; wow: string };
   /** 함께 인사 (Task 030). {name} 자리에 이름이 들어갑니다 */
   greetName: string;
   greetSub: string;
@@ -381,7 +381,7 @@ const messages = {
     invite: "招待",
     menu: "メニュー",
     emote: "リアクション",
-    emoteNames: { hello: "やあ", like: "すき", party: "おめでとう", thanks: "ありがとう", cold: "さむい", wow: "びっくり" },
+    emoteNames: { hello: "やあ", like: "すき", party: "おめでとう", cold: "さむい", wow: "びっくり" },
     greetName: "{name}さん",
     greetSub: "ハイタッチしよう！",
     greetAccept: "ハイタッチ",
@@ -688,7 +688,7 @@ const messages = {
     invite: "초대",
     menu: "메뉴",
     emote: "감정표현",
-    emoteNames: { hello: "안녕", like: "좋아", party: "축하해", thanks: "고마워", cold: "추워", wow: "놀람" },
+    emoteNames: { hello: "안녕", like: "좋아", party: "축하해", cold: "추워", wow: "놀람" },
     greetName: "{name}님",
     greetSub: "하이파이브 해요!",
     greetAccept: "하이파이브",

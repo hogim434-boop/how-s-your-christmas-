@@ -59,13 +59,6 @@ const ICONS: Record<EmoteKind, React.ReactNode> = {
       <circle cx="10" cy="4.5" r="1" fill={GREEN} />
     </g>
   ),
-  // 🙇 고마워: 금색 별 + 작은 별 (꾸벅할 때 효과와 같은 별)
-  thanks: (
-    <g>
-      <path d="M10.5 3.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6L3 11l5.6-1.9z" fill={GOLD} stroke="#c4902a" strokeWidth={1.2} />
-      <path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill={GOLD} />
-    </g>
-  ),
   // 🥶 추워: 파란 눈송이
   cold: (
     <g stroke={ICE} strokeWidth={1.8}>

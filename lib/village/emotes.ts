@@ -19,8 +19,8 @@
 
 /** 내 캐릭터의 감정표현을 담는 칸 이름 (다른 주민은 사용자 번호를 씁니다) */
 export const MY_EMOTE_ID = "me";
-/** 감정표현 종류 (꽃잎 메뉴 순서) */
-export const EMOTE_KINDS = ["hello", "like", "party", "thanks", "cold", "wow"] as const;
+/** 감정표현 종류 (꽃잎 메뉴 순서). 12.2: 🙇 고마워는 사용자 요청으로 삭제 */
+export const EMOTE_KINDS = ["hello", "like", "party", "cold", "wow"] as const;
 export type EmoteKind = (typeof EMOTE_KINDS)[number];
 /**
  * 캐릭터가 할 수 있는 동작 전부 = 메뉴의 감정표현 + 하이파이브(Task 030).
@@ -33,7 +33,6 @@ export const EMOTES: Record<PoseKind, { button: string; duration: number }> = {
   hello: { button: "👋", duration: 1.8 },
   like: { button: "🥰", duration: 1.8 },
   party: { button: "🎉", duration: 1.6 },
-  thanks: { button: "🙇", duration: 1.6 },
   cold: { button: "🥶", duration: 1.8 },
   wow: { button: "❗", duration: 1.3 },
   highfive: { button: "✋", duration: 1.5 },
@@ -121,12 +120,6 @@ export function emotePose(kind: PoseKind, t: number): EmotePose | null {
       p.leftLeg = p.rightLeg = 0.3 * air;
       break;
     }
-    case "thanks":
-      // 🙇 고마워: 손을 몸 옆에 붙이고 앞으로 꾸벅, 두 번 (두 번째는 조금 작게)
-      p.bow = 0.42 * bump(t, 0.1, 0.75) + 0.28 * bump(t, 0.8, 1.35);
-      p.leftArm = p.rightArm = 0.15;
-      p.leftSpread = p.rightSpread = -0.08;
-      break;
     case "cold":
       // 🥶 추워: 몸을 움츠리고(납작) 두 팔로 몸을 감싼 채 부르르 떨기
       p.stretch = -0.07 * weight;
