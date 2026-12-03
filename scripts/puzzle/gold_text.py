@@ -10,6 +10,10 @@
 ③ 아래쪽으로 두께(진한 구리색) ④ 그림자와 은은한 빛 번짐을 겹쳐서 만듭니다.
 
 쓰는 법: python3 scripts/puzzle/gold_text.py 원본.png 결과.png
+        python3 scripts/puzzle/gold_text.py 원본.png 결과.png --wide
+  --wide: "classic" 트리 그림용(12.2). 물음표·별빛 없이, 화면 위쪽을 가로지르는 큰 두 줄 글씨만 얹습니다
+          (칸 나누기 선을 넘어도 되는 한 장짜리 그림용)
+  --story: --wide와 같은 글씨를 인스타 스토리 그림(2160×3840, shoot.cjs --story)에 얹습니다
 (numpy 없이 Pillow만 씁니다)
 """
 import sys
@@ -160,6 +164,80 @@ def tight(layer: Image.Image) -> Image.Image:
     return layer.crop(layer.getbbox())
 
 
+# --wide 모드: 두 줄의 세로 위치(가운데)와 한 줄의 최대 폭. 아랫줄이 트리 꼭대기 별(약 y=740) 위에서 끝나게
+WIDE_LINE_Y = (400, 680)
+# 줄마다 가운데가 양 끝보다 위로 올라가는 높이(픽셀). 참고 그림처럼 윗줄을 조금 더 휘게
+WIDE_ARCH = (200, 150)
+WIDE_MAX_W = 2350
+
+
+def sparkles(base: Image.Image, spots):
+    """작은 4갈래 반짝이를 (x, y, 크기) 자리마다 얹습니다"""
+    for x, y, r in spots:
+        spark = Image.new("L", (r * 4, r * 4), 0)
+        d = ImageDraw.Draw(spark)
+        c = r * 2
+        d.polygon([(c, c - r), (c + r * 0.12, c), (c, c + r), (c - r * 0.12, c)], fill=255)
+        d.polygon([(c - r, c), (c, c - r * 0.12), (c + r, c), (c, c + r * 0.12)], fill=255)
+        spark = spark.filter(ImageFilter.GaussianBlur(2))
+        glow = spark.filter(ImageFilter.GaussianBlur(r * 0.4))
+        sl = Image.new("RGBA", spark.size, (255, 236, 190, 0))
+        sl.putalpha(ImageChops.lighter(spark, glow.point(lambda v: min(255, v * 2))))
+        place(base, sl, x, y)
+
+
+def arch(layer: Image.Image, lift: int, step: int = 3) -> Image.Image:
+    """글씨 줄을 무지개처럼 가운데가 위로 휘게 합니다 (lift = 가운데가 양 끝보다 올라가는 높이, 픽셀).
+    세로 띠(step 픽셀 폭)로 잘라, 가운데에 가까운 띠일수록 위로 올려 붙입니다.
+    올리는 양은 포물선 lift × (1 - x²)  (x: 가운데 0, 양 끝 ±1)"""
+    w, h = layer.size
+    bbox = layer.getbbox()
+    left, right = bbox[0], bbox[2]
+    half = (right - left) / 2
+    center = (left + right) / 2
+    out = Image.new("RGBA", (w, h + lift), (0, 0, 0, 0))
+    for x0 in range(0, w, step):
+        k = min(1.0, abs(x0 + step / 2 - center) / half)
+        dy = round(lift * (1 - k * k))
+        strip = layer.crop((x0, 0, min(w, x0 + step), h))
+        out.alpha_composite(strip, (x0, lift - dy))
+    return out
+
+
+# --story 모드(인스타 스토리 2160×3840): 두 줄 양 끝의 세로 위치와 휘는 높이.
+# 스토리는 맨 위에 프로필 줄이 겹치므로 글씨를 화면 위 끝에서 조금 내려 둡니다 (가운데가 위 약 12% 아래에 오게)
+STORY_LINE_Y = (760, 1010)
+STORY_ARCH = (150, 115)
+# 스토리는 화면을 꽉 채워 보므로 글씨를 퍼즐 그림보다 크게 (화면 폭의 약 85%)
+STORY_MAX_W = 1850
+
+
+def main_wide(src: str, dst: str, story: bool = False):
+    """화면 위쪽에 크게: "How's Your" / "Christmas?" (참고 그림처럼 위로 휘어진 금색 입체 필기체)
+    story=True면 스토리 그림(2160×3840)에 맞춰 크기를 줄이고 자리를 바꿉니다"""
+    base = Image.open(src).convert("RGBA")
+    assert base.size == ((2160, 3840) if story else (W, H)), base.size
+    # 퍼즐 그림(폭 3240) 기준 값들을 그림 폭에 맞춰 줄입니다 (스토리는 2/3배)
+    f = base.width / W
+    line_y, lifts = (STORY_LINE_Y, STORY_ARCH) if story else (WIDE_LINE_Y, WIDE_ARCH)
+    lines = ("How's Your", "Christmas?")
+    max_w = STORY_MAX_W if story else WIDE_MAX_W
+    size = min(fit_size(t, max_w, 900) for t in lines)
+    for text, cy, lift in zip(lines, line_y, lifts):
+        # 글씨가 커진 만큼 굵게 만드는 정도·두께도 키웁니다
+        m = text_mask(text, size, pad=round(260 * f)).filter(ImageFilter.MaxFilter(17 if f > 0.8 else 11))
+        # 빛 번짐과 금색 글씨를 한 장에 겹친 뒤, 통째로 아치 모양으로 휩니다
+        line = glow_layer(m, 70 * f, 0.45)
+        line.alpha_composite(gold_layer(m, round(30 * f)))
+        # 휘면 그림이 lift만큼 위로 길어지므로, 양 끝 높이가 cy에 오도록 그만큼 올려 놓습니다
+        place(base, arch(line, lift), base.width // 2, cy - lift // 2)
+    # 글씨 둘레의 작은 반짝이 (참고 그림의 반짝이처럼). 글씨가 내려간 만큼 같이 내립니다
+    dy = line_y[0] - WIDE_LINE_Y[0] * f
+    spots = ((330, 170, 70), (2930, 150, 60), (200, 520, 55), (3050, 480, 75), (1650, 60, 45), (2700, 820, 40))
+    sparkles(base, [(round(x * f), round(y * f + dy), round(r * f)) for x, y, r in spots])
+    base.convert("RGB").save(dst)
+    print("saved", dst)
+
 def main(src: str, dst: str):
     base = Image.open(src).convert("RGBA")
     assert base.size == (W, H), base.size
@@ -185,4 +263,9 @@ def main(src: str, dst: str):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    if "--story" in sys.argv[3:]:
+        main_wide(sys.argv[1], sys.argv[2], story=True)
+    elif "--wide" in sys.argv[3:]:
+        main_wide(sys.argv[1], sys.argv[2])
+    else:
+        main(sys.argv[1], sys.argv[2])

@@ -66,6 +66,8 @@ interface GiantTreeProps {
    * (모양만 보이고 무엇이 달렸는지는 안 보이게). 안 주면 마을 그대로
    */
   silhouette?: string;
+  /** 퍼즐 그림 촬영용: 트리 색에 곱할 색 (예: "#7a9a80"이면 더 짙고 차분한 초록). 안 주면 마을 그대로 */
+  tint?: string;
 }
 
 /**
@@ -96,7 +98,7 @@ function silhouetteMaterial(original: THREE.MeshStandardMaterial, color: string)
   return m;
 }
 
-export function GiantTree({ lit = false, silhouette }: GiantTreeProps) {
+export function GiantTree({ lit = false, silhouette, tint }: GiantTreeProps) {
   const { scene } = useGLTF(MODEL_URL);
   const night = useNight();
 
@@ -111,6 +113,8 @@ export function GiantTree({ lit = false, silhouette }: GiantTreeProps) {
         const m = original.clone() as THREE.MeshStandardMaterial;
         // 원본은 "금속 40%"로 되어 있어, 비칠 주변 풍경이 없는 우리 장면에서는 거의 검게 보입니다 → 금속감 끔
         m.metalness = 0;
+        // 색을 곱하면 밤에 스스로 빛나는 색(자기 색 × 따뜻한 빛)도 함께 짙어집니다
+        if (tint) m.color.multiply(new THREE.Color(tint));
         // 잎은 색을 "꼭짓점마다 칠한 색"으로 담고 있습니다. 밤에 스스로 빛날 때도 그 초록색으로 빛나도록
         // 그리는 프로그램(셰이더)에 한 줄을 끼워 넣습니다: 빛나는 색 × 꼭짓점 색
         if (m.vertexColors) {
@@ -138,7 +142,7 @@ export function GiantTree({ lit = false, silhouette }: GiantTreeProps) {
       if (mesh.material.length === 1) mesh.material = mesh.material[0];
     });
     return copy;
-  }, [scene, silhouette]);
+  }, [scene, silhouette, tint]);
 
   useEffect(() => {
     if (!silhouette) applyTreeGlow(object, night, lit);

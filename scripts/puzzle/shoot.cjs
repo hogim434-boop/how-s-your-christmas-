@@ -20,6 +20,8 @@
 //    박자를 계속 새로 잡아 터지지 않습니다. 그래서 시간을 1/30초씩 직접 넘기며 그립니다.
 //    무작위 값도 고정되므로 같은 시각을 주면 같은 그림이 나옵니다.
 //   --cut 파일.png   이미 찍은 큰 그림을 9조각으로 자르기만 합니다 (브라우저를 열지 않음)
+//   --story          인스타 스토리용 9:16 (810×1440 화면 × 8/3배 = 2160×3840, 자르지 않음)
+//                    화면이 세로로 길어지므로 카메라 시야(fov)를 넓혀 양옆이 잘리지 않게 합니다 (아래 STORY_FOV)
 
 const path = require("path");
 const fs = require("fs");
@@ -33,10 +35,14 @@ const flag = (name, fallback) => {
   return i >= 0 ? argv[i + 1] : fallback;
 };
 const preview = argv.includes("--preview");
+const story = argv.includes("--story");
+/** 스토리 화면의 세로 시야각: 3:4 화면(시야 32도)과 가로로 보이는 폭이 같아지는 값 */
+const STORY_FOV = 41.8;
+const VIEW = story ? { width: 810, height: 1440 } : { width: 810, height: 1080 };
 const base = flag("base", "http://localhost:3010");
 const query = flag("query", "");
 const out = flag("out", path.join(os.homedir(), "Pictures/hyc-puzzle"));
-const SCALE = preview ? 1 : 4;
+const SCALE = preview ? 1 : story ? 8 / 3 : 4;
 const times = flag("at", "6").split(",").map(Number).sort((a, b) => a - b);
 const FPS = 30;
 const cutOnly = flag("cut", "");
@@ -88,11 +94,12 @@ for item in sys.argv[3:]:
     args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
   });
   try {
-    const context = await browser.newContext({ viewport: { width: 810, height: 1080 }, deviceScaleFactor: SCALE });
+    const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE });
     const page = await context.newPage();
     await page.addInitScript({ path: path.join(__dirname, "../trailer/time-shim.js") });
     page.on("pageerror", (e) => console.log(`  [화면 오류] ${e.message.slice(0, 200)}`));
-    await page.goto(`${base}/dev/puzzle${query ? `?${query}` : ""}`, { waitUntil: "load" });
+    const q = [query, story && !/fov=/.test(query) ? `fov=${STORY_FOV}` : ""].filter(Boolean).join("&");
+    await page.goto(`${base}/dev/puzzle${q ? `?${q}` : ""}`, { waitUntil: "load" });
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await page.waitForFunction(() => window.__puzzleReady === true, null, { timeout: 180000 });
     // 시계를 멈추고, 찍을 시각마다 1/30초씩 넘겨 가며 그립니다
@@ -106,7 +113,7 @@ for item in sys.argv[3:]:
         if (frame % FPS === 0) process.stdout.write(`\r  ${(frame / FPS).toFixed(0)}초`);
       }
       await page.evaluate(() => window.__vt.realWait(30));
-      const name = preview ? "preview.png" : times.length > 1 ? `candidate_${at.toFixed(1)}s.png` : "big_3240x4320.png";
+      const name = preview ? "preview.png" : times.length > 1 ? `candidate_${at.toFixed(1)}s.png` : story ? "story_2160x3840.png" : "big_3240x4320.png";
       big = path.join(out, name);
       await page.screenshot({ path: big, type: "png" });
       console.log(`\r✓ ${big}`);
@@ -114,7 +121,7 @@ for item in sys.argv[3:]:
     // 후보가 여러 장이면 고른 뒤 --cut 으로 자릅니다
     if (times.length > 1) return;
     console.log(`✓ ${big}`);
-    if (!preview) cut(big);
+    if (!preview && !story) cut(big);
   } finally {
     await browser.close();
   }

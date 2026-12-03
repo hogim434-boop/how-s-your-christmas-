@@ -18,7 +18,7 @@ import { Lamps } from "../Lamps";
 import { Ground } from "../Ground";
 import { Fence } from "../Fence";
 import { Forest } from "../Forest";
-import { Decorations } from "../Decorations";
+import { Decorations, sparkle } from "../Decorations";
 import type { FireworkShell } from "../VfxFireworks";
 import { NightAtmosphere } from "../NightAtmosphere";
 import { ShadowFlags } from "../ShadowFlags";
@@ -33,6 +33,7 @@ import { createTerrain } from "@/lib/village/terrain";
 import { treeOrnaments } from "@/lib/decor/treeOrnaments";
 import { SKY_THEMES, VILLAGE_COLORS } from "@/lib/village/theme";
 import type { CharacterParts } from "@/types/domain";
+import { TREE_HEIGHT } from "@/lib/village/layout";
 
 /** 집이 놓인 원의 반지름 (울타리·숲 위치 계산용. 실제 마을의 가장 작은 마을과 같은 값) */
 const VILLAGE_RADIUS = 15;
@@ -72,6 +73,8 @@ const PUZZLE_SHELLS: FireworkShell[] = [
  */
 /** 트리 실루엣 색 (밤하늘·숲과 구분되는 차분한 초록 한 가지) */
 const TREE_SILHOUETTE = "#2f6b47";
+/** classic 트리 색에 곱하는 색: 밝은 연두 → 짙고 차분한 초록 (참고 그림처럼) */
+const CLASSIC_TREE_TINT = "#5a7a62";
 
 /** 캐릭터 한 명의 자리·옷·자세 */
 type Pose = {
@@ -215,6 +218,67 @@ function WindowGlows({ slot: s }: { slot: HouseSlot }) {
   );
 }
 
+/** 별 둘레의 작은 반짝이 자리 (별 기준 좌표, 크기). 위·옆으로 흩어 놓아 반짝반짝한 느낌을 냅니다 */
+const STAR_TWINKLES: [number, number, number][] = [
+  [-1.5, 0.9, 0.9],
+  [1.4, 1.2, 1.1],
+  [-1.1, -0.7, 0.6],
+  [1.3, -0.5, 0.7],
+  [0.25, 1.9, 0.8],
+];
+
+/**
+ * "classic" 그림용 트리 꼭대기의 작은 금색 별 (뾰족한 끝 5개).
+ * 마을의 큰 별(빛살이 긴 4갈래 별) 대신, 참고 그림처럼 단정한 오각별을 꽂습니다.
+ * 진짜 조명 없이 스스로 빛나는 색(emissive)과 뒤쪽의 둥근 빛 번짐 그림으로만 빛나 보이게 합니다.
+ */
+function GoldStarTopper() {
+  const geometry = useMemo(() => {
+    // 별 테두리: 바깥 끝 5개와 안쪽 골짜기 5개를 번갈아 잇습니다 (맨 위 끝부터)
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const angle = Math.PI / 2 + (i / 10) * Math.PI * 2;
+      const r = i % 2 === 0 ? 1 : 0.45;
+      const [x, y] = [Math.cos(angle) * r, Math.sin(angle) * r];
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    // 앞뒤로 두께를 주고 모서리를 비스듬히 깎아(bevel) 입체 금속처럼 보이게
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 2 });
+    g.center();
+    return g;
+  }, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <group position={[0, TREE_HEIGHT + 0.95, 0]}>
+      {/* 둥근 빛 번짐 */}
+      {/* 연한 노란 빛 번짐. 너무 진하면 별의 뾰족한 끝이 묻혀 별 모양이 흐려지므로 옅게 둡니다 */}
+      <sprite scale={3.2}>
+        <spriteMaterial map={softDot()} color="#ffd93b" transparent opacity={0.16} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </sprite>
+      {/* 큰 십자 빛살(✦) + 45도 돌린 작은 빛살 → 8갈래로 반짝여 보입니다.
+          별 몸통 뒤에 두어(z 음수) 금색 몸통이 하얗게 바래지 않게 합니다 */}
+      <sprite scale={5.2} position={[0, 0, -0.4]}>
+        <spriteMaterial map={sparkle()} color="#fff3c8" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </sprite>
+      <sprite scale={3.2} position={[0, 0, -0.4]}>
+        <spriteMaterial map={sparkle()} rotation={Math.PI / 4} color="#ffe39a" transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </sprite>
+      <mesh geometry={geometry} scale={0.95}>
+        {/* 밝은 노란색 + 강하게 스스로 빛남. toneMapped={false}: 화면 색 보정이 밝은 노랑을 누렇게 누르지 않게 */}
+        <meshStandardMaterial color="#ffe45c" emissive="#ffd21f" emissiveIntensity={1.15} roughness={0.25} metalness={0} flatShading toneMapped={false} />
+      </mesh>
+      {/* 둘레의 작은 반짝이들 */}
+      {STAR_TWINKLES.map(([x, y, size], i) => (
+        <sprite key={i} position={[x, y, 0.4]} scale={size}>
+          <spriteMaterial map={sparkle()} color="#fff6dc" transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        </sprite>
+      ))}
+    </group>
+  );
+}
+
 /** 카메라 자리: 주소 뒤 ?cam=x,y,z&look=x,y,z&fov=n 으로 바꿔 볼 수 있습니다 (구도 맞추기용) */
 export type PuzzleCamera = { position: [number, number, number]; look: [number, number, number]; fov: number };
 
@@ -242,7 +306,15 @@ function ReadyFlag() {
   return null;
 }
 
-export default function PuzzleScene({ cam, grid }: { cam: PuzzleCamera; grid: boolean }) {
+/**
+ * 트리 모양 고르기 (주소 뒤 ?tree=...)
+ *  - silhouette(기본): 한 가지 색 실루엣 트리 + 그 위에 얹는 "?" (궁금증 유발 그림)
+ *  - classic: 장식 없이 짙은 초록 트리 + 따뜻한 금빛 전구 줄 + 작은 금색 오각별 (참고 그림 느낌, 12.2)
+ */
+export type PuzzleTree = "silhouette" | "classic";
+
+export default function PuzzleScene({ cam, grid, tree = "silhouette" }: { cam: PuzzleCamera; grid: boolean; tree?: PuzzleTree }) {
+  const classic = tree === "classic";
   const fence = VILLAGE_RADIUS + FENCE_MARGIN;
   const detailRadius = fence + 30;
   const terrain = useMemo(() => createTerrain(SLOTS, fence, detailRadius), [fence, detailRadius]);
@@ -274,7 +346,8 @@ export default function PuzzleScene({ cam, grid }: { cam: PuzzleCamera; grid: bo
               <Ground radius={VILLAGE_RADIUS + 80} detailRadius={detailRadius} terrain={terrain} />
               {/* 트리는 모양(실루엣)만 한 가지 색으로 보이고, 장식(오너먼트·전구·별)은 모두 뺍니다.
                   "?"는 촬영 뒤 그림 위에 얹습니다 (scripts/puzzle/gold_text.py) — 얼굴 대신 물음표를 넣은 프로필 그림처럼 */}
-              <GiantTree silhouette={TREE_SILHOUETTE} />
+              {classic ? <GiantTree tint={CLASSIC_TREE_TINT} /> : <GiantTree silhouette={TREE_SILHOUETTE} />}
+              {classic && <GoldStarTopper />}
               <Lamps />
               <Fence radius={fence} />
               <Forest villageRadius={fence} heightAt={terrain.heightAt} />
@@ -294,7 +367,13 @@ export default function PuzzleScene({ cam, grid }: { cam: PuzzleCamera; grid: bo
                 </group>
               ))}
               <MailboxWreaths slots={[SLOTS[0]]} />
-              <Decorations level={10} slots={SLOTS} ornaments={ornaments} fireworkShells={PUZZLE_SHELLS} hideStar hideSantaRudolph hideTreeDecor />
+              <Decorations level={10} slots={SLOTS} ornaments={ornaments} fireworkShells={PUZZLE_SHELLS}
+                hideStar
+                // classic: 오너먼트·전구 줄은 빼고 꼬마 불빛만 드문드문, 루돌프 썰매는 둡니다
+                hideSantaRudolph={!classic}
+                hideTreeDecor={!classic}
+                sparseTreeLights={classic}
+              />
               <ChimneySmoke slots={SLOTS} sky="night" />
               {POSES.map((p, i) => (
                 <PosedChibi key={i} pose={p} />

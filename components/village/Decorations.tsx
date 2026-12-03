@@ -719,6 +719,8 @@ function TreeLights({ warm }: { warm: boolean }) {
 
 /** 꼬마 불빛 수 (휴대폰은 적게), 점 크기 */
 const TWINKLE = { count: 1500, liteCount: 850, size: 0.62 };
+/** 퍼즐 그림용 드문드문 불빛: 개수는 적게, 하나하나는 조금 크게 */
+const SPARSE_TWINKLE = { count: 180, size: 1.0 };
 
 /** 꼬마 불빛의 자리를 정합니다. 항상 같은 자리가 나오도록 정해진 규칙의 무작위 수를 씁니다 */
 function buildTwinkleGeometry(count: number): THREE.BufferGeometry {
@@ -792,19 +794,22 @@ function updateTwinkle(material: THREE.ShaderMaterial, time: number, scale: numb
   material.uniforms.uScale.value = scale;
 }
 
-function TreeTwinkleLights() {
+function TreeTwinkleLights({ sparse = false }: { sparse?: boolean }) {
   const material = useRef<THREE.ShaderMaterial>(null);
   const night = useNight();
+  const size = sparse ? SPARSE_TWINKLE.size : TWINKLE.size;
   const geometry = useMemo(
     () =>
-      buildTwinkleGeometry(window.matchMedia("(pointer: coarse)").matches ? TWINKLE.liteCount : TWINKLE.count),
-    [],
+      buildTwinkleGeometry(
+        sparse ? SPARSE_TWINKLE.count : window.matchMedia("(pointer: coarse)").matches ? TWINKLE.liteCount : TWINKLE.count,
+      ),
+    [sparse],
   );
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
       uScale: { value: 400 },
-      uSize: { value: TWINKLE.size },
+      uSize: { value: size },
       uColor: { value: new THREE.Color("#ffd27a") },
       uIntensity: { value: 1 },
       uDay: { value: 0 },
@@ -831,7 +836,7 @@ function TreeTwinkleLights() {
           uniforms={uniforms}
           uniforms-uIntensity-value={night ? 3.2 : 1.1}
           uniforms-uDay-value={night ? 0 : 1}
-          uniforms-uSize-value={night ? TWINKLE.size : TWINKLE.size * 0.62}
+          uniforms-uSize-value={night ? size : size * 0.62}
           transparent
           depthWrite={false}
           // 밤: 빛을 더해서 겹칠수록 밝게 / 아침: 밝은 배경에 묻히지 않게 색을 그대로 얹기
@@ -896,9 +901,9 @@ function createStarGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** 십자 모양으로 뻗는 빛살 그림 (별이 반짝일 때의 ✦ 모양). 한 번만 만들어 둡니다 */
+/** 십자 모양으로 뻗는 빛살 그림 (별이 반짝일 때의 ✦ 모양). 한 번만 만들어 둡니다. 퍼즐 그림의 작은 금별도 같이 씁니다 */
 let sparkleTexture: THREE.CanvasTexture | null = null;
-function sparkle() {
+export function sparkle() {
   if (sparkleTexture) return sparkleTexture;
   const size = 128;
   const canvas = document.createElement("canvas");
@@ -1165,10 +1170,12 @@ interface DecorationsProps {
   /** 퍼즐 그림 촬영용: 별·루돌프 썰매·트리 장식(전구 포함)을 빼고 찍을 때만 true. 안 주면 마을 그대로 */
   hideStar?: boolean;
   hideTreeDecor?: boolean;
+  /** 퍼즐 그림 촬영용: 오너먼트·전구 줄을 빼고 꼬마 불빛만 드문드문 달 때 true (장식 없이 불빛만 흩어진 트리) */
+  sparseTreeLights?: boolean;
   hideSantaRudolph?: boolean;
 }
 
-export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlying = false, christmas = false, fireworkShells, hideStar = false, hideSantaRudolph = false, hideTreeDecor = false }: DecorationsProps) {
+export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlying = false, christmas = false, fireworkShells, hideStar = false, hideSantaRudolph = false, hideTreeDecor = false, sparseTreeLights = false }: DecorationsProps) {
   const keys = new Set(visibleStages(level).map((s) => s.key));
   // 단계가 올라간 순간을 기억합니다: 그 구간에 새로 생긴 장식만 등장 연출을 합니다 (reveal.tsx)
   // 💡 화면을 그리는 도중에 "이전 값과 달라졌는지" 비교해 상태를 맞추는 방법입니다 (React가 권하는 방식)
@@ -1197,11 +1204,11 @@ export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlyi
       <RevealSparkles />
       {keys.has("string_lights") && <StringLights />}
       <AmbientProps />
-      {!hideTreeDecor && <TreeOrnaments ornaments={ornaments} onPick={onOrnamentPick} />}
+      {!hideTreeDecor && !sparseTreeLights && <TreeOrnaments ornaments={ornaments} onPick={onOrnamentPick} />}
       {keys.has("house_decor") && <HouseDecor slots={slots} />}
       {keys.has("santa_rudolph") && !hideSantaRudolph && <SantaRudolph flying={santaFlying} />}
-      {keys.has("tree_lights") && !hideTreeDecor && <TreeLights warm={keys.has("tree_lights_upgrade")} />}
-      {keys.has("tree_lights_upgrade") && !hideTreeDecor && <TreeTwinkleLights />}
+      {keys.has("tree_lights") && !hideTreeDecor && !sparseTreeLights && <TreeLights warm={keys.has("tree_lights_upgrade")} />}
+      {keys.has("tree_lights_upgrade") && !hideTreeDecor && <TreeTwinkleLights sparse={sparseTreeLights} />}
       {keys.has("star") && <StarAndFireworks dimFireworks={christmas} shells={fireworkShells} hideStar={hideStar} />}
       <Gifts level={level} />
     </group>
