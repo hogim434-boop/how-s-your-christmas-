@@ -3,14 +3,14 @@
 // 편지 쓰기 창 안의 내용입니다. (F004 편지 보내기, F006 편지 수정)
 // 11.26 사용자 요청으로 크게 키웠습니다:
 //  - 화면을 거의 다 채우는 "큰 편지지" (줄이 그어진 종이, 위에 ○○님께, 아래에 △△ 드림)
-//  - 편지지 고르기 (4종. 받는 사람도 같은 편지지로 봅니다)
+//  - 편지지 고르기 (5종, 12.3 디자인 교체. 받는 사람도 같은 편지지로 봅니다)
 //  - 임시 저장: 쓰는 동안 계속 기억해 두어, 창을 닫아도 다시 열면 이어서 쓸 수 있습니다
 //  - 보내기 연출: 편지지가 접혀 봉투가 되고, 아래 우체통 쪽으로 쏙 들어갑니다
 //
 // 이 부품은 "보내기를 누르면 onSubmit(글, 편지지)을 부른다"까지만 합니다.
 // 실제로 어디에 저장하는지는 모릅니다 → 나중에 진짜 서버로 바꿔도 이 파일은 그대로 둘 수 있습니다.
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
 import { Check, Lock, RotateCcw, Send } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
@@ -18,6 +18,7 @@ import { draftFor, type LetterDraft } from "@/lib/letters/drafts";
 import { PAPER_KEYS, type PaperKey } from "@/lib/letters/papers";
 import { LETTER_MAX_LENGTH, letterLength, validateLetter } from "@/lib/letters/rules";
 import { UI_COLORS } from "@/lib/village/theme";
+import { PaperDecor } from "./PaperDecor";
 import { PAPER_LOOK } from "./paperLook";
 
 interface LetterFormProps {
@@ -86,9 +87,10 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
   const canSend = check === "ok" && !unchanged && !sending;
 
   const paperNames: Record<PaperKey, string> = {
-    plain: t.paperPlain,
-    snow: t.paperSnow,
     tree: t.paperTree,
+    plain: t.paperPlain,
+    knit: t.paperKnit,
+    snow: t.paperSnow,
     candy: t.paperCandy,
   };
 
@@ -132,17 +134,18 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         // 보내기를 누르면 편지지가 작게 접히며 사라집니다 (letter-fold는 app/globals.css에 있는 움직임 이름)
         // ⚠️ 움직임은 style이 아니라 클래스로 걸어야 합니다. 클래스에서 쓰이지 않는 움직임은 CSS에서 빠져 버립니다
         className={
-          "relative flex min-h-48 flex-1 flex-col overflow-hidden rounded-[20px] border border-black/5 px-5 pb-3 pt-5 shadow-[0_2px_12px_rgba(20,26,54,0.08)] " +
+          "relative flex min-h-56 flex-1 flex-col overflow-hidden rounded-[20px] border border-black/5 shadow-[0_2px_12px_rgba(20,26,54,0.08)] " +
           (sending ? "animate-[letter-fold_450ms_ease-in_forwards]" : "")
         }
-        style={look.background}
+        // 바탕 무늬 + 편지지마다 다른 여백·글자 색. --ph는 아래 입력칸의 안내 글자(placeholder) 색으로 쓰입니다
+        style={{ ...look.background, padding: look.padding, color: look.ink, "--ph": look.placeholder } as CSSProperties}
       >
-        {/* 구석 장식: 옅게 비치는 그림 (꾸밈용이라 화면 읽기 도구는 건너뜁니다) */}
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-9 right-3 select-none text-6xl opacity-[0.16]">
-          {look.mark}
-        </span>
+        {/* 테두리·나뭇가지·뜨개 띠 같은 장식 그림 (PaperDecor.tsx) */}
+        <PaperDecor paper={paper} />
 
-        <p className="shrink-0 text-[15px] font-semibold">{t.letterTo.replace("{name}", toName)}</p>
+        <p className="relative shrink-0 text-[15px] font-semibold" style={{ color: look.accentInk }}>
+          {t.letterTo.replace("{name}", toName)}
+        </p>
         <textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
@@ -150,7 +153,7 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
           aria-label={t.letterInputPlaceholder}
           disabled={sending}
           // text-base(16px): 아이폰은 글자가 16px보다 작으면 입력할 때 화면을 확대해 버립니다
-          className="relative mt-2 min-h-0 w-full flex-1 resize-none bg-transparent text-base outline-none placeholder:text-black/25"
+          className="relative mt-2 min-h-0 w-full flex-1 resize-none bg-transparent text-base outline-none placeholder:text-(--ph)"
           style={{
             lineHeight: `${LINE_HEIGHT}px`,
             // 글줄마다 밑줄: 한 줄 높이만큼 반복되는 가는 선. local = 글을 스크롤하면 줄도 같이 움직입니다
@@ -161,11 +164,13 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         <div className="relative flex shrink-0 items-end justify-between gap-3 pt-2">
           <p
             className={`text-xs tabular-nums ${check === "tooLong" ? "font-semibold" : ""}`}
-            style={{ color: check === "tooLong" ? UI_COLORS.accent : UI_COLORS.muted }}
+            style={{ color: check === "tooLong" ? UI_COLORS.accent : look.muted }}
           >
             {length} / {LETTER_MAX_LENGTH}
           </p>
-          <p className="text-[15px] font-semibold">{t.letterFrom.replace("{name}", fromName)}</p>
+          <p className="text-[15px] font-semibold" style={{ color: look.accentInk }}>
+            {t.letterFrom.replace("{name}", fromName)}
+          </p>
         </div>
       </div>
 
@@ -189,14 +194,15 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
                 // 누르는 영역은 40px, 보이는 동그라미는 28px
                 className="flex size-10 items-center justify-center rounded-full transition active:scale-90"
               >
+                {/* 동그라미 안에 그 편지지의 작은 견본(chip)을 보여 줍니다 */}
                 <span
-                  className="flex size-7 items-center justify-center rounded-full ring-offset-2"
+                  className="flex size-7 items-center justify-center rounded-full"
                   style={{
-                    backgroundColor: PAPER_LOOK[key].swatch,
-                    boxShadow: selected ? `0 0 0 2px #ffffff, 0 0 0 4px ${UI_COLORS.navy}` : "inset 0 0 0 1px rgba(0,0,0,0.06)",
+                    ...PAPER_LOOK[key].chip,
+                    boxShadow: selected ? `0 0 0 2px #ffffff, 0 0 0 4px ${UI_COLORS.navy}` : "inset 0 0 0 1px rgba(0,0,0,0.1)",
                   }}
                 >
-                  {selected && <Check className="size-3.5" strokeWidth={3} style={{ color: UI_COLORS.navy }} aria-hidden="true" />}
+                  {selected && <Check className="size-3.5" strokeWidth={3} style={{ color: PAPER_LOOK[key].chipInk }} aria-hidden="true" />}
                 </span>
               </button>
             );

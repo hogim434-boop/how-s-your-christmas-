@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { PaperKey } from "@/lib/letters/papers";
 import { UI_COLORS } from "@/lib/village/theme";
+import { PaperDecor } from "./PaperDecor";
 import { PAPER_LOOK } from "./paperLook";
 
 /** 편지지의 한 줄 높이(px). 편지 쓰기 창(LetterForm)과 같은 값이라, 쓴 모습 그대로 줄에 맞춰 보입니다 */
@@ -103,15 +104,13 @@ export function LetterReader({ senderName, content, paper, firstOpen }: LetterRe
     // 편지지: 편지 쓰기 창(LetterForm)과 같은 생김새
     <article
       className={
-        "relative flex min-h-72 flex-col overflow-hidden rounded-[20px] border border-black/5 px-5 pb-4 pt-5 shadow-[0_2px_12px_rgba(20,26,54,0.08)] " +
+        "relative flex min-h-80 flex-col overflow-hidden rounded-[20px] border border-black/5 shadow-[0_2px_12px_rgba(20,26,54,0.08)] " +
         (unfold ? "animate-[letter-unfold_420ms_cubic-bezier(0.2,0.8,0.2,1)_both]" : "")
       }
-      style={look.background}
+      style={{ ...look.background, padding: look.padding, color: look.ink }}
     >
-      {/* 구석 장식: 옅게 비치는 그림 (꾸밈용이라 화면 읽기 도구는 건너뜁니다) */}
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-10 right-3 select-none text-6xl opacity-[0.16]">
-        {look.mark}
-      </span>
+      {/* 테두리·나뭇가지·뜨개 띠 같은 장식 그림 (PaperDecor.tsx) */}
+      <PaperDecor paper={paper} />
       {/* 본문: 줄바꿈을 그대로 살리고(whitespace-pre-wrap), 긴 낱말은 줄을 바꿔 옆으로 넘치지 않게 합니다(break-words) */}
       <p
         className="relative flex-1 whitespace-pre-wrap break-words text-base"
@@ -123,7 +122,9 @@ export function LetterReader({ senderName, content, paper, firstOpen }: LetterRe
       >
         {content}
       </p>
-      <p className="relative pt-3 text-right text-[15px] font-semibold">{t.letterFrom.replace("{name}", senderName)}</p>
+      <p className="relative pt-3 text-right text-[15px] font-semibold" style={{ color: look.accentInk }}>
+        {t.letterFrom.replace("{name}", senderName)}
+      </p>
     </article>
   );
 }
