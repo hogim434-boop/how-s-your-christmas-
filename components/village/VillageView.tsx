@@ -42,6 +42,10 @@ import { blinkStage } from "./reveal";
 import { isReached } from "@/lib/decor/gauge";
 import { FpsMeter } from "./hud/FpsMeter";
 import { MenuSheet } from "./hud/MenuSheet";
+import { StoryShareSheet } from "@/components/guest/StoryShareSheet";
+import { GuestLettersSection, markGuestLetterOpened, readOpenedGuestLetters } from "@/components/guest/GuestLettersSection";
+import { fetchGuestHouseLevels, type GuestLetter } from "@/lib/guest/store";
+import { MAX_GUEST_LEVEL, raisedGuestLevels, sameGuestLevels, type GuestLevels } from "@/lib/guest/levels";
 import { VillageListPanel } from "@/components/villages/VillageListPanel";
 import { dummyVillageRows } from "@/lib/dummy/villages";
 import { toVillageList, type MyVillageRow } from "@/lib/villages/list";
@@ -145,6 +149,10 @@ type OverlayState =
   | { kind: "gauge" }
   // 마을 목록 (F017): 내가 들어간 마을들을 보고 다른 마을로 이동
   | { kind: "villages" }
+  /** 스토리로 편지 받기 (마을 밖 편지, 안 B 12.3) */
+  | { kind: "storyShare" }
+  /** 마을 밖에서 온 편지 읽기 (12.25부터) */
+  | { kind: "readGuest"; letter: GuestLetter; firstOpen: boolean }
   // 트리 장식 바꾸기: 트리 전체 보기에서 누른 장식의 자리 번호 (Task 027)
   | { kind: "ornament"; slot: number }
   | { kind: "howto" }
@@ -180,8 +188,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
     () =>
       clip
         ? getDummyVillage({ id, n: SHOOT_RESIDENTS, level: clip.level, names: SHOOT_NAMES[shootLang] })
-        : getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple }),
-    [id, options.n, options.level, options.couple, clip, shootLang],
+        : getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple, guest: options.guest }),
+    [id, options.n, options.level, options.couple, options.guest, clip, shootLang],
   );
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
   // 두 쪽의 모양이 같아서(lib/village/data.ts) 아래 코드는 어느 쪽인지 신경 쓰지 않아도 됩니다
@@ -189,6 +197,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
   // 장식 단계와 트리 보기: 화면 안에서 바뀌는 값(state)이고, props로 주면 그 값이 우선합니다
   const [devLevel, setDevLevel] = useState(village.level);
+  // 마을 밖 편지로 바뀐 주민별 집 단계 { 사용자 번호: 1~5 } (안 B, 12.3). 상자(ref)에는 "지금 보이는 값"을 담아 비교에 씁니다
+  const [guestLevels, setGuestLevels] = useState<GuestLevels>(village.guestLevels);
+  const shownGuestLevels = useRef(guestLevels);
   const [treeViewState, setTreeViewState] = useState(options.tree);
   // 진짜 마을의 진행 숫자: "지금까지 한 일의 개수"(편지 수). 편지를 쓰거나 지울 때마다 다시 읽어 옵니다.
   // 써야 할 개수(required)는 "정원과 주민 수 중 큰 쪽"으로 정해지고, 진행률(%)과 장식 단계는 이 둘로 계산합니다 (lib/decor/progress.ts)
@@ -505,6 +516,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
     [village.id, village.isDemo, closeOverlay, showToast, t.villageDemoNotice],
   );
   const me = village.residents.find((r) => r.isMe);
+  // 마을 밖 편지로 바뀐 내 집 단계 (0~5, 안 B 12.3)
+  const myGuestLevel = (me && guestLevels[me.id]) || 0;
 
   // ── 편지 ──
   // 진짜 마을: 데이터베이스에 저장합니다 (lib/letters/store.ts). 처음 목록은 서버가 읽어 준 값
@@ -550,17 +563,36 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 다시 읽기를 부른 순번. 여러 번 겹쳐 불렸을 때 "가장 나중에 부른 것"의 답만 씁니다
   // (먼저 부른 것의 답이 늦게 도착해서, 방금 올라간 트리가 옛 숫자로 되돌아가는 일을 막습니다)
   const progressCall = useRef(0);
+  // 마을 밖 편지로 바뀐 주민별 집 단계가 오르면 화면을 바꾸고 알려 줍니다 (진행 숫자를 다시 읽을 때 함께 다시 읽음)
+  const applyGuestLevels = useCallback(
+    (next: GuestLevels) => {
+      const prev = shownGuestLevels.current;
+      if (sameGuestLevels(prev, next)) return;
+      shownGuestLevels.current = next;
+      setGuestLevels(next);
+      // 오른 집이 있으면 한 줄 안내: 내 집이 먼저, 아니면 처음 찾은 주민의 집
+      const raised = raisedGuestLevels(prev, next);
+      const mine = raised.find((r) => r.userId === myId);
+      const other = raised.map((r) => ({ ...r, name: village.residents.find((v) => v.id === r.userId)?.name })).find((r) => r.name);
+      if (mine) showToast(t.guestLevelUpMine.replace("{lv}", String(mine.level)));
+      else if (other?.name) showToast(t.guestLevelUpOther.replace("{name}", other.name).replace("{lv}", String(other.level)));
+    },
+    [myId, village.residents, showToast, t.guestLevelUpMine, t.guestLevelUpOther],
+  );
   const refreshProgress = useCallback(async () => {
     const call = ++progressCall.current;
     // 트리 장식의 디자인도 함께 다시 읽습니다 (그 사이 다른 주민이 장식을 바꿨을 수 있습니다)
     // 마을 이름도 함께 다시 읽습니다 (그 사이 다른 주민이 이름을 바꿨을 수 있습니다, Task 032)
-    const [next, nextDesigns, nextName] = await Promise.all([
+    // 마을 밖 편지로 바뀐 집 단계도 함께 다시 읽습니다 (안 B: 편지가 오면 새로고침 없이 집이 바뀜)
+    const [next, nextDesigns, nextName, nextGuestLevels] = await Promise.all([
       fetchProgress(village.id),
       fetchDesigns(village.id),
       fetchVillageName(village.id),
+      fetchGuestHouseLevels(village.id),
     ]);
     if (call !== progressCall.current) return;
     if (nextDesigns) setOrnamentDesigns(nextDesigns);
+    if (nextGuestLevels) applyGuestLevels(nextGuestLevels);
     const change = nextName ? nameChangeNotice(shownName.current, nextName, myId) : null;
     if (change) {
       setRenamed({ from: village.name, to: change.name });
@@ -574,7 +606,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
     setLiveCapacity(next.capacity);
     // 새 주민이 들어와 있으면: 서버에서 마을 정보를 다시 받아 새 집을 그립니다 (화면 전체 새로고침 없이)
     if (next.residentCount > shownResidentCount) router.refresh();
-  }, [village.id, village.name, village.residents, myId, shownResidentCount, router, showToast, t.villageRenamedBy]);
+  }, [village.id, village.name, village.residents, myId, shownResidentCount, router, showToast, t.villageRenamedBy, applyGuestLevels]);
   // 함께 걷기의 실시간 연결: 진짜 마을이고 기능이 켜져 있을 때만 엽니다 (lib/village/useLiveWalk.ts)
   // 화면이 모르는 주민(방금 입주한 사람)의 소식이 오면 진행 숫자를 다시 읽어 새 집을 그립니다
   const residentIds = useMemo(() => village.residents.map((r) => r.id), [village.residents]);
@@ -1105,6 +1137,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       <div className="absolute inset-0">
         <VillageScene
           residents={village.residents}
+          guestLevels={guestLevels}
           slots={slots}
           villageRadius={villageRadius}
           nameTags={nameTags}
@@ -1193,6 +1226,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
           <div className="flex flex-col gap-2 px-4">
             {options.dev && (
               <DevLevelBar level={decorLevel} max={MAX_DECOR_LEVEL} label={t.devLevel} names={t.decorNames} onChange={setDevLevel} />
+            )}
+            {/* 개발용(?dev): 내 집 단계를 한 단계씩 올려 실시간 업그레이드 연출을 확인합니다 (안 B) */}
+            {options.dev && me && (
+              <button
+                type="button"
+                onClick={() => applyGuestLevels({ ...guestLevels, [me.id]: (myGuestLevel + 1) % (MAX_GUEST_LEVEL + 1) })}
+                className="self-start rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold shadow"
+              >
+                🏠 Lv.{myGuestLevel} → {(myGuestLevel + 1) % (MAX_GUEST_LEVEL + 1)}
+              </button>
             )}
             {/* 다시 들어왔을 때의 배너: 처음 로딩 화면이 걷히고, 다른 창(첫 방문 안내 등)이 닫혀 있을 때만 보입니다 */}
             {revisit && entered && !overlayOpen && (
@@ -1379,6 +1422,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onRead={handleLetterRead}
           onEdit={(recipientId) => setOverlay({ kind: "write", residentId: recipientId })}
           onDelete={handleLetterDelete}
+          guestSection={
+            <GuestLettersSection
+              villageId={village.id}
+              isDemo={village.isDemo}
+              onRead={(letter) => {
+                const firstOpen = !readOpenedGuestLetters().has(letter.id);
+                markGuestLetterOpened(letter.id);
+                setOverlay({ kind: "readGuest", letter, firstOpen });
+              }}
+            />
+          }
         />
       </Overlay>
       {/* 받은 편지 읽기 창. 닫으면 편지함으로 돌아갑니다 (다음 편지를 이어서 읽기 쉽게) */}
@@ -1394,6 +1448,22 @@ export default function VillageView({ id, options, village: realVillage, level, 
             senderName={readingLetter.senderName ?? ""}
             content={readingLetter.content}
             paper={readingLetter.paper ?? DEFAULT_PAPER}
+            firstOpen={overlay.firstOpen}
+          />
+        )}
+      </Overlay>
+      {/* 마을 밖에서 온 편지 읽기 창 (12.25부터). 닫으면 편지함으로 돌아갑니다 */}
+      <Overlay
+        open={overlay?.kind === "readGuest"}
+        onClose={() => setOverlay({ kind: "letterbox" })}
+        title={t.letterReadTitle.replace("{name}", overlay?.kind === "readGuest" ? overlay.letter.senderName : "")}
+      >
+        {overlay?.kind === "readGuest" && overlay.letter.content !== null && (
+          <LetterReader
+            key={overlay.letter.id}
+            senderName={overlay.letter.senderName}
+            content={overlay.letter.content}
+            paper={overlay.letter.paper}
             firstOpen={overlay.firstOpen}
           />
         )}
@@ -1438,6 +1508,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
         <VillageListPanel items={villageItems} status={villageList.status} onSelect={selectVillage} onRetry={openVillages} />
       </Overlay>
       <OrnamentEditSheet target={editingOrnament} design={draftDesign} onChange={handleOrnamentChange} onSave={handleOrnamentSave} onClose={closeOrnament} />
+      {/* 스토리로 편지 받기: 내 편지 링크와 인스타 스토리 이미지 (안 B, 12.3) */}
+      <StoryShareSheet
+        open={overlay?.kind === "storyShare"}
+        onClose={closeOverlay}
+        villageId={village.id}
+        isDemo={village.isDemo}
+        level={myGuestLevel}
+        onToast={showToast}
+      />
       <HowToPlay open={overlay?.kind === "howto"} onClose={closeHowTo} kind={village.kind} />
       <MenuSheet
         open={overlay?.kind === "menu"}
@@ -1448,6 +1527,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           nickname: t.nickname,
           villageName: t.villageRename,
           invite: t.invite,
+          storyShare: t.storyShare,
           villages: t.villages,
           skyMode: t.skyMode,
           skyNames: { day: t.skyDay, night: t.skyNight },
@@ -1464,6 +1544,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           closeOverlay();
           void copyInvite();
         }}
+        onOpenStoryShare={() => setOverlay({ kind: "storyShare" })}
         onOpenVillages={openVillages}
         onOpenHowTo={() => setOverlay({ kind: "howto" })}
         // 닉네임은 진짜 마을에서만 바꿀 수 있습니다 (연습용 마을은 저장할 곳이 없음)
