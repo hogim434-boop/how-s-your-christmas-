@@ -1080,9 +1080,36 @@ function headingAt(angle: number) {
   return Math.atan2(Math.cos(angle), -Math.sin(angle));
 }
 
-/** 동그란 선로: 레일 두 줄 + 침목 (침목은 한 번에 그립니다) */
+/**
+ * 레일 고리의 둘레를 몇 칸으로 나눌지 (12.3 가볍게: 160 → 96)
+ * 💡 반지름 5.25 원을 96칸으로 나누면 한 칸이 3.75°라, 곧은 조각과 진짜 원의 차이가 0.003 정도로 눈에 보이지 않습니다.
+ *    레일 두 줄의 삼각형이 3,840개 → 2,304개로 줄어듭니다
+ */
+const RAIL_SEGMENTS = 96;
+
+/**
+ * 레일 두 줄을 "모양 하나"로 합쳐 만듭니다. (12.3 가볍게: 그리기 명령 2번 → 1번)
+ * 💡 같은 색·같은 재질인 물체는 모양을 미리 합쳐 두면 그래픽 카드에 "그려라"를 한 번만 부탁하면 됩니다
+ */
+function buildRailGeometry() {
+  const rails = [-TRACK.half, TRACK.half].map((offset) => {
+    const torus = new THREE.TorusGeometry(TRAIN.radius + offset, TRACK.tube, 6, RAIL_SEGMENTS);
+    // 고리를 바닥에 눕히고(x축으로 90° 회전) 침목 위로 올립니다
+    torus.rotateX(Math.PI / 2);
+    torus.translate(0, TRAIN_Y + TRACK.tube, 0);
+    return torus;
+  });
+  const merged = mergeGeometries(rails)!;
+  rails.forEach((g) => g.dispose());
+  return merged;
+}
+
+/** 동그란 선로: 레일 두 줄(합친 모양 1개) + 침목 (침목은 한 번에 그립니다) */
 function TrainTrack() {
   const sleepers = useRef<THREE.InstancedMesh>(null);
+  const railGeometry = useMemo(() => buildRailGeometry(), []);
+  // 선로가 사라질 때 합친 모양도 메모리에서 지웁니다
+  useEffect(() => () => railGeometry.dispose(), [railGeometry]);
   useLayoutEffect(() => {
     const m = sleepers.current;
     if (!m) return;
@@ -1103,13 +1130,10 @@ function TrainTrack() {
         <boxGeometry args={TRACK.sleeper} />
         <meshStandardMaterial color="#6b4a33" roughness={0.9} />
       </instancedMesh>
-      {[-TRACK.half, TRACK.half].map((offset) => (
-        // 레일: 바닥에 눕힌 가는 고리
-        <mesh key={offset} rotation={[Math.PI / 2, 0, 0]} position={[0, TRAIN_Y + TRACK.tube, 0]}>
-          <torusGeometry args={[TRAIN.radius + offset, TRACK.tube, 6, 160]} />
-          <meshStandardMaterial color="#8d9097" metalness={0.6} roughness={0.35} />
-        </mesh>
-      ))}
+      {/* 레일: 바닥에 눕힌 가는 고리 두 줄 (한 번에 그림) */}
+      <mesh geometry={railGeometry}>
+        <meshStandardMaterial color="#8d9097" metalness={0.6} roughness={0.35} />
+      </mesh>
     </group>
   );
 }
