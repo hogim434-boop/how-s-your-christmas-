@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { softDot } from "./particles";
 import { useHouseParts } from "./houseGeometry";
 import { PLAYER_OBJECT_NAME } from "./FollowCamera";
 import { skipShowThrough } from "./showThrough";
@@ -185,9 +186,41 @@ export function House({ position, rotation, wallColor }: HouseProps) {
   });
 
   return (
-    <group ref={group} position={position} rotation={[0, rotation, 0]} scale={HOUSE_SCALE}>
-      <mesh geometry={parts.wall} material={own.wall} renderOrder={RENDER_ORDER.COLOR} />
-      <mesh geometry={parts.other} material={own.other} renderOrder={RENDER_ORDER.COLOR} />
+    <>
+      <group ref={group} position={position} rotation={[0, rotation, 0]} scale={HOUSE_SCALE}>
+        <mesh geometry={parts.wall} material={own.wall} renderOrder={RENDER_ORDER.COLOR} />
+        <mesh geometry={parts.other} material={own.other} renderOrder={RENDER_ORDER.COLOR} />
+      </group>
+      <PhotoWindowGlow position={position} rotation={rotation} />
+    </>
+  );
+}
+
+/** 창문 안 따뜻한 실내 불빛 색 (진짜 조명이 아니라 밝힌 색) */
+const WINDOW_GLOW = new THREE.Color("#ffb060").multiplyScalar(1.6);
+
+/**
+ * 사진 촬영(촬영 모드)에서만: 창문 자리에 따뜻한 빛 판을 덧댑니다 (window.__photoWin).
+ * 집 모델은 창문이 벽과 합쳐져 있어서 창문만 따로 밝힐 수 없기 때문입니다. 평소에는 아무것도 그리지 않습니다.
+ * 집 그룹 밖에 둬서 "캐릭터를 가리면 흐려지기" 계산에 끼지 않게 합니다.
+ */
+function PhotoWindowGlow({ position, rotation }: { position: [number, number, number]; rotation: number }) {
+  const wins = typeof window !== "undefined" ? window.__photoWin : undefined;
+  if (!wins?.length) return null;
+  return (
+    <group position={position} rotation={[0, rotation, 0]} scale={HOUSE_SCALE}>
+      {wins.map((w, i) => (
+        <group key={i} position={[w.x, w.y, w.z]} rotation={[0, w.ry, 0]}>
+          <mesh>
+            <planeGeometry args={[w.w, w.h]} />
+            <meshBasicMaterial color={WINDOW_GLOW} toneMapped={false} />
+          </mesh>
+          {/* 창 둘레로 번지는 빛 */}
+          <sprite position={[0, 0, 0.05]} scale={[w.w * 3.2, w.h * 3.2, 1]}>
+            <spriteMaterial map={softDot()} color="#ffa04a" transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          </sprite>
+        </group>
+      ))}
     </group>
   );
 }

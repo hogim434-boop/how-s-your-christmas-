@@ -42,8 +42,16 @@ export function Fence({ radius }: FenceProps) {
       new THREE.Quaternion(),
       new THREE.Vector3(FENCE_SCALE, FENCE_SCALE, FENCE_SCALE),
     );
-    return Array.from({ length: count }, (_, i) => {
-      const angle = ((i + 0.5) / count) * Math.PI * 2;
+    // 사진 촬영 전용: 이 각도 구간의 울타리 칸은 빼고 그립니다 (window.__photoHideFenceArc). 평소에는 없음
+    const hide = typeof window !== "undefined" ? window.__photoHideFenceArc : undefined;
+    // 구간이 0을 가로질러도(예: -0.3 ~ 0.3) 맞게, 구간 가운데와의 각도 차이로 비교합니다
+    const hidden = (angle: number) => {
+      if (!hide) return false;
+      const mid = (hide[0] + hide[1]) / 2;
+      const diff = Math.abs(((((angle - mid + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI);
+      return diff <= (hide[1] - hide[0]) / 2;
+    };
+    return Array.from({ length: count }, (_, i) => ((i + 0.5) / count) * Math.PI * 2).filter((angle) => !hidden(angle)).map((angle) => {
       // 울타리 칸(모델의 x축)이 원의 접선 방향(옆으로 이어지는 방향)을 향하게 돌립니다
       const place = new THREE.Matrix4().compose(
         new THREE.Vector3(Math.sin(angle) * radius, 0, Math.cos(angle) * radius),

@@ -20,13 +20,20 @@ const GLASS = { y: 3.34, size: 0.4 };
 // 시안의 등불 유리: 따뜻한 #ffc77a를 4배(lampGlow 5 × 0.8)로 빛나게
 const GLOW_COLOR = new THREE.Color("#ffc77a").multiplyScalar(4);
 
+/** 사진 촬영(촬영 모드)에서만: 구도를 가리는 가로등을 숨깁니다 (window.__photoHideLamps). 평소에는 비어 있습니다 */
+function hiddenLamps(): readonly number[] {
+  return (typeof window !== "undefined" && window.__photoHideLamps) || [];
+}
+
 export function Lamps() {
   const night = useNight();
+  const hidden = hiddenLamps();
+  const matrices = hidden.length ? LAMP_MATRICES.filter((_, i) => !hidden.includes(i)) : LAMP_MATRICES;
   return (
     <group>
-      <InstancedKit pack="kaykit" name="lantern" matrices={LAMP_MATRICES} />
+      <InstancedKit pack="kaykit" name="lantern" matrices={matrices} />
       {night &&
-        POSITIONS.map((p, i) => (
+        POSITIONS.map((p, i) => hidden.includes(i) ? null : (
           <mesh key={i} position={[p.x, GLASS.y * LAMP_SCALE, p.z]} scale={LAMP_SCALE}>
             <boxGeometry args={[GLASS.size, GLASS.size * 0.85, GLASS.size]} />
             <meshBasicMaterial color={GLOW_COLOR} toneMapped={false} />

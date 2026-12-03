@@ -19,6 +19,14 @@
 //   --out 폴더        저장 폴더 (기본 ~/Movies/hyc-reels/clips, 미리보기는 ~/Movies/hyc-reels/preview)
 //   --stills 0,1.5    이 시각(초)의 장면을 PNG로도 저장 (확인용)
 //   --resume          이미 다 찍힌 클립은 건너뜀 (중간에 멈췄다가 이어 찍을 때)
+//   --hq              고화질: 화면을 2배 크기로 그린 뒤 줄여서 저장 (앱이 3D를 최대 2배 해상도로만 그려서,
+//                     보통 방식은 실제로 작게 그린 것을 늘린 화면이 됩니다. 이 옵션은 4K로 그려 1080p로 줄입니다)
+//   --ratio 2:3       원하는 비율로 찍기 (세로형이면 가로 1080, 가로형이면 세로 1080 기준. 파일 이름 끝에 _2x3처럼 붙음)
+//   --square          정사각형(1:1, 1080×1080)으로 찍기 (X 광고 1:1 조합용. 파일 이름 끝에 _1x1이 붙음)
+//   --landscape       가로 화면(16:9, 1920×1080)으로 찍기 (X 광고용. 파일 이름 끝에 _16x9가 붙음)
+//   --cam '{"pos":[x,y,z],"look":[x,y,z],"fov":40}'   클립표 대신 이 고정 카메라로 찍기 (구도 시험용)
+//   --suffix 이름     파일 이름 끝에 붙일 말 (예: _cam2)
+//   --seed 7          가짜 주민이 걷는 길을 바꿔 찍기 (파일 이름 끝에 _s7이 붙음)
 
 const path = require("path");
 const fs = require("fs");
@@ -33,7 +41,7 @@ const flag = (name, fallback) => {
   return i >= 0 ? argv[i + 1] : fallback;
 };
 const has = (name) => argv.includes(`--${name}`);
-const valueFlags = new Set(["--lang", "--fps", "--base", "--out", "--stills"]);
+const valueFlags = new Set(["--lang", "--fps", "--base", "--out", "--stills", "--seed", "--cam", "--suffix", "--ratio"]);
 const ids = argv.filter((a, i) => !a.startsWith("--") && !valueFlags.has(argv[i - 1]));
 const preview = has("preview");
 const langs = flag("lang", "ko").split(",");
@@ -41,10 +49,25 @@ const fps = Number(flag("fps", preview ? 30 : 60));
 // 기본은 촬영용 빌드 서버(3300). 개발 서버(3000)는 촬영 중 Fast Refresh가 끼어들 수 있어 쓰지 않습니다
 const base = flag("base", "http://localhost:3300");
 const out = flag("out", path.join(os.homedir(), "Movies/hyc-reels", preview ? "preview" : "clips"));
+const seed = flag("seed", "");
+const cam = flag("cam", "");
+const suffix = flag("suffix", "");
 const stills = (flag("stills", "") || "").split(",").filter(Boolean).map(Number);
 // 화면 크기: 휴대폰 크기(360×640)로 그리고 배율로 해상도를 정합니다 (3배 = 1080×1920)
-const VIEWPORT = { width: 360, height: 640 };
+const landscape = has("landscape");
+const square = has("square");
+// --ratio 2:3 → 짧은 쪽을 360으로 두고 긴 쪽을 비율대로 (배율 3을 곱하면 1080×1620)
+const ratio = (flag("ratio", "") || "").split(":").map(Number);
+const ratioViewport = ratio.length === 2 && ratio[0] > 0 && ratio[1] > 0
+  ? ratio[0] <= ratio[1]
+    ? { width: 360, height: Math.round((360 * ratio[1]) / ratio[0]) }
+    : { width: Math.round((360 * ratio[0]) / ratio[1]), height: 360 }
+  : null;
+const VIEWPORT = ratioViewport ?? (square ? { width: 360, height: 360 } : landscape ? { width: 640, height: 360 } : { width: 360, height: 640 });
 const SCALE = preview ? 1.5 : 3;
+// --hq: 화면 크기를 3배로 키우고 배율 2로 그려(가로면 3840×2160) 영상에 넣을 때 1920×1080으로 줄입니다
+const hq = has("hq") && !preview;
+const OUT_SIZE = { width: VIEWPORT.width * SCALE, height: VIEWPORT.height * SCALE };
 
 // Playwright 1.64가 기대하는 브라우저 대신, 이 컴퓨터에 이미 받아 둔 Chromium을 씁니다
 function findChromium() {
@@ -60,16 +83,19 @@ function findChromium() {
 const LANG_TAG = { ko: "KR", ja: "JP" };
 
 async function openClip(browser, id, lang) {
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, reducedMotion: "no-preference" });
+  const context = hq
+    ? await browser.newContext({ viewport: { width: VIEWPORT.width * 3, height: VIEWPORT.height * 3 }, deviceScaleFactor: 2, reducedMotion: "no-preference" })
+    : await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, reducedMotion: "no-preference" });
   const page = await context.newPage();
   await page.addInitScript({ path: path.join(__dirname, "time-shim.js") });
+  if (cam) await page.addInitScript((c) => (window.__shootCam = JSON.parse(c)), cam);
   page.on("pageerror", (e) => console.log(`  [화면 오류] ${e.message.slice(0, 200)}`));
   // 촬영 중 페이지가 다른 주소로 바뀌면 알려 줍니다 (원인 찾기용)
   page.on("framenavigated", (f) => f === page.mainFrame() && console.log(`  [주소 바뀜] ${f.url()}`));
   page.on("console", (m) => {
     if (process.env.SHOOT_DEBUG || m.type() === "error" || m.text().includes("[shoot]")) console.log(`  [console] ${m.text().slice(0, 200)}`);
   });
-  await page.goto(`${base}/village/demo?shoot=${encodeURIComponent(id)}&lang=${lang}`, { waitUntil: "load" });
+  await page.goto(`${base}/village/demo?shoot=${encodeURIComponent(id)}&lang=${lang}${seed ? `&ghostseed=${seed}` : ""}`, { waitUntil: "load" });
   // 개발 서버의 "N" 표시 등 Next.js 개발 도구를 숨깁니다
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await page.waitForFunction(() => window.__shoot && (window.__shoot.ready || window.__shoot.error), null, { timeout: 120000 });
@@ -86,7 +112,9 @@ function startEncoder(file) {
     // 무음 소리 길 (편집 프로그램이 소리 없는 영상을 싫어하는 경우가 있어서)
     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
     "-map", "0:v", "-map", "1:a", "-shortest",
-    "-c:v", "libx264", "-preset", preview ? "veryfast" : "slow", "-crf", preview ? "22" : "16",
+    // 고화질: 크게 그린 장면을 부드럽게 줄입니다
+    ...(hq ? ["-vf", `scale=${OUT_SIZE.width}:${OUT_SIZE.height}:flags=lanczos`] : []),
+    "-c:v", "libx264", "-preset", preview ? "veryfast" : "slow", "-crf", preview ? "22" : hq ? "12" : "16",
     "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     "-c:a", "aac", "-b:a", "128k",
@@ -103,7 +131,7 @@ async function shoot(browser, id, lang) {
   const { context, page, info } = await openClip(browser, id, lang);
   const { clip } = info;
   const frames = Math.round(clip.duration * fps);
-  const file = path.join(out, `${clip.id}_${clip.name}_${LANG_TAG[lang]}.mp4`);
+  const file = path.join(out, `${clip.id}_${clip.name}_${LANG_TAG[lang]}${seed ? `_s${seed}` : ""}${landscape ? "_16x9" : ""}${square ? "_1x1" : ""}${ratioViewport ? `_${ratio[0]}x${ratio[1]}` : ""}${suffix}.mp4`);
   fs.mkdirSync(out, { recursive: true });
   // 찍는 동안에는 임시 이름으로 쓰고, 다 찍은 뒤에 진짜 이름으로 바꿉니다
   // (중간에 멈춰도 덜 찍힌 파일이 "다 찍힌 것"처럼 남지 않게)

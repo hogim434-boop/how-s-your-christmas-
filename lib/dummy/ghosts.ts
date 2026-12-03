@@ -67,12 +67,14 @@ interface GhostOptions {
   greetStore?: GreetStore;
   /** 내 인사 요청을 반드시 받는 가짜 주민 수 (0~3). 0이면 절반 확률로 한 명 */
   greetAccepts?: number;
+  /** 걷는 길을 정하는 난수의 시드. 같은 시드면 늘 같은 길 (기본 20261225) */
+  seed?: number;
 }
 
 /** 가짜 주민을 보관함에 넣습니다. 돌려받은 함수를 부르면 모두 빼고 멈춥니다 */
-export function startGhosts({ store, count, walk, obstacles, boundsRadius, emoteStore, greetStore, greetAccepts = 0 }: GhostOptions): () => void {
+export function startGhosts({ store, count, walk, obstacles, boundsRadius, emoteStore, greetStore, greetAccepts = 0, seed = 20261225 }: GhostOptions): () => void {
   const n = Math.max(0, Math.min(MAX_GHOSTS, Math.floor(count)));
-  const random = seededRandom(20261225);
+  const random = seededRandom(seed);
   const maxRadius = Math.max(MIN_RADIUS + 1, Math.min(MAX_RADIUS, boundsRadius - 1.5));
   const randomPoint = (): Point => {
     const angle = random() * Math.PI * 2;

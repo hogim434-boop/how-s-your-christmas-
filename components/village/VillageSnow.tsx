@@ -58,6 +58,9 @@ function SnowPoints({ count, radius, color, opacity }: { count: number; radius: 
           // 시안 pointsMaterial size 0.08 (실제 크기)
           size: { value: 0.08 },
           viewportH: { value: 800 },
+          // 눈송이 한 알의 최대 크기(화면 픽셀). 평소에는 제한 없음.
+          // 사진 촬영(window.__photoSnowMax)에서만 줄여서, 카메라 바로 앞의 큰 눈송이를 작게 만듭니다
+          maxPx: { value: (typeof window !== "undefined" && window.__photoSnowMax) || 10000 },
           ...THREE.UniformsLib.fog,
         },
         vertexShader: /* glsl */ `
@@ -65,13 +68,14 @@ function SnowPoints({ count, radius, color, opacity }: { count: number; radius: 
           uniform float time;
           uniform float size;
           uniform float viewportH;
+          uniform float maxPx;
           attribute float speed;
           void main() {
             vec3 p = position;
             p.y = mod(p.y - time * speed, 6.0);
             vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
             gl_Position = projectionMatrix * mvPosition;
-            gl_PointSize = size * projectionMatrix[1][1] * 0.5 * viewportH / -mvPosition.z;
+            gl_PointSize = min(maxPx, size * projectionMatrix[1][1] * 0.5 * viewportH / -mvPosition.z);
             #include <fog_vertex>
           }
         `,

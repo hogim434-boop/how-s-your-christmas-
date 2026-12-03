@@ -13,7 +13,9 @@ export const shootState: {
   fly: { from: Vec3; at: number } | null;
   /** 날아가는 편지의 지금 자리 (카메라가 따라 봅니다) */
   letter: Vec3 | null;
-} = { start: null, fly: null, letter: null };
+  /** 우체통에 쏙 들어가는 편지(V02): 우체통 자리, 광장 쪽 방향(우체통 입구가 보는 쪽), 시작한 시간(초). 없으면 null */
+  drop: { mailbox: Vec3; toward: [number, number]; at: number } | null;
+} = { start: null, fly: null, letter: null, drop: null };
 
 /** 촬영이 시작된 뒤 흐른 시간(초). 시작 전이면 0 */
 export function shootTime(): number {
@@ -25,4 +27,5 @@ export function resetShootState() {
   shootState.start = null;
   shootState.fly = null;
   shootState.letter = null;
+  shootState.drop = null;
 }

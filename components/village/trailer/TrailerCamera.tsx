@@ -11,6 +11,13 @@ import { mixPose, type CamPose } from "@/lib/trailer/camera";
 import { shootState, shootTime } from "@/lib/trailer/shootState";
 import { findPlayer } from "../FollowCamera";
 
+declare global {
+  interface Window {
+    /** 촬영 프로그램(scripts/trailer/shoot.cjs --cam)이 넣는 고정 카메라 자리 */
+    __shootCam?: CamPose;
+  }
+}
+
 export function TrailerCamera({ clip }: { clip: Clip }) {
   const playerRef = useRef<import("three").Object3D | null>(null);
   // 지금 카메라 자세 (느슨하게 따라갈 때 이전 값이 필요합니다)
@@ -18,7 +25,9 @@ export function TrailerCamera({ clip }: { clip: Clip }) {
 
   useFrame(({ camera, scene }, delta) => {
     const p = findPlayer(scene, playerRef);
-    const goal = clip.camera({
+    // 촬영 프로그램이 --cam 으로 카메라 자리를 넣었으면 클립표 대신 그 자리를 씁니다 (구도를 빌드 없이 시험할 때)
+    const override = typeof window !== "undefined" ? window.__shootCam : undefined;
+    const goal = override ?? clip.camera({
       t: shootTime(),
       player: p ? { x: p.position.x, y: p.position.y, z: p.position.z, rot: p.rotation.y } : null,
       letter: shootState.letter,

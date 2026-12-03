@@ -18,6 +18,9 @@ import { buildObstacles } from "@/lib/village/collision";
 import { PROGRESS_POLL_LIVE_MS, PROGRESS_POLL_MS, spawnPoint } from "@/lib/village/liveProtocol";
 import { useLiveWalk } from "@/lib/village/useLiveWalk";
 import { ghostId, ghostNames, startGhosts } from "@/lib/dummy/ghosts";
+
+/** 사진 촬영 전용 친구 캐릭터의 id (window.__photoBuddy) */
+const PHOTO_BUDDY_ID = "photo-buddy";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import type { Notice } from "@/lib/auth/next";
 import { NameTagLayer, RemoteNameTagLayer, type NameTagData } from "./NameTag";
@@ -98,6 +101,8 @@ import { shootState, shootTime } from "@/lib/trailer/shootState";
 import { TrailerCamera } from "./trailer/TrailerCamera";
 import { FlyingLetter } from "./trailer/FlyingLetter";
 import { ShootDirector, type ShootActions } from "./trailer/ShootDirector";
+import { LetterDrop } from "./trailer/LetterDrop";
+import { PhotoProps } from "./trailer/PhotoProps";
 
 interface VillageViewProps {
   /** 주소의 마을 번호 */
@@ -350,8 +355,25 @@ export default function VillageView({ id, options, village: realVillage, level, 
       greetStore: ghostEmote ? greetStore : undefined,
       // ?ghostaccept=2: 내 인사 요청을 가짜 주민 2명이 차례로 받음 (여럿이 하이파이브할 때 확인용)
       greetAccepts: options.ghostaccept,
+      // 촬영 모드: 가짜 주민이 걷는 길을 바꿔 볼 수 있습니다 (?ghostseed=숫자, 없으면 클립에 적힌 값)
+      seed: clip ? Number(new URLSearchParams(window.location.search).get("ghostseed")) || clip.ghostSeed : undefined,
     });
-  }, [ghostCount, ghostWalk, ghostEmote, options.ghostaccept, emoteStore, greetStore, remoteStore, slots, residentTotal]);
+  }, [ghostCount, ghostWalk, ghostEmote, options.ghostaccept, emoteStore, greetStore, remoteStore, slots, residentTotal, clip]);
+  // 사진 촬영 전용 (window.__photoBuddy): 내 캐릭터 옆에 함께 설 친구 캐릭터 한 명.
+  // from에서 to로 한 걸음 걸어와서 to 쪽을 보고 섭니다 (캐릭터는 걸어온 방향을 봅니다)
+  useEffect(() => {
+    const buddy = clip && typeof window !== "undefined" ? window.__photoBuddy : undefined;
+    if (!buddy) return;
+    // 처음 받은 자리에는 바로 서고, 그다음 목표부터 걸어갑니다. 그래서 먼저 from에 세우고,
+    // 촬영이 시작된 뒤(shootState.start가 생긴 뒤)에 to로 보냅니다. (불러오는 동안 보내면 걷지 않고 그 자리로 바로 옮겨져서 방향이 안 바뀜)
+    remoteStore.upsert(PHOTO_BUDDY_ID, { x: buddy.from.x, z: buddy.from.z, tx: buddy.from.x, tz: buddy.from.z });
+    const timer = setInterval(() => {
+      if (shootState.start === null || shootTime() < 0.1) return;
+      clearInterval(timer);
+      remoteStore.upsert(PHOTO_BUDDY_ID, { x: buddy.from.x, z: buddy.from.z, tx: buddy.to.x, tz: buddy.to.z });
+    }, 50);
+    return () => clearInterval(timer);
+  }, [clip, remoteStore]);
   // 다른 주민 캐릭터의 머리 위 이름표에 쓸 이름 (주민 id → 이름). 가짜 주민의 이름도 함께 넣습니다
   const remoteNames = useMemo(() => {
     const names: Record<string, string> = ghostCount > 0 ? ghostNames(ghostCount) : {};
@@ -365,10 +387,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 가짜 주민은 서로 다른 옷을 입혀 여러 모습을 한눈에 볼 수 있게 합니다
   const remoteParts = useMemo(() => {
     const map: Record<string, CharacterParts> = {};
-    for (let i = 0; i < ghostCount; i++) map[ghostId(i)] = partsFromSeed(ghostId(i));
+    // 촬영 클립이 머리 색을 정했으면 가짜 주민 모두 그 색으로
+    const hairColor = clip?.ghostHairColor;
+    for (let i = 0; i < ghostCount; i++) {
+      const parts = partsFromSeed(ghostId(i));
+      map[ghostId(i)] = hairColor ? { ...parts, hairColor } : parts;
+    }
     for (const r of village.residents) if (!r.isMe && r.characterParts) map[r.id] = r.characterParts;
+    const buddy = clip && typeof window !== "undefined" ? window.__photoBuddy : undefined;
+    if (buddy) map[PHOTO_BUDDY_ID] = buddy.parts;
     return map;
-  }, [village.residents, ghostCount]);
+  }, [village.residents, ghostCount, clip]);
 
   // 3D 모델 파일을 받는 중인지 (drei가 다운로드 진행 상황을 알려 줍니다)
   const { active } = useProgress();
@@ -642,7 +671,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 저장 요청을 보내는 중인지 (같은 편지가 두 번 보내지지 않게 막습니다)
   const letterBusy = useRef(false);
   // 내가 편지를 보낸 주민 id 목록 → 우체통의 "보냄" 표시에 씁니다
-  const sentTo = useMemo(() => sentLetters.map((l) => l.recipientId), [sentLetters]);
+  // 촬영 모드(V02)에서는 창 없이 "보냄" 불만 켤 수 있게 따로 더합니다
+  const [shootSent, setShootSent] = useState<string[]>([]);
+  const sentTo = useMemo(() => [...sentLetters.map((l) => l.recipientId), ...shootSent], [sentLetters, shootSent]);
 
   // ───── 트리 장식 바꾸기 (Task 027) ─────
   // 트리 전체 보기에서 장식을 누르면 그 장식의 바꾸기 창을 엽니다 (다른 창이 열려 있으면 무시)
@@ -987,12 +1018,32 @@ export default function VillageView({ id, options, village: realVillage, level, 
               const m = slots[i]?.mailbox;
               if (m) shootState.fly = { from: [m.x, 1.4, m.z], at: shootTime() };
             },
+            dropLetter: (i) => {
+              const m = slots[i]?.mailbox;
+              if (!m) return;
+              // 우체통 입구는 광장 가운데(트리) 쪽을 봅니다
+              const len = Math.hypot(m.x, m.z) || 1;
+              shootState.drop = { mailbox: [m.x, 0, m.z], toward: [-m.x / len, -m.z / len], at: shootTime() };
+            },
+            markSent: (i) => {
+              const resident = village.residents[i];
+              if (resident) setShootSent((prev) => (prev.includes(resident.id) ? prev : [...prev, resident.id]));
+            },
           }
         : null,
     [clip, walkStore, village.residents, handleMailboxSelect, slots],
   );
   const trailerScene = useMemo(
-    () => (clip ? { camera: <TrailerCamera clip={clip} />, extra: <FlyingLetter /> } : undefined),
+    () => (clip ? {
+            camera: <TrailerCamera clip={clip} />,
+            extra: (
+              <>
+                <FlyingLetter />
+                <LetterDrop />
+                <PhotoProps />
+              </>
+            ),
+          } : undefined),
     [clip],
   );
   // 촬영 모드에서는 화면 위 버튼·안내를 모두 숨기고 3D만 보입니다

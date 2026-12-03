@@ -15,7 +15,7 @@ import { getMessages } from "@/i18n/messages";
 import { resetShootState, shootState, shootTime } from "@/lib/trailer/shootState";
 
 /** VillageView가 넘겨 주는 "화면 상태를 바꾸는" 일들 */
-export type ShootActions = Pick<ShootApi, "setLevel" | "setSky" | "walkTo" | "walkToMailbox" | "openWrite" | "openCustomize" | "flyLetter">;
+export type ShootActions = Pick<ShootApi, "setLevel" | "setSky" | "walkTo" | "walkToMailbox" | "openWrite" | "openCustomize" | "flyLetter" | "dropLetter" | "markSent">;
 
 interface ShootDirectorProps {
   clip: Clip;
@@ -91,6 +91,8 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       openWrite: (i) => actionsRef.current.openWrite(i),
       openCustomize: () => actionsRef.current.openCustomize(),
       flyLetter: (i) => actionsRef.current.flyLetter(i),
+      dropLetter: (i) => actionsRef.current.dropLetter(i),
+      markSent: (i) => actionsRef.current.markSent(i),
       type: (text, seconds) => {
         if (seconds <= 0) {
           // 창이 막 열리는 중이면 칸이 아직 없을 수 있어 조금 뒤에 한 번 더 넣습니다

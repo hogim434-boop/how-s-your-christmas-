@@ -59,12 +59,18 @@ const LAMP_STRING = {
 function StringLights() {
   const pairs = useMemo(() => {
     const lamps = lampPositions();
-    return lamps.map((a, i) => {
-      const b = lamps[(i + 1) % lamps.length];
-      return {
-        from: [a.x, LAMP_TOP_Y, a.z] as [number, number, number],
-        to: [b.x, LAMP_TOP_Y, b.z] as [number, number, number],
-      };
+    // 사진 촬영(촬영 모드)에서 숨긴 가로등에 걸린 줄은 빼고 그립니다 (window.__photoHideLamps). 평소에는 모두 그립니다
+    const hidden = (typeof window !== "undefined" && window.__photoHideLamps) || [];
+    return lamps.flatMap((a, i) => {
+      const j = (i + 1) % lamps.length;
+      if (hidden.includes(i) || hidden.includes(j)) return [];
+      const b = lamps[j];
+      return [
+        {
+          from: [a.x, LAMP_TOP_Y, a.z] as [number, number, number],
+          to: [b.x, LAMP_TOP_Y, b.z] as [number, number, number],
+        },
+      ];
     });
   }, []);
   // 전선: 줄마다 처진 길을 따라 가는 대롱을 만들고, 모두 하나로 합쳐 한 번에 그립니다 (그리기 명령 1번)
@@ -217,6 +223,8 @@ function HouseDecor({ slots }: { slots: HouseSlot[] }) {
 
 /** 광장에 놓는 분위기용 소품 (1단계부터): 눈사람과 눈덩이 더미 (KayKit). 0단계는 완전히 비워 둡니다 */
 function AmbientProps() {
+  // 사진 촬영(촬영 모드)에서만 숨길 수 있습니다 (window.__photoHideAmbient). 평소에는 늘 보입니다
+  if (typeof window !== "undefined" && window.__photoHideAmbient) return null;
   const snowman = { a: -1.75, r: 6.4 };
   const pile = { a: -2.5, r: 6.2 };
   return (

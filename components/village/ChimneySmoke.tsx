@@ -43,19 +43,20 @@ function Smoke({ position, color, amount }: { position: [number, number, number]
     /* glsl */ `
       ${POINT_SIZE}
       uniform float time;
+      uniform float rise;
       attribute float phase;
       varying float vAlpha;
       void main() {
         // t: 연기 한 덩이의 나이 (0 = 막 나옴, 1 = 사라짐)
         float t = fract(time * 0.1 + phase);
         vec3 p = vec3(0.0);
-        p.y = t * 5.0;
+        p.y = t * 5.0 * rise;
         // 위로 갈수록 바람에 밀려 옆으로 휘어집니다
-        p.x = t * t * 2.6 + sin(t * 7.0 + phase * 30.0) * 0.18 * t;
-        p.z = -t * t * 1.2;
+        p.x = (t * t * 2.6 + sin(t * 7.0 + phase * 30.0) * 0.18 * t) * rise;
+        p.z = -t * t * 1.2 * rise;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = worldSize(0.35 + t * 2.4, mv);
+        gl_PointSize = worldSize((0.35 + t * 2.4) * rise, mv);
         vAlpha = smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.6);
       }
     `,
@@ -70,7 +71,12 @@ function Smoke({ position, color, amount }: { position: [number, number, number]
         #include <colorspace_fragment>
       }
     `,
-    { color: { value: new THREE.Color(color) }, amount: { value: amount } },
+    {
+      color: { value: new THREE.Color(color) },
+      amount: { value: amount },
+      // 사진 촬영(촬영 모드)에서만 짧고 가늘게 (window.__photoSmoke). 평소에는 1
+      rise: { value: (typeof window !== "undefined" && window.__photoSmoke) || 1 },
+    },
     THREE.NormalBlending,
   );
   return <points position={position} geometry={geometry} material={material} frustumCulled={false} />;
