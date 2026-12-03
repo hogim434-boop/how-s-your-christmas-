@@ -289,6 +289,18 @@ export type Messages = {
   villageResidentCapacity: string;
   villageMyName: string;
   villageNew: string;
+  /** 넘기는 카드: 다른 마을을 보고 있을 때 아래 버튼 */
+  villageGoHere: string;
+  /** 넘기는 카드: 지금 마을을 보고 있을 때 아래 버튼 */
+  villageStayingHere: string;
+  /** 몇 번째 카드인지 ({i}: 지금 번호, {n}: 전체 수) */
+  villageSlideOf: string;
+  /** 트리 장식 단계 ({l}: 0~10) */
+  villageDecorLevel: string;
+  villagePrev: string;
+  villageNext: string;
+  /** 점 버튼: {i}번째 카드로 ({i}: 번호) */
+  villageGoToSlide: string;
   villageListError: string;
   villageRetry: string;
   villageBack: string;
@@ -613,6 +625,13 @@ const messages = {
     villageResidentCapacity: "{n}人 / 定員{c}人",
     villageMyName: "ニックネーム：{name}",
     villageNew: "新しい村を作る",
+    villageGoHere: "この村へ行く",
+    villageStayingHere: "今この村にいます",
+    villageSlideOf: "{i} / {n}",
+    villageDecorLevel: "ツリーの飾り {l}/10段階",
+    villagePrev: "前の村",
+    villageNext: "次の村",
+    villageGoToSlide: "{i}番目へ",
     villageListError: "村一覧を読み込めませんでした",
     villageRetry: "再読み込み",
     villageBack: "村に戻る",
@@ -937,6 +956,13 @@ const messages = {
     villageResidentCapacity: "{n}명 / 정원 {c}명",
     villageMyName: "내 이름: {name}",
     villageNew: "새 마을 만들기",
+    villageGoHere: "이 마을로 가기",
+    villageStayingHere: "지금 이 마을에 있어요",
+    villageSlideOf: "{i} / {n}",
+    villageDecorLevel: "트리 장식 {l}/10단계",
+    villagePrev: "이전 마을",
+    villageNext: "다음 마을",
+    villageGoToSlide: "{i}번째로",
     villageListError: "마을 목록을 불러오지 못했어요",
     villageRetry: "다시 불러오기",
     villageBack: "마을로 돌아가기",
