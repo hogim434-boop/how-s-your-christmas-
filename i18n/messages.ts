@@ -125,9 +125,11 @@ export type Messages = {
   lettersClosed: string;
   /** 편지지 고르기 (이름은 화면 읽기 도구용) */
   letterPaper: string;
+  /** 편지지 이름 (12.3 디자인 교체. 옛 키 이름은 그대로, 보이는 이름만 바뀜 → lib/letters/papers.ts) */
   paperPlain: string;
   paperSnow: string;
   paperTree: string;
+  paperKnit: string;
   paperCandy: string;
   /** 임시 저장 */
   letterDraftRestored: string;
@@ -458,10 +460,11 @@ const messages = {
     letterTooLong: "{max}文字以内で入力してください",
     lettersClosed: "今年のポストの受付は終了しました",
     letterPaper: "デザイン",
-    paperPlain: "クリーム",
-    paperSnow: "雪",
-    paperTree: "ツリー",
-    paperCandy: "キャンディ",
+    paperPlain: "ボタニカル",
+    paperSnow: "オーロラ",
+    paperTree: "ゴールド",
+    paperKnit: "ニット",
+    paperCandy: "タータン",
     letterDraftRestored: "下書きを復元しました",
     letterDraftDiscard: "最初から書く",
     letterDraftSaved: "下書きを保存しました",
@@ -795,10 +798,11 @@ const messages = {
     letterTooLong: "{max}자까지 쓸 수 있어요",
     lettersClosed: "올해 우체통은 문을 닫았어요",
     letterPaper: "편지지",
-    paperPlain: "크림",
-    paperSnow: "눈",
-    paperTree: "트리",
-    paperCandy: "사탕",
+    paperPlain: "보태니컬",
+    paperSnow: "오로라",
+    paperTree: "골드",
+    paperKnit: "니트",
+    paperCandy: "타탄",
     letterDraftRestored: "쓰던 편지를 불러왔어요",
     letterDraftDiscard: "처음부터",
     letterDraftSaved: "쓰던 편지를 저장해 뒀어요",
