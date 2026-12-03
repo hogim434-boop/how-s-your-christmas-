@@ -33,3 +33,6 @@ next-env.d.ts
 
 # 작업 관리 도구(shrimp) 내부 기록
 shrimp_data/
+
+# 파이썬 캐시
+__pycache__/
