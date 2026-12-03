@@ -52,8 +52,6 @@ export type Messages = {
   /** 트리 전체 보기 / 마을로 돌아가기 버튼 */
   treeView: string;
   /** 둥근 버튼 아래 작은 글자 (트리 보기 / 마을로) */
-  treeShort: string;
-  backShort: string;
   backToVillage: string;
   /** 아이콘 버튼 이름 */
   letterbox: string;
@@ -338,7 +336,6 @@ export type Messages = {
   coupleSaveEdit: string;
   couplePrev: string;
   coupleNext: string;
-  coupleSaved: string;
   coupleSaveFailed: string;
   /** 마지막 장: 편지 쓰기로 넘어가는 안내와 버튼 */
   coupleLetterStep: string;
@@ -401,8 +398,6 @@ const messages = {
     gaugeComplete: "スタンプコンプリート！",
     tapHint: "タップした場所まで歩いていきます",
     treeView: "ツリー全体を見る",
-    treeShort: "ツリー",
-    backShort: "村へ",
     backToVillage: "村に戻る",
     letterbox: "レターボックス",
     customize: "着せ替え",
@@ -690,7 +685,6 @@ const messages = {
     coupleSaveEdit: "変更を保存",
     couplePrev: "前へ",
     coupleNext: "次へ",
-    coupleSaved: "答えを保存しました",
     coupleSaveFailed: "保存に失敗しました。もう一度お試しください",
     coupleLetterStep: "最後に、{name}さんへ手紙を書きましょう",
     coupleLetterButton: "手紙を書く",
@@ -739,8 +733,6 @@ const messages = {
     gaugeComplete: "도장을 모두 모았어요!",
     tapHint: "가고 싶은 곳을 누르면 걸어가요",
     treeView: "트리 전체 보기",
-    treeShort: "트리",
-    backShort: "마을로",
     backToVillage: "마을로 돌아가기",
     letterbox: "편지함",
     customize: "꾸미기",
@@ -1028,7 +1020,6 @@ const messages = {
     coupleSaveEdit: "고쳐서 저장",
     couplePrev: "이전",
     coupleNext: "다음",
-    coupleSaved: "답을 저장했어요",
     coupleSaveFailed: "답을 저장하지 못했어요. 다시 눌러 주세요",
     coupleLetterStep: "마지막으로 {name}님께 편지를 써 주세요",
     coupleLetterButton: "편지 쓰기",
