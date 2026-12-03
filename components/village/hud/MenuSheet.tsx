@@ -5,12 +5,14 @@
 //   1) 맨 위: 자주 쓰는 기능 3개 (아이콘 타일). 트리 전체 보기는 화면 왼쪽 아래 버튼으로 따로 있습니다
 //   1-2) 마을 목록: 내가 들어간 다른 마을로 이동 (F017, Task 017)
 //   2) 가운데: 설정 (하늘 아침/밤, 언어)
-//   3) 아래: 로그아웃(지금은 안내 메시지만), "앱 출시 coming soon" 안내
+//   3) 아래: 로그아웃(지금은 안내 메시지만), "앱 출시 coming soon" 안내, 공식 인스타그램 아이콘 (12.3: 로그인 화면처럼 작은 아이콘)
 // 겹쳐 뜨는 창 뼈대는 components/overlay/Overlay.tsx를 그대로 씁니다.
 
 import { ChevronRight, CircleHelp, CircleUserRound, Languages, Link2, LogOut, Mail, MapPinned, Moon, Shirt, Sun, SunMoon, type LucideIcon } from "lucide-react";
 import Overlay from "@/components/overlay/Overlay";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { InstagramIcon } from "@/components/ui/InstagramIcon";
+import { INSTAGRAM_URL } from "@/lib/links";
 import { LOCALE_NAMES, type Locale } from "@/i18n/messages";
 import { SKY_MODES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
 
@@ -29,6 +31,8 @@ interface MenuSheetProps {
     howTo: string;
     logout: string;
     comingSoon: string;
+    /** 인스타그램 아이콘의 이름 (화면 읽기 도구용) */
+    instagram: string;
   };
   onOpenLetterbox: () => void;
   onOpenCustomize: () => void;
@@ -178,6 +182,21 @@ export function MenuSheet({
           <p className="text-center text-xs" style={{ color: UI_COLORS.muted }}>
             {labels.comingSoon}
           </p>
+          {/* 공식 인스타그램: 로그인 화면과 같은 작고 흐린 아이콘 (줄 대신 아이콘 하나, 12.3 사용자 요청)
+              target="_blank": 새 탭에서 열어 마을 화면이 그대로 남게 합니다 (휴대폰에 인스타 앱이 있으면 보통 앱이 열립니다)
+              rel="noopener noreferrer": 새로 열린 페이지가 우리 페이지를 건드리지 못하게 막는 안전장치
+              size-11(44px): 아이콘은 작아도 손가락으로 누르기 편한 최소 크기는 지킵니다
+              aria-label: 글자 없는 아이콘이라, 화면 읽기 도구가 "공식 인스타그램"이라고 읽게 합니다 */}
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={labels.instagram}
+            className="flex size-11 items-center justify-center rounded-full opacity-70 transition hover:opacity-100 active:scale-90"
+            style={{ color: UI_COLORS.muted }}
+          >
+            <InstagramIcon className="size-[18px]" aria-hidden="true" />
+          </a>
         </div>
       </div>
     </Overlay>

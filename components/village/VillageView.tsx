@@ -1404,6 +1404,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           howTo: t.howToOpen,
           logout: t.logout,
           comingSoon: t.appComingSoon,
+          instagram: t.instagram,
         }}
         // 메뉴의 기능 타일: 메뉴를 닫고(또는 다른 창으로 바꾸고) 그 기능을 실행합니다
         onOpenLetterbox={openLetterbox}
