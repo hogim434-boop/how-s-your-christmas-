@@ -9,8 +9,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { softDot } from "./particles";
-import { useHouseParts } from "./houseGeometry";
+import { candyStripeTexture, goldStripeTexture, useHouseParts } from "./houseGeometry";
+import { GUEST_COLORS, GUEST_LOOK_LEVEL, GUEST_TOWER } from "@/lib/guest/houseLooks";
+import { emitSparkle } from "./reveal";
 import { PLAYER_OBJECT_NAME } from "./FollowCamera";
 import { skipShowThrough } from "./showThrough";
 import { isOccludingShape } from "@/lib/village/occlusion";
@@ -39,6 +42,8 @@ const BODY_POINTS: [number, number, number][] = [
   [-0.35, 1.3, 0],
   [0.35, 1.3, 0],
 ];
+/** 반짝임이 터질 자리 계산용 (모든 집이 같이 씀) */
+const sparkleAt = new THREE.Vector3();
 /** 시선 계산 도구 (모든 집이 같이 씀) */
 const raycaster = new THREE.Raycaster();
 
@@ -86,9 +91,15 @@ interface HouseProps {
   rotation: number;
   /** 벽 색 (theme.ts의 walls 중 하나) */
   wallColor: string;
+  /** 마을 밖 편지로 바뀐 집 단계 (0~5, 안 B 12.3). 0이면 지금까지와 똑같이 그립니다. 2부터 사탕 줄무늬 지붕 */
+  guestLevel?: number;
 }
 
-export function House({ position, rotation, wallColor }: HouseProps) {
+/** 단계가 오를 때 집이 통 튀는 시간(초)과 높이 배율 */
+const BOUNCE_SECONDS = 0.6;
+const BOUNCE_AMOUNT = 0.12;
+
+export function House({ position, rotation, wallColor, guestLevel = 0 }: HouseProps) {
   const group = useRef<THREE.Group>(null);
   // 이 집만의 재질 목록. 다른 집과 재질을 같이 쓰면 함께 흐려지므로 집마다 복사해 둡니다
   const materials = useRef<THREE.Material[]>([]);
@@ -106,12 +117,37 @@ export function House({ position, rotation, wallColor }: HouseProps) {
   // 합쳐 둔 집 모양 (모든 집이 같이 씀)
   const parts = useHouseParts();
   // 이 집만의 재질 2개: 벽(집 색) / 지붕·기둥(원래 색). 그리는 순서는 아래 mesh에서 지정합니다
+  // 3단계부터 쿠키 벽, 5단계는 황금 지붕
+  const cookie = guestLevel >= GUEST_LOOK_LEVEL.cookie;
+  const gold = guestLevel >= GUEST_LOOK_LEVEL.gold;
   const own = useMemo(() => {
     const wall = parts.material.clone();
-    wall.color.set(wallColor);
-    return { wall, other: parts.material.clone() };
-  }, [parts, wallColor]);
-  useEffect(() => () => [own.wall, own.other].forEach((m) => m.dispose()), [own]);
+    wall.color.set(cookie ? GUEST_COLORS.cookie : wallColor);
+    // 쿠키 벽: 통나무 무늬 그림을 빼고 쿠키 색 하나로 칠해, 원래 집과 확실히 달라 보이게 합니다
+    if (cookie) wall.map = null;
+    // 사탕 지붕 재질: 원래 재질을 복사해 그림만 줄무늬로 바꿉니다 (빛 받는 정도는 그대로)
+    const roof = parts.material.clone();
+    roof.map = gold ? goldStripeTexture() : candyStripeTexture();
+    // 과자 탑 재질 (4단계부터): 그림 없이 꼭짓점에 적어 둔 색(쿠키·지붕·아이싱)만 씁니다 → 탑 하나가 그리기 1번
+    const tower = parts.material.clone();
+    tower.map = null;
+    tower.color.set("#ffffff");
+    tower.vertexColors = true;
+    return { wall, other: parts.material.clone(), roof, tower };
+  }, [parts, wallColor, cookie, gold]);
+  useEffect(() => () => Object.values(own).forEach((m) => m.dispose()), [own]);
+  // 2단계부터 사탕 지붕: 지붕을 기둥과 나눠 따로 칠합니다 (보통 집은 덩어리 하나 → 그리기 명령이 늘지 않음)
+  const candyRoof = guestLevel >= GUEST_LOOK_LEVEL.candyRoof;
+  // 4단계부터 집 옆 과자 탑 (집 그룹 안에 둬서, 캐릭터를 가리면 집과 같이 반투명해집니다)
+  const tower = guestLevel >= GUEST_LOOK_LEVEL.tower;
+
+  // 단계가 오르면 집이 한 번 통 튀고 반짝임이 터집니다 (실시간 업그레이드 연출)
+  const shownLevel = useRef(guestLevel);
+  const bounceStart = useRef<number | null>(null);
+  useEffect(() => {
+    if (guestLevel > shownLevel.current) bounceStart.current = -1;
+    shownLevel.current = guestLevel;
+  }, [guestLevel]);
 
   useEffect(() => {
     const g = group.current;
@@ -138,7 +174,7 @@ export function House({ position, rotation, wallColor }: HouseProps) {
       const b = mesh.geometry.boundingBox!.clone().applyMatrix4(toLocal.clone().multiply(mesh.matrixWorld));
       box.union(b);
     }
-    materials.current = [own.wall, own.other];
+    materials.current = Object.values(own);
     prepass.current = extra;
     houseMeshes.current = meshes;
     opacity.current = 1;
@@ -149,10 +185,21 @@ export function House({ position, rotation, wallColor }: HouseProps) {
     return () => {
       extra.forEach((m) => m.removeFromParent());
     };
-  }, [own, parts]);
+  }, [own, parts, candyRoof, tower]);
 
-  useFrame(({ camera, scene }, delta) => {
+  useFrame(({ camera, scene, clock }, delta) => {
     const g = group.current;
+    // 단계가 오른 직후: 크기를 잠깐 키웠다 되돌리며 통 튀게 합니다
+    if (g && bounceStart.current !== null) {
+      if (bounceStart.current < 0) {
+        bounceStart.current = clock.elapsedTime;
+        emitSparkle(g.localToWorld(sparkleAt.set(0, 2.2, 0)), 2.4);
+      }
+      const t = (clock.elapsedTime - bounceStart.current) / BOUNCE_SECONDS;
+      const k = t >= 1 ? 1 : 1 + Math.sin(t * Math.PI) * BOUNCE_AMOUNT * (1 - t);
+      g.scale.set(HOUSE_SCALE * (1 + (k - 1) * 0.5), HOUSE_SCALE * k, HOUSE_SCALE * (1 + (k - 1) * 0.5));
+      if (t >= 1) bounceStart.current = null;
+    }
     // 캐릭터는 한 번 찾아 두고 재사용합니다 (매 프레임 장면 전체를 뒤지지 않게)
     if (!player.current) player.current = scene.getObjectByName(PLAYER_OBJECT_NAME) ?? null;
     const p = player.current;
@@ -189,11 +236,72 @@ export function House({ position, rotation, wallColor }: HouseProps) {
     <>
       <group ref={group} position={position} rotation={[0, rotation, 0]} scale={HOUSE_SCALE}>
         <mesh geometry={parts.wall} material={own.wall} renderOrder={RENDER_ORDER.COLOR} />
-        <mesh geometry={parts.other} material={own.other} renderOrder={RENDER_ORDER.COLOR} />
+        {candyRoof ? (
+          <>
+            <mesh geometry={parts.logs} material={own.other} renderOrder={RENDER_ORDER.COLOR} />
+            <mesh geometry={parts.candyRoof} material={own.roof} renderOrder={RENDER_ORDER.COLOR} />
+          </>
+        ) : (
+          <mesh geometry={parts.other} material={own.other} renderOrder={RENDER_ORDER.COLOR} />
+        )}
+        {tower && (
+          <mesh
+            position={[T.x, 0, T.z]}
+            geometry={towerGeometry(gold)}
+            material={own.tower}
+            renderOrder={RENDER_ORDER.COLOR}
+          />
+        )}
       </group>
       <PhotoWindowGlow position={position} rotation={rotation} />
     </>
   );
+}
+
+// ───────── 과자 탑 (마을 밖 편지 Lv4) ─────────
+// 그림 담당의 진짜 모델이 나오기 전까지 기본 도형으로 만든 임시 탑입니다: 쿠키 원기둥 + 분홍 원뿔 지붕 + 아이싱 띠
+
+/** 집 그룹은 1.9배로 키워져 있으므로, 실제 크기를 배율로 나눠 그룹 안 크기로 바꿉니다 */
+const T = {
+  x: GUEST_TOWER.local.x / HOUSE_SCALE,
+  z: GUEST_TOWER.local.z / HOUSE_SCALE,
+  r: GUEST_TOWER.radius / HOUSE_SCALE,
+  h: GUEST_TOWER.height / HOUSE_SCALE,
+  roofH: GUEST_TOWER.roofHeight / HOUSE_SCALE,
+};
+/** 조각에 한 가지 색을 꼭짓점 색으로 칠합니다 (합칠 수 있게 uv는 빼고 위치·방향·색만 남김) */
+function colored(geometry: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  g.deleteAttribute("uv");
+  const c = new THREE.Color(color);
+  const n = g.getAttribute("position").count;
+  const colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
+/**
+ * 탑 모양 (분홍 지붕 / 황금 지붕 두 가지만 만들어 모든 집이 같이 씀).
+ * ⚡ 트리 장식과 같은 방법: 쿠키 몸통·원뿔 지붕·아이싱 띠 두 개·꼭대기 방울을 색을 꼭짓점에 적어 한 덩어리로 합치고,
+ *    완전히 같은 점은 하나로 합칩니다(mergeVertices). 그래서 탑 하나가 그리기 1번입니다 (예전 3번)
+ */
+const towerCache = new Map<boolean, THREE.BufferGeometry>();
+function towerGeometry(gold: boolean): THREE.BufferGeometry {
+  let geometry = towerCache.get(gold);
+  if (!geometry) {
+    const merged = mergeGeometries([
+      colored(new THREE.CylinderGeometry(T.r, T.r * 1.08, T.h, 20).translate(0, T.h / 2, 0), GUEST_COLORS.cookie),
+      colored(new THREE.ConeGeometry(T.r * 1.4, T.roofH, 20).translate(0, T.h + T.roofH / 2, 0), gold ? GUEST_COLORS.gold : GUEST_COLORS.towerRoof),
+      colored(new THREE.TorusGeometry(T.r * 1.25, 0.07, 8, 28).rotateX(Math.PI / 2).translate(0, T.h + 0.02, 0), GUEST_COLORS.icing),
+      colored(new THREE.TorusGeometry(T.r * 1.1, 0.06, 8, 28).rotateX(Math.PI / 2).translate(0, 0.05, 0), GUEST_COLORS.icing),
+      colored(new THREE.SphereGeometry(0.13, 12, 10).translate(0, T.h + T.roofH + 0.06, 0), GUEST_COLORS.icing),
+    ])!;
+    geometry = mergeVertices(merged, 1e-6);
+    merged.dispose();
+    towerCache.set(gold, geometry);
+  }
+  return geometry;
 }
 
 /** 창문 안 따뜻한 실내 불빛 색 (진짜 조명이 아니라 밝힌 색) */

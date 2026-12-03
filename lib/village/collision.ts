@@ -11,19 +11,25 @@ import {
   type HouseSlot,
 } from "./layout";
 
+import { GUEST_LOOK_LEVEL, GUEST_TOWER, towerSpot } from "@/lib/guest/houseLooks";
+
 export type Circle = { x: number; z: number; r: number };
 export type Point = { x: number; z: number };
 
 /** 가로등 기둥 충돌 반지름 */
 const LAMP_COLLISION_RADIUS = 0.45;
 
-/** 마을의 모든 장애물(트리·집·우체통·가로등)을 동그라미 목록으로 만듭니다. */
-export function buildObstacles(slots: HouseSlot[]): Circle[] {
+/**
+ * 마을의 모든 장애물(트리·집·우체통·가로등)을 동그라미 목록으로 만듭니다.
+ * houseLevels: 집 순서대로의 마을 밖 편지 단계 (안 B). 4단계 이상인 집 옆의 과자 탑도 장애물이 됩니다
+ */
+export function buildObstacles(slots: HouseSlot[], houseLevels?: readonly number[]): Circle[] {
   const circles: Circle[] = [{ x: PLAZA_CENTER.x, z: PLAZA_CENTER.z, r: TREE_COLLISION_RADIUS }];
-  for (const s of slots) {
+  slots.forEach((s, i) => {
     circles.push({ x: s.x, z: s.z, r: HOUSE_COLLISION_RADIUS });
     circles.push({ x: s.mailbox.x, z: s.mailbox.z, r: MAILBOX_COLLISION_RADIUS });
-  }
+    if ((houseLevels?.[i] ?? 0) >= GUEST_LOOK_LEVEL.tower) circles.push({ ...towerSpot(s), r: GUEST_TOWER.collisionRadius });
+  });
   for (const l of lampPositions()) circles.push({ x: l.x, z: l.z, r: LAMP_COLLISION_RADIUS });
   return circles;
 }
