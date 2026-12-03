@@ -14,7 +14,7 @@
 
 import { useState } from "react";
 import { PAPER_LOOK } from "@/components/letters/paperLook";
-import { ChevronLeft, ChevronRight, Lock, Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import {
@@ -46,12 +46,16 @@ interface QuestionSheetProps {
   onSave: (questionNo: number, content: string) => Promise<boolean>;
   /** 마지막 장의 "편지 쓰기"를 눌렀을 때 */
   onWriteLetter: () => void;
+  /** 편지함에서 내 답 [고치기]로 열 때 그 질문 순서(0부터). 없으면 아직 답하지 않은 첫 질문(다 답했으면 편지 장) */
+  editStep?: number;
 }
 
-export function QuestionSheet({ questions, answers, partnerName, letterSent, onSave, onWriteLetter }: QuestionSheetProps) {
+export function QuestionSheet({ questions, answers, partnerName, letterSent, onSave, onWriteLetter, editStep }: QuestionSheetProps) {
   const t = useMessages();
   // 지금 보고 있는 장 (0부터). 처음 열면 아직 답하지 않은 첫 질문으로 (다 답했으면 편지 장)
-  const [index, setIndex] = useState(() => firstUnansweredIndex(questions, answers));
+  // 💡 이전·다음 버튼은 없앴습니다 (12.4 사용자 요청): 한 번 열면 그 한 장만 보여 줍니다.
+  //    처음 연 순간의 장으로 고정해 둡니다 (저장 직후 답이 바뀌어도 연출 중에 다른 장으로 튀지 않게)
+  const [index] = useState(() => editStep ?? firstUnansweredIndex(questions, answers));
   const isLetterStep = index >= questions.length;
 
   return (
@@ -86,30 +90,6 @@ export function QuestionSheet({ questions, answers, partnerName, letterSent, onS
         />
       )}
 
-      {/* 이전·다음 장 */}
-      <div className="flex shrink-0 items-center justify-between">
-        <button
-          type="button"
-          disabled={index === 0}
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold transition active:bg-black/5 disabled:opacity-30"
-          style={{ color: UI_COLORS.navy }}
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          {t.couplePrev}
-        </button>
-        <button
-          type="button"
-          // 아직 답하지 않은 질문은 건너뛸 수 없습니다 (차례대로 답하고, 편지는 마지막에)
-          disabled={isLetterStep || answers[questions[index]] === undefined}
-          onClick={() => setIndex((i) => Math.min(questions.length, i + 1))}
-          className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold transition active:bg-black/5 disabled:opacity-30"
-          style={{ color: UI_COLORS.navy }}
-        >
-          {t.coupleNext}
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
-      </div>
     </div>
   );
 }
