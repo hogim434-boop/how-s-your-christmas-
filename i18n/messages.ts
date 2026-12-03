@@ -91,6 +91,8 @@ export type Messages = {
   /** 메뉴: 언어 고르기 */
   language: string;
   appComingSoon: string;
+  /** 공식 인스타그램 링크 이름 (로그인 화면 아이콘·메뉴 줄) */
+  instagram: string;
   /** 개발용 단계 슬라이더 이름 (?dev일 때만 보임) */
   devLevel: string;
   /** 장식 단계가 올라갔을 때 뜨는 안내 카드의 제목. {n} 자리에 진행률 숫자가 들어갑니다 */
@@ -416,6 +418,7 @@ const messages = {
     skyNight: "夜",
     language: "言語",
     appComingSoon: "アプリは近日公開予定です",
+    instagram: "公式Instagram",
     devLevel: "進み具合",
     decorLevelUpTitle: "飾りつけ{n}%達成！",
     decorNewLabel: "新しい飾り",
@@ -747,6 +750,7 @@ const messages = {
     skyNight: "밤",
     language: "언어",
     appComingSoon: "앱으로 출시 예정",
+    instagram: "공식 인스타그램",
     devLevel: "진행률",
     decorLevelUpTitle: "{n}% 달성!",
     decorNewLabel: "새 장식",
