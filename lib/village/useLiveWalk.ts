@@ -25,6 +25,7 @@ import {
   MAX_REMOTE_AVATARS,
   MOVE_EVENT,
   PROGRESS_EVENT,
+  GUEST_LEVEL_EVENT,
   PROGRESS_REFRESH_MS,
   clampToBounds,
   diffKeys,
@@ -444,6 +445,8 @@ export function useLiveWalk({
       ch.on("presence", { event: "sync" }, onPresenceSync);
       ch.on("broadcast", { event: MOVE_EVENT }, (message) => onMove(message.payload));
       ch.on("broadcast", { event: PROGRESS_EVENT }, onProgress);
+      // 마을 밖 편지로 집 단계가 올랐다는 알림(데이터베이스가 보냄): 진행 숫자와 함께 집 단계도 다시 읽습니다
+      ch.on("broadcast", { event: GUEST_LEVEL_EVENT }, onProgress);
       ch.on("broadcast", { event: EMOTE_EVENT }, (message) => onEmote(message.payload));
       ch.on("broadcast", { event: GREET_EVENT }, (message) => onGreet(message.payload));
       ch.on("broadcast", { event: GREET_OK_EVENT }, (message) => onGreetOk(message.payload));
