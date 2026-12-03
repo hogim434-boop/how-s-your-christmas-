@@ -45,9 +45,6 @@ export default function VillageNameForm({ currentName, onConfirm }: VillageNameF
         void handleSubmit();
       }}
     >
-      <p className="text-sm leading-relaxed" style={{ color: UI_COLORS.muted }}>
-        {t.villageRenameDesc}
-      </p>
       <div className="flex flex-col gap-2">
         <input
           type="text"

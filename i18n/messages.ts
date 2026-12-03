@@ -245,10 +245,9 @@ export type Messages = {
   nicknameTooLong: string;
   nicknameConfirm: string;
   nicknameSaved: string;
-  /** 마을 이름 바꾸기 (Task 032): 메뉴 줄 이름·창 제목·설명·버튼·안내 */
+  /** 마을 이름 바꾸기 (Task 032): 메뉴 줄 이름·창 제목·버튼·안내 */
   villageRename: string;
   villageRenameTitle: string;
-  villageRenameDesc: string;
   villageRenameConfirm: string;
   villageRenamed: string;
   /** 다른 주민이 이름을 바꿨을 때 안내. {name} = 바꾼 사람, {village} = 새 마을 이름 */
@@ -603,7 +602,6 @@ const messages = {
     nicknameSaved: "ニックネームを保存しました",
     villageRename: "村の名前",
     villageRenameTitle: "村の名前を変える",
-    villageRenameDesc: "住民なら誰でも変えられます。変えるとみんなの画面の名前も変わります",
     villageRenameConfirm: "この名前にする",
     villageRenamed: "村の名前を変えました",
     villageRenamedBy: "{name}さんが村の名前を「{village}」に変えました",
@@ -941,7 +939,6 @@ const messages = {
     nicknameSaved: "닉네임을 저장했어요",
     villageRename: "마을 이름",
     villageRenameTitle: "마을 이름 바꾸기",
-    villageRenameDesc: "주민이면 누구나 바꿀 수 있어요. 바꾸면 모두의 화면에서 이름이 바뀌어요",
     villageRenameConfirm: "이 이름으로 할게요",
     villageRenamed: "마을 이름을 바꿨어요",
     villageRenamedBy: "{name}님이 마을 이름을 바꿨어요: 「{village}」",
