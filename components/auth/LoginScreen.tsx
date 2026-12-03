@@ -11,6 +11,8 @@ import type { CSSProperties } from "react";
 import { DM_Serif_Display } from "next/font/google";
 import { MessageCircle } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
+import { InstagramIcon } from "@/components/ui/InstagramIcon";
+import { INSTAGRAM_URL } from "@/lib/links";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { KakaoLoginButton } from "./KakaoLoginButton";
 import { useMessages } from "@/i18n/LocaleContext";
@@ -180,6 +182,19 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         <p style={delay(860)} className={`${RISE} text-center text-[10px] uppercase tracking-[0.3em] text-white/45 [font-family:var(--font-sans)]`}>
           {t.appComingSoon}
         </p>
+        {/* 공식 인스타그램 (12.3): 로그인 버튼보다 눈에 띄지 않게, 구석 글자처럼 작고 흐린 동그란 아이콘.
+            size-11(44px): 아이콘은 작아도 손가락으로 누르기 편한 최소 크기는 지킵니다.
+            aria-label: 글자 없는 아이콘이라, 화면 읽기 도구가 "공식 인스타그램"이라고 읽게 합니다 */}
+        <a
+          href={INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t.instagram}
+          style={delay(960)}
+          className={`${RISE} mx-auto -mt-1 flex size-11 items-center justify-center rounded-full text-white/55 transition hover:text-white/90 active:scale-90`}
+        >
+          <InstagramIcon className="size-[18px]" aria-hidden="true" />
+        </a>
       </div>
 
     </div>
