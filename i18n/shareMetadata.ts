@@ -8,7 +8,7 @@
 //    page.tsx가 openGraph를 새로 정하면, 바깥(layout)에서 자동으로 붙던 그림 정보까지 통째로 덮어써져 그림이 사라지기 때문입니다.
 
 import type { Metadata } from "next";
-import { DEFAULT_LOCALE, getMessages, parseLocale, type Locale } from "./messages";
+import { DEFAULT_LOCALE, getPlainMessages, parseLocale, type Locale } from "./messages";
 
 /** 미리보기 그림 (app/opengraph-image.jpg, 1200×630). 앞쪽 사이트 주소는 배포할 때 Next.js가 붙여 줍니다 */
 const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "How's your Christmas" };
@@ -20,7 +20,8 @@ export function localeFromQuery(value: string | string[] | undefined): Locale | 
 
 /** 이 언어로 된 페이지 제목·설명·미리보기 정보 */
 export function shareMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
-  const t = getMessages(locale);
+  // 미리보기 글자는 메신저 서버가 그대로 가져가므로, 줄바꿈 표시 없는 원래 글자를 씁니다
+  const t = getPlainMessages(locale);
   return {
     title: t.appName,
     description: t.tagline,
