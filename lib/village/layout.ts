@@ -32,7 +32,7 @@ export type TreeModel = {
   collisionRadius: number;
 };
 
-/** 써 본 대왕 트리 모델들. 아래 TREE_MODEL 한 줄만 바꾸면 트리가 바뀝니다 */
+/** 대왕 트리 모델 목록. 새 모델을 넣으면 아래 TREE_MODEL 한 줄만 바꾸면 트리가 바뀝니다 (12.3: 안 쓰는 후보 4종 정리) */
 export const TREE_MODELS = {
   /** Blender로 직접 만든 전나무 (scripts/blender/make_fir.py로 생성, 우리 프로젝트 자체 제작). 11.26: 바늘잎 가지 그림을 입힌 모양으로 다시 만듦 */
   blenderFir: {
@@ -54,63 +54,6 @@ export const TREE_MODELS = {
       [1.0, 0.02],
     ],
     collisionRadius: 4.8,
-  },
-  /** Kenney Holiday Kit "tree" (CC0): 처음부터 쓰던 둥근 원뿔 트리 */
-  kenney: {
-    url: "/models/kenney/tree.glb",
-    height: 1.92,
-    // 아래(반지름 0.6)에서 꼭대기로 갈수록 곧게 가늘어지는 원뿔 모양
-    profile: [
-      [0, 0.63],
-      [1, 0.03],
-    ],
-    collisionRadius: 4.6,
-  },
-  /** Quaternius "Pine" (CC0): 손그림풍 소나무 */
-  pine: {
-    url: "/models/quaternius/pine.glb",
-    height: 7.14,
-    profile: [
-      [0.15, 2.6],
-      [0.3, 2.2],
-      [0.45, 1.7],
-      [0.6, 1.3],
-      [0.75, 1.0],
-      [0.9, 0.6],
-      [1.0, 0.2],
-    ],
-    collisionRadius: 5.5,
-  },
-  /** Quaternius "Pine Trees" 묶음 중 가장 곧은 1그루 (CC0): 각진 카툰풍 소나무 */
-  straightPine: {
-    url: "/models/quaternius/pine_straight.glb",
-    height: 0.788,
-    profile: [
-      [0.12, 0.18],
-      [0.25, 0.145],
-      [0.4, 0.125],
-      [0.55, 0.1],
-      [0.7, 0.075],
-      [0.85, 0.04],
-      [1.0, 0.01],
-    ],
-    collisionRadius: 3.8,
-  },
-  /** Rodri "Fir Tree" (CC-BY 4.0, 작가 표시 필요): 빽빽한 전나무 */
-  fir: {
-    url: "/models/sketchfab/fir_tree.glb",
-    height: 3.59,
-    profile: [
-      [0.05, 1.2],
-      [0.45, 1.2],
-      [0.55, 1.05],
-      [0.65, 0.95],
-      [0.75, 0.85],
-      [0.85, 0.65],
-      [0.95, 0.45],
-      [1.0, 0.25],
-    ],
-    collisionRadius: 5.3,
   },
 } satisfies Record<string, TreeModel>;
 
