@@ -1055,6 +1055,23 @@ const TRAIN = {
 } as const;
 /** 선로: 레일 두 줄 사이 간격의 절반, 레일 굵기, 침목 개수와 크기(폭·높이·두께) */
 const TRACK = { half: 0.22, tube: 0.035, sleepers: 72, sleeper: [0.66, 0.04, 0.12] as const };
+/**
+ * 선로를 까는 높이 = 광장 돌바닥(PlazaFloor, 높이 0.04) 바로 위.
+ * 💡 12.3 떨림 수정: 예전에는 침목 윗면(0.04)이 돌바닥과 "정확히 같은 높이"였습니다.
+ *    두 면이 같은 높이에 겹치면 그래픽 카드가 어느 쪽을 앞에 그릴지 장면마다 헷갈려,
+ *    카메라가 움직일 때(= 캐릭터가 걸을 때) 침목·돌바닥 무늬가 지글지글 떨려 보입니다 (z-fighting).
+ *    → 선로 전체를 돌바닥보다 살짝(0.02) 띄워 겹치지 않게 합니다. 눈으로는 차이가 보이지 않는 높이입니다.
+ */
+const TRACK_BASE = 0.06;
+/** 기차 바퀴가 놓이는 높이 (침목 윗면) */
+const TRAIN_Y = TRACK_BASE + TRACK.sleeper[1];
+/**
+ * 기차 칸에 붙이는 표시: "달빛 그림자를 만들지 않음" (ShadowFlags.tsx가 보고 건너뜀)
+ * 💡 12.3: 밤의 달빛 그림자는 성능 때문에 "물체가 늘거나 줄 때만" 한 번 그려 두고 계속 씁니다.
+ *    그래서 움직이는 기차가 그림자를 만들면, 처음 그린 자리에 기차 그림자가 멈춘 채 남아 있었습니다.
+ *    캐릭터처럼 움직이는 것은 그림자를 만들지 않게 해서, 그림자를 매 장면 다시 그리는 부담도 막습니다.
+ */
+const TRAIN_NO_SHADOW = { noShadowCast: true } as const;
 /** 기차가 출발하는 각도 (광장 오른쪽 앞, 카메라에서 잘 보이는 쪽) */
 const TRAIN_START_ANGLE = 0.9;
 
@@ -1075,7 +1092,7 @@ function TrainTrack() {
       const a = (i / TRACK.sleepers) * Math.PI * 2;
       // 침목은 선로를 가로지르게(원의 바깥 방향으로 길게) 놓습니다
       rotation.makeRotationY(headingAt(a));
-      matrix.makeTranslation(Math.sin(a) * TRAIN.radius, TRACK.sleeper[1] / 2, Math.cos(a) * TRAIN.radius).multiply(rotation);
+      matrix.makeTranslation(Math.sin(a) * TRAIN.radius, TRACK_BASE + TRACK.sleeper[1] / 2, Math.cos(a) * TRAIN.radius).multiply(rotation);
       m.setMatrixAt(i, matrix);
     }
     m.instanceMatrix.needsUpdate = true;
@@ -1088,7 +1105,7 @@ function TrainTrack() {
       </instancedMesh>
       {[-TRACK.half, TRACK.half].map((offset) => (
         // 레일: 바닥에 눕힌 가는 고리
-        <mesh key={offset} rotation={[Math.PI / 2, 0, 0]} position={[0, TRACK.sleeper[1] + TRACK.tube, 0]}>
+        <mesh key={offset} rotation={[Math.PI / 2, 0, 0]} position={[0, TRAIN_Y + TRACK.tube, 0]}>
           <torusGeometry args={[TRAIN.radius + offset, TRACK.tube, 6, 160]} />
           <meshStandardMaterial color="#8d9097" metalness={0.6} roughness={0.35} />
         </mesh>
@@ -1102,7 +1119,7 @@ function PresentTrain() {
   const angle = useRef(TRAIN_START_ANGLE);
   // 처음 그릴 때의 자리 (움직이기 전에도 제자리에 서 있도록)
   const placeCar = (g: THREE.Group, a: number) => {
-    g.position.set(Math.sin(a) * TRAIN.radius, TRACK.sleeper[1], Math.cos(a) * TRAIN.radius);
+    g.position.set(Math.sin(a) * TRAIN.radius, TRAIN_Y, Math.cos(a) * TRAIN.radius);
     g.rotation.y = headingAt(a);
   };
   useFrame((_, delta) => {
@@ -1122,6 +1139,7 @@ function PresentTrain() {
       {TRAIN.cars.map((car, i) => (
         <group
           key={i}
+          userData={TRAIN_NO_SHADOW}
           ref={(g) => {
             cars.current[i] = g;
             if (g) placeCar(g, angle.current - car.lag);
