@@ -6,6 +6,8 @@ import localFont from "next/font/local";
 // 방문자 수·페이지 조회 수를 Vercel 대시보드(Analytics 탭)에 보내는 부품입니다.
 // 💡 배포된 사이트에서만 기록되고, 내 컴퓨터(npm run dev)에서는 기록하지 않습니다.
 import { Analytics } from "@vercel/analytics/next";
+// X 광고 픽셀: X 광고를 보고 온 사람의 방문·마을 만들기를 X 광고 관리자에 알립니다 (운영 주소에서만)
+import { XPixel } from "@/components/analytics/XPixel";
 import "./globals.css";
 import { DEFAULT_LOCALE } from "@/i18n/messages";
 import { shareMetadata } from "@/i18n/shareMetadata";
@@ -71,6 +73,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {children}
         <Analytics />
+        <XPixel />
       </body>
     </html>
   );

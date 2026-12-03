@@ -19,6 +19,7 @@ import { NicknameField } from "@/components/village/NicknameField";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { loginUrl } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/client";
+import { trackXConversion } from "@/lib/analytics/xPixel";
 import { copyText, inviteUrl } from "@/lib/village/invite";
 import { initialNickname, validateNickname } from "@/lib/village/nickname";
 import { UI_COLORS } from "@/lib/village/theme";
@@ -88,6 +89,8 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
     const { error: nicknameError } = await supabase.from("residents").update({ nickname: nickname.trim() }).eq("village_id", data.id);
     if (nicknameError) console.error("닉네임 저장 실패", nicknameError);
     setCreated({ link: inviteUrl(window.location.origin, data.invite_code, locale), villageId: data.id });
+    // X 광고 관리자에 "마을 만들기 완료"를 알립니다 (광고 효과 측정용. 번호가 없으면 아무 일도 안 함)
+    trackXConversion("villageCreated");
   };
   // 복사 결과: 아직 안 누름 / 복사됨 / 실패
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
