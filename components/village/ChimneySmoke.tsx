@@ -85,18 +85,11 @@ function Smoke({ position, color, amount }: { position: [number, number, number]
 interface ChimneySmokeProps {
   slots: HouseSlot[];
   sky: SkyMode;
-  /** 집마다 분홍 솜사탕 연기인지 (마을 밖 편지 Lv2부터, 안 B 12.3). 없으면 모두 보통 연기 */
-  candy?: readonly boolean[];
 }
 
-/** 사탕 지붕 집(마을 밖 편지 Lv2+)의 분홍 솜사탕 연기 */
-const CANDY_SMOKE: Record<SkyMode, { color: string; amount: number }> = {
-  day: { color: "#ff9ec4", amount: 2.4 },
-  night: { color: "#ffb3d4", amount: 2.0 },
-};
-
 /** 모든 집의 굴뚝 연기 */
-export function ChimneySmoke({ slots, sky, candy }: ChimneySmokeProps) {
+export function ChimneySmoke({ slots, sky }: ChimneySmokeProps) {
+  const look = SMOKE_LOOK[sky];
   return (
     <group>
       {slots.map((s, i) => {
@@ -104,12 +97,10 @@ export function ChimneySmoke({ slots, sky, candy }: ChimneySmokeProps) {
         const [x, y, z] = CHIMNEY_TOP;
         const cos = Math.cos(s.rotation);
         const sin = Math.sin(s.rotation);
-        const isCandy = candy?.[i] ?? false;
-        const look = (isCandy ? CANDY_SMOKE : SMOKE_LOOK)[sky];
         return (
           // key에 sky를 넣어, 시간대가 바뀌면 새 색으로 다시 만듭니다
           <Smoke
-            key={`${sky}-${i}-${isCandy}`}
+            key={`${sky}-${i}`}
             position={[s.x + x * cos + z * sin, y, s.z - x * sin + z * cos]}
             color={look.color}
             amount={look.amount}

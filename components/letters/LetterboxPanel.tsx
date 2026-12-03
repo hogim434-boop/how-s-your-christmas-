@@ -8,7 +8,7 @@
 //  - 보낸 편지: 받는 사람과 미리보기, 수정·삭제 버튼. 삭제는 한 번 더 물어봅니다.
 //  - 12.25부터는 수정·삭제가 끝나므로 버튼을 숨깁니다.
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ChevronRight, Lock, Mail, MailOpen, Pencil, Trash2 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useMessages } from "@/i18n/LocaleContext";
@@ -41,13 +41,11 @@ interface LetterboxPanelProps {
   onRead: (letterId: string) => void;
   onEdit: (recipientId: string) => void;
   onDelete: (recipientId: string) => void;
-  /** 받은 편지 탭 맨 위에 넣을 "마을 밖에서 온 편지" 카드 (안 B, 12.3) */
-  guestSection?: ReactNode;
 }
 
 type Tab = "received" | "sent";
 
-export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete, guestSection }: LetterboxPanelProps) {
+export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete }: LetterboxPanelProps) {
   const t = useMessages();
   const [tab, setTab] = useState<Tab>("received");
   // 지금 "정말 지울까요?"를 묻고 있는 편지 (없으면 null)
@@ -78,7 +76,6 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
         ]}
       />
 
-      {tab === "received" && guestSection}
       {tab === "received" && (
         <ul className="flex flex-col gap-2">
           {received.length === 0 && empty(t.letterboxEmptyReceived)}

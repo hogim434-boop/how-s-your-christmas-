@@ -370,55 +370,6 @@ export type Messages = {
   coupleHowToStep3Desc: string;
   coupleHowToStep4Title: string;
   coupleHowToStep4Desc: string;
-  // ── 마을 밖 편지: 공개 편지 쓰기 화면 /to/코드 (안 B, 12.3) ──
-  /** {name} = 받는 사람 */
-  guestPageTitle: string;
-  guestPageDesc: string;
-  guestNameLabel: string;
-  guestNamePlaceholder: string;
-  guestStart: string;
-  guestSentTitle: string;
-  /** {name}의 집 Lv.{lv} */
-  guestHouseLevel: string;
-  /** 집 단계 이름 (0~5) */
-  guestLevelNames: readonly string[];
-  guestMakeOwn: string;
-  guestInvalidTitle: string;
-  guestInvalidDesc: string;
-  guestClosedTitle: string;
-  guestClosedDesc: string;
-  guestTooMany: string;
-  guestSendFailed: string;
-  /** 링크 미리보기 설명 ({name} = 받는 사람) */
-  guestShareTitle: string;
-  guestShareDesc: string;
-  // ── 마을 밖 편지: 스토리 공유·밖 편지함·실시간 업그레이드 (안 B, 12.3) ──
-  storyShare: string;
-  storyShareDesc: string;
-  storyStep1: string;
-  storyStep2: string;
-  storyStep3: string;
-  storyShareButton: string;
-  storySaveImage: string;
-  storyCopyLink: string;
-  storyLinkCopied: string;
-  storyShareUnsupported: string;
-  storyLoadFailed: string;
-  storyDemo: string;
-  /** 공유 이미지에 들어가는 글 */
-  storyImageHeadline: string;
-  storyImageSub: string;
-  storyImageSticker: string;
-  /** 편지함 "밖에서 온 편지" 구역 ({n} = 통수) */
-  guestLettersTitle: string;
-  guestLettersCount: string;
-  guestLettersNext: string;
-  guestLettersMax: string;
-  guestLettersLocked: string;
-  guestLettersEmpty: string;
-  /** 실시간 집 업그레이드 안내 ({name} = 주민, {lv} = 단계) */
-  guestLevelUpMine: string;
-  guestLevelUpOther: string;
 };
 
 /** 질문 하나의 문구. 🎲 질문이면 a·b 선택지가 있습니다 */
@@ -764,46 +715,6 @@ const messages = {
     coupleHowToStep3Desc: "質問に全部答えたら、最後に手紙を書きます。答えと手紙が増えるほどツリーが飾られ、12月25日にふたりの答えを一緒に開けます",
     coupleHowToStep4Title: "飾りをふたり好みのデザインに",
     coupleHowToStep4Desc: "飾りをタップすると形や色を変えられます。村が50・80・100%になると模様・飾り・仕上げも選べます",
-    guestPageTitle: "{name}さんに手紙を書いてください",
-    guestPageDesc: "手紙が集まるほど、{name}さんの家が少しずつお菓子の家に変わります。手紙は12月25日に{name}さんだけが開けます",
-    guestNameLabel: "あなたの名前",
-    guestNamePlaceholder: "相手に表示される名前",
-    guestStart: "手紙を書く",
-    guestSentTitle: "{name}さんのポストに手紙が届きました！",
-    guestHouseLevel: "{name}さんの家 Lv.{lv}",
-    guestLevelNames: ["ふつうの家", "灯りのともる家", "キャンディ屋根の家", "クッキーの家", "お菓子の塔がある家", "黄金のお菓子の城"],
-    guestMakeOwn: "わたしも村をつくる",
-    guestInvalidTitle: "このリンクは使えません",
-    guestInvalidDesc: "リンクが間違っているか、相手が村を出たようです",
-    guestClosedTitle: "手紙の受付は終わりました",
-    guestClosedDesc: "12月25日になったので、もう手紙を送れません",
-    guestTooMany: "少し時間をおいてからもう一度送ってください",
-    guestSendFailed: "送れませんでした。もう一度お試しください",
-    guestShareTitle: "{name}さんに手紙を書いてください",
-    guestShareDesc: "手紙が届くたびに{name}さんの家がお菓子の家に変わります",
-    storyShare: "ストーリーで手紙をもらう",
-    storyShareDesc: "ストーリーにリンクを載せると、村の外の友だちもログインなしで手紙を書けます。手紙が1・3・5・7・10通集まるたびに、自分の家がお菓子の家に変わります",
-    storyStep1: "下のボタンを押すとリンクがコピーされ、画像が開きます",
-    storyStep2: "インスタグラム → ストーリーを選びます",
-    storyStep3: "スタンプ → 「リンク」を押して貼り付けます",
-    storyShareButton: "ストーリーに載せる",
-    storySaveImage: "画像を保存",
-    storyCopyLink: "リンクだけコピー",
-    storyLinkCopied: "手紙リンクをコピーしました",
-    storyShareUnsupported: "このブラウザではそのまま共有できません。画像を保存してリンクをコピーしてください",
-    storyLoadFailed: "リンクを作れませんでした。もう一度お試しください",
-    storyDemo: "練習用の村では本物のリンクは作られません",
-    storyImageHeadline: "わたしに手紙を書いてね",
-    storyImageSub: "手紙が届くたびに、わたしの家がお菓子の家に変わるよ",
-    storyImageSticker: "ここにリンクスタンプ",
-    guestLettersTitle: "村の外から届いた手紙",
-    guestLettersCount: "{n}通",
-    guestLettersNext: "あと{n}通で家がアップグレードします",
-    guestLettersMax: "家が最高の段階になりました",
-    guestLettersLocked: "12月25日に開けます",
-    guestLettersEmpty: "ストーリーにリンクを載せて手紙をもらってみましょう",
-    guestLevelUpMine: "村の外から手紙が届いて、わたしの家がLv.{lv}になりました！",
-    guestLevelUpOther: "{name}さんの家がLv.{lv}になりました！",
   },
   ko: {
     appName: "How's your Christmas",
@@ -1142,46 +1053,6 @@ const messages = {
     coupleHowToStep3Desc: "질문에 다 답하면 마지막으로 편지를 써요. 답과 편지가 모일수록 트리가 꾸며지고, 12월 25일에 둘의 답을 함께 열어 봐요",
     coupleHowToStep4Title: "장식을 우리 마음대로 꾸미기",
     coupleHowToStep4Desc: "트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요. 마을이 50·80·100%가 되면 무늬·꾸미기·마무리도 열려요",
-    guestPageTitle: "{name}님에게 편지를 써 주세요",
-    guestPageDesc: "편지가 모일수록 {name}님의 집이 조금씩 과자집으로 변해요. 편지는 12월 25일에 {name}님만 열어 볼 수 있어요",
-    guestNameLabel: "내 이름",
-    guestNamePlaceholder: "받는 사람에게 보일 이름",
-    guestStart: "편지 쓰기",
-    guestSentTitle: "{name}님 우체통에 편지가 들어갔어요!",
-    guestHouseLevel: "{name}님의 집 Lv.{lv}",
-    guestLevelNames: ["평범한 집", "불이 켜진 집", "사탕 지붕 집", "쿠키 집", "과자 탑이 있는 집", "황금 과자 성"],
-    guestMakeOwn: "나도 마을 만들기",
-    guestInvalidTitle: "사용할 수 없는 링크예요",
-    guestInvalidDesc: "링크가 잘못되었거나, 받는 사람이 마을을 떠났어요",
-    guestClosedTitle: "편지 받기가 끝났어요",
-    guestClosedDesc: "12월 25일이 되어 이제 편지를 보낼 수 없어요",
-    guestTooMany: "잠시 뒤에 다시 보내 주세요",
-    guestSendFailed: "보내지 못했어요. 다시 시도해 주세요",
-    guestShareTitle: "{name}님에게 편지를 써 주세요",
-    guestShareDesc: "편지가 올 때마다 {name}님의 집이 과자집으로 변해요",
-    storyShare: "스토리로 편지 받기",
-    storyShareDesc: "스토리에 링크를 올리면 마을 밖 친구도 로그인 없이 나에게 편지를 쓸 수 있어요. 편지가 1·3·5·7·10통 모일 때마다 내 집이 과자집으로 변해요",
-    storyStep1: "아래 버튼을 누르면 링크가 복사되고 이미지가 열려요",
-    storyStep2: "인스타그램 → 스토리를 골라요",
-    storyStep3: "스티커 → '링크'를 눌러 붙여 넣어요",
-    storyShareButton: "스토리에 올리기",
-    storySaveImage: "이미지 저장",
-    storyCopyLink: "링크만 복사",
-    storyLinkCopied: "편지 링크를 복사했어요",
-    storyShareUnsupported: "이 브라우저에서는 바로 공유할 수 없어요. 이미지를 저장하고 링크를 복사해 주세요",
-    storyLoadFailed: "링크를 만들지 못했어요. 다시 시도해 주세요",
-    storyDemo: "연습용 마을에서는 진짜 링크가 만들어지지 않아요",
-    storyImageHeadline: "나에게 편지를 써 줘",
-    storyImageSub: "편지가 올 때마다 우리 집이 과자집으로 변해요",
-    storyImageSticker: "여기에 링크 스티커",
-    guestLettersTitle: "마을 밖에서 온 편지",
-    guestLettersCount: "{n}통",
-    guestLettersNext: "{n}통 더 받으면 집이 업그레이드돼요",
-    guestLettersMax: "집이 최고 단계가 되었어요",
-    guestLettersLocked: "12월 25일에 열 수 있어요",
-    guestLettersEmpty: "스토리에 링크를 올려 편지를 받아 보세요",
-    guestLevelUpMine: "마을 밖에서 편지가 와서 내 집이 Lv.{lv}가 되었어요!",
-    guestLevelUpOther: "{name}님의 집이 Lv.{lv}가 되었어요!",
   },
 } satisfies Record<Locale, Messages>;
 

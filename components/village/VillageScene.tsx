@@ -34,8 +34,6 @@ import { NightAtmosphere } from "./NightAtmosphere";
 import { MerryFireworks } from "./MerryFirework";
 import { VillageSnow } from "./VillageSnow";
 import { ChimneySmoke } from "./ChimneySmoke";
-import { GuestHouseDecor } from "./GuestHouseDecor";
-import type { GuestLevels } from "@/lib/guest/levels";
 import { SkyEffects } from "./SkyEffects";
 import type { DummyResident } from "@/lib/dummy/village";
 import type { CharacterParts } from "@/types/domain";
@@ -43,8 +41,6 @@ import { hasDecor } from "@/lib/decor/decorTable";
 
 interface VillageSceneProps {
   residents: DummyResident[];
-  /** 마을 밖 편지로 바뀐 주민별 집 단계 { 사용자 번호: 1~5 } (안 B, 12.3). 없으면 모두 0단계 */
-  guestLevels?: GuestLevels;
   /** 집 자리 (houseSlots 결과). residents와 같은 순서·같은 개수 */
   slots: HouseSlot[];
   /** 집이 놓인 원의 반지름 (경계·숲 위치 계산용) */
@@ -104,7 +100,6 @@ interface VillageSceneProps {
 
 function VillageScene({
   residents,
-  guestLevels,
   slots,
   villageRadius,
   nameTags,
@@ -131,9 +126,6 @@ function VillageScene({
   trailer,
 }: VillageSceneProps) {
   const theme = SKY_THEMES[sky];
-  // 집 순서대로의 단계 목록 (마을 밖 편지, 안 B). 사탕 지붕 집(2단계+)은 연기도 분홍색
-  const houseLevels = useMemo(() => residents.map((r) => guestLevels?.[r.id] ?? 0), [residents, guestLevels]);
-  const candySmoke = useMemo(() => houseLevels.map((lv) => lv >= 2), [houseLevels]);
   // 울퉁불퉁한 눈밭: 숲 끝(울타리 + 30)까지. 그 바깥은 평평한 먼 눈밭
   const fence = villageRadius + FENCE_MARGIN;
   const detailRadius = fence + 30;
@@ -206,7 +198,6 @@ function VillageScene({
                 position={[slot.x, 0, slot.z]}
                 rotation={slot.rotation}
                 wallColor={VILLAGE_COLORS.walls[i % VILLAGE_COLORS.walls.length]}
-                guestLevel={houseLevels[i]}
               />
               <Mailbox
                 residentId={resident.id}
@@ -228,15 +219,12 @@ function VillageScene({
         {/* 12.25 ~ 12.26: 트리 위 하늘에 "Merry Christmas" 글자 폭죽 (모든 마을) */}
         {christmas && <MerryFireworks />}
         {/* 집집마다 굴뚝 연기 (아침·밤 모두) */}
-        <ChimneySmoke slots={slots.slice(0, residents.length)} sky={sky} candy={candySmoke} />
-        {/* 마을 밖 편지로 꾸며진 집들 (안 B): 창문 불빛·리스·랜턴·지붕 전구… */}
-        <GuestHouseDecor slots={slots.slice(0, residents.length)} levels={houseLevels} />
+        <ChimneySmoke slots={slots.slice(0, residents.length)} sky={sky} />
         {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지 */}
         <Player
           parts={playerParts}
           store={walkStore}
           slots={slots}
-          houseLevels={houseLevels}
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
           heightAt={terrain.heightAt}
           start={playerStart}
