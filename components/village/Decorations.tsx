@@ -16,8 +16,7 @@ import { SantaDoll } from "./SantaDoll";
 import { GallopingReindeer, type Gallop } from "./GallopingReindeer";
 import { upgradedMaterial } from "./upgradedOrnaments";
 import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, useReveal, type Reveal } from "./reveal";
-import { BULB_COLORS, BulbString, festoonBulbGeometry, stringPoint } from "./BulbString";
-import { InstancedKit, placement } from "./InstancedKit";
+import { BulbString, stringPoint } from "./BulbString";
 import { NIGHT_GLOW, useNight } from "./nightContext";
 import { VfxFireworks, type FireworkShell } from "./VfxFireworks";
 import { softDot } from "./particles";
@@ -101,124 +100,6 @@ function StringLights() {
           reveal={{ stage: 1, delay: i * 0.22 }}
         />
       ))}
-    </group>
-  );
-}
-
-/**
- * 집 지붕 테두리를 따라 다는 전구 줄 (집 안쪽 좌표 기준. 앞면이 +z) — 11.25 사용자 요청: 시안처럼
- * 지붕 부품을 재서 얻은 값입니다: 처마 끝 x ±2.45·높이 1.75, 용마루(꼭대기) 높이 4.3, 지붕 앞뒤 끝 z ±2.3
- * - 앞 박공(삼각형) 두 변: 왼쪽 처마 → 꼭대기 → 오른쪽 처마
- * - 양옆 처마: 앞에서 뒤로 곧게
- */
-const EAVE = { x: 2.45, y: 1.75 };
-const RIDGE_Y = 4.3;
-const ROOF_Z = 2.3;
-const ROOF_LIGHTS: { from: [number, number, number]; to: [number, number, number]; count: number }[] = [
-  { from: [-EAVE.x, EAVE.y, ROOF_Z], to: [0, RIDGE_Y, ROOF_Z], count: 9 },
-  { from: [0, RIDGE_Y, ROOF_Z], to: [EAVE.x, EAVE.y, ROOF_Z], count: 9 },
-  { from: [-EAVE.x, EAVE.y, ROOF_Z], to: [-EAVE.x, EAVE.y, -ROOF_Z], count: 11 },
-  { from: [EAVE.x, EAVE.y, ROOF_Z], to: [EAVE.x, EAVE.y, -ROOF_Z], count: 11 },
-];
-
-/** 집마다 번갈아 놓는 옆 장식: 장식된 작은 트리 / 눈사람 A / 눈사람 B (KayKit). 위치는 집 안쪽 좌표 */
-const SIDE_PROPS = [
-  { name: "christmas_tree_decorated", local: placement([3.1, 0, 1.4], 0, 0.6) },
-  { name: "snowman_A", local: placement([3.0, 0, 1.6], -0.4, 0.9) },
-  { name: "snowman_B", local: placement([3.0, 0, 1.6], -0.4, 0.8) },
-] as const;
-/** 현관문(왼쪽 칸) 위의 리스. 위치는 집 안쪽 좌표 */
-const DOOR_WREATH = placement([-0.95, 1.7, 2.35], 0, 0.55);
-/** 집 한 채의 지붕 전구 개수 */
-const ROOF_BULBS = ROOF_LIGHTS.reduce((sum, l) => sum + l.count, 0);
-/** 지붕 전구 크기 (유리알 반지름). 가로등 전등줄과 같은 전구 모양을 작게 씁니다 */
-const ROOF_BULB_SIZE = 0.075;
-const ROOF_BULB_SAG = 0.08;
-
-/** 모든 집의 지붕 테두리 전구를 한 번에 그립니다 (집이 많아져도 그리기 명령은 1번) */
-/** 집 장식이 생기는 단계와, 새로 생길 때 집 한 채에서 다음 집으로 넘어가는 간격(초) */
-const HOUSE_STAGE = 5;
-const HOUSE_STEP = 0.15;
-
-function RoofLights({ houses }: { houses: THREE.Matrix4[] }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const night = useNight();
-  useLayoutEffect(() => {
-    const m = mesh.current;
-    if (!m) return;
-    const matrix = new THREE.Matrix4();
-    const point = new THREE.Vector3();
-    const color = new THREE.Color();
-    let n = 0;
-    for (const house of houses) {
-      for (const { from, to, count } of ROOF_LIGHTS) {
-        for (let i = 0; i < count; i++) {
-          const t = (i + 0.5) / count;
-          // 직선 위의 점에서, 가운데일수록 아래로 살짝 내림 (BulbString과 같은 계산)
-          const droop = ROOF_BULB_SAG * 4 * t * (1 - t);
-          point
-            .set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - droop, from[2] + (to[2] - from[2]) * t)
-            .applyMatrix4(house);
-          m.setMatrixAt(n, matrix.makeScale(ROOF_BULB_SIZE, ROOF_BULB_SIZE, ROOF_BULB_SIZE).setPosition(point));
-          // 밤에는 색을 몇 배로 밝혀서 빛 번짐 효과가 불빛처럼 퍼뜨리게 합니다
-          m.setColorAt(n, color.set(BULB_COLORS[i % BULB_COLORS.length]).multiplyScalar(night ? NIGHT_GLOW : 1));
-          n++;
-        }
-      }
-    }
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [houses, night]);
-  // 새로 생길 때: 집집마다 차례로, 전구가 하나씩 켜집니다
-  useInstancedReveal(mesh, {
-    stage: HOUSE_STAGE,
-    delayOf: (n) => Math.floor(n / ROOF_BULBS) * HOUSE_STEP + (n % ROOF_BULBS) * 0.012,
-    seconds: 0.2,
-  });
-
-  return (
-    <instancedMesh ref={mesh} args={[festoonBulbGeometry(), undefined, houses.length * ROOF_BULBS]} frustumCulled={false}>
-      {/* 소켓 달린 전구 모양. vertexColors: 모양에 칠해 둔 명암(검은 소켓)을 전구 색에 곱합니다 */}
-      <meshBasicMaterial vertexColors toneMapped={false} />
-    </instancedMesh>
-  );
-}
-
-/**
- * 집 옆 장식 + 현관 리스 + 지붕 테두리 전구 줄
- * ⚡ 집마다 따로 그리지 않고, 같은 모델끼리 모아 한 번에 그립니다 (InstancedKit)
- * 💡 12.3: 원래 마을 진행률 5단계에 모든 집에 달리던 장식입니다. 지금은 진행률과 상관없이
- *    "마을 밖 사람이 스토리 링크로 보낸 편지"를 받은 사람의 집만 꾸미는 데 다시 쓸 예정이라 남겨 둡니다.
- */
-export function HouseDecor({ slots }: { slots: HouseSlot[] }) {
-  const { houses, wreaths, props } = useMemo(() => {
-    // 집마다 "집 안쪽 좌표 → 마을 좌표"로 바꾸는 행렬
-    const houses = slots.map((s) => placement([s.x, 0, s.z], s.rotation));
-    return {
-      houses,
-      wreaths: houses.map((h) => h.clone().multiply(DOOR_WREATH)),
-      // 옆 장식 종류별로 그 장식을 놓을 집들만 모읍니다
-      props: SIDE_PROPS.map((prop, kind) =>
-        houses.filter((_, i) => i % SIDE_PROPS.length === kind).map((h) => h.clone().multiply(prop.local)),
-      ),
-    };
-  }, [slots]);
-
-  return (
-    <group>
-      {/* 새로 생길 때: 집집마다 차례로 톡 나타나고 그 자리에서 반짝임이 터집니다 */}
-      <InstancedKit pack="kaykit" name="wreath" matrices={wreaths} reveal={{ stage: HOUSE_STAGE, step: HOUSE_STEP, every: 1, offset: 0, sparkle: 0 }} />
-      {SIDE_PROPS.map((prop, kind) => (
-        <InstancedKit
-          key={prop.name}
-          pack="kaykit"
-          name={prop.name}
-          matrices={props[kind]}
-          // 이 장식은 집 세 채마다 하나씩 놓이므로, j번째 조각은 (j × 3 + kind)번째 집의 것입니다
-          reveal={{ stage: HOUSE_STAGE, step: HOUSE_STEP, every: SIDE_PROPS.length, offset: kind, sparkle: 1.1 }}
-        />
-      ))}
-      <RoofLights key={houses.length} houses={houses} />
     </group>
   );
 }
