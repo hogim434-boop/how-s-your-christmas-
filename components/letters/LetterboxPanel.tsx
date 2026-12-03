@@ -7,6 +7,8 @@
 //    아직 안 연 편지는 내용을 미리 보여 주지 않고 "안 읽음" 표시만, 열어 본 편지는 내용 한 줄 미리보기를 보여 줍니다.
 //  - 보낸 편지: 받는 사람과 미리보기, 수정·삭제 버튼. 삭제는 한 번 더 물어봅니다.
 //  - 12.25부터는 수정·삭제가 끝나므로 버튼을 숨깁니다.
+//  - 커플 마을(12.4): 질문지 답도 편지로 칩니다. 보낸 편지 = 내 답 + 마지막 편지,
+//    받은 편지 = 상대 답(12.25 전에는 잠긴 줄) + 상대 편지. 답은 [고치기]만 있고 지우기는 없습니다.
 
 import { useState } from "react";
 import { ChevronRight, Lock, Mail, MailOpen, Pencil, Trash2 } from "lucide-react";
@@ -30,6 +32,31 @@ export type SentLetterRow = {
   edited: boolean;
 };
 
+/** 커플 마을 답 한 줄 */
+export type AnswerRow = {
+  /** 몇 번째 질문인지 (0부터) */
+  step: number;
+  /** 질문 문구 */
+  question: string;
+  /** 답 미리보기 (🎲 답은 "내 선택 · 예상"으로 풀어서) */
+  preview: string;
+};
+
+/** 커플 마을일 때만 넘기는 값 */
+export type CoupleLetterbox = {
+  partnerName: string;
+  /** 내가 답한 질문들 */
+  sentAnswers: AnswerRow[];
+  /** 12.25 전: 상대가 답한 개수 (내용은 받을 수 없어 잠긴 줄로만) */
+  lockedAnswerCount: number;
+  /** 12.25 후: 상대의 답 */
+  receivedAnswers: AnswerRow[];
+  /** 내 답 [고치기]: 그 질문부터 질문지를 엽니다 */
+  onEditAnswer: (step: number) => void;
+  /** 상대 답 줄을 누르면 "둘의 답 보기"를 엽니다 */
+  onOpenAnswers: () => void;
+};
+
 interface LetterboxPanelProps {
   received: ReceivedLetter[];
   sent: SentLetterRow[];
@@ -41,11 +68,13 @@ interface LetterboxPanelProps {
   onRead: (letterId: string) => void;
   onEdit: (recipientId: string) => void;
   onDelete: (recipientId: string) => void;
+  /** 커플 마을이면 질문지 답도 편지처럼 함께 보여 줍니다 (12.4) */
+  couple?: CoupleLetterbox;
 }
 
 type Tab = "received" | "sent";
 
-export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete }: LetterboxPanelProps) {
+export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete, couple }: LetterboxPanelProps) {
   const t = useMessages();
   const [tab, setTab] = useState<Tab>("received");
   // 지금 "정말 지울까요?"를 묻고 있는 편지 (없으면 null)
@@ -62,6 +91,40 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
       {text}
     </li>
   );
+  // 잠긴 편지 한 줄: 보낸 사람·내용 없이 자물쇠와 남은 날만 (누를 수 없음)
+  const lockedRow = (key: string) => (
+    <li key={key} className={`${row} flex items-start gap-3 p-3.5`}>
+      <span className={iconBox} style={{ backgroundColor: UI_COLORS.surface, color: UI_COLORS.muted }}>
+        <Lock className="size-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 self-center">
+        <p className="text-sm font-semibold">{t.letterLocked}</p>
+        <p className="text-xs" style={{ color: UI_COLORS.muted }}>
+          {t.letterLockedUntil.replace("{n}", String(daysLeft))}
+        </p>
+      </div>
+    </li>
+  );
+  // 답 한 줄의 글자 부분: "질문 n" 꼬리표 + 질문 문구, 그 아래 답 미리보기
+  const answerText = (answer: AnswerRow) => (
+    <>
+      <span className="flex items-center gap-2 text-sm font-semibold">
+        <span
+          className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+          style={{ backgroundColor: UI_COLORS.surface, color: UI_COLORS.muted }}
+        >
+          {t.coupleStep.replace("{n}", String(answer.step + 1))}
+        </span>
+        <span className="min-w-0 truncate">{answer.question}</span>
+      </span>
+      <span className="mt-0.5 block break-words text-sm leading-relaxed" style={{ color: UI_COLORS.muted }}>
+        {answer.preview}
+      </span>
+    </>
+  );
+  // 탭 숫자: 커플 마을은 답도 편지로 셉니다
+  const receivedTotal = received.length + (couple ? (locked ? couple.lockedAnswerCount : couple.receivedAnswers.length) : 0);
+  const sentTotal = sent.length + (couple?.sentAnswers.length ?? 0);
 
   return (
     <div className="flex flex-col gap-3">
@@ -71,28 +134,36 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
         onChange={setTab}
         options={[
           // 안 읽은 편지가 있으면 빨간 점(●)을 붙여 알려 줍니다
-          { value: "received", label: `${t.letterboxReceived} ${received.length}${unread > 0 ? " ●" : ""}` },
-          { value: "sent", label: `${t.letterboxSent} ${sent.length}` },
+          { value: "received", label: `${t.letterboxReceived} ${receivedTotal}${unread > 0 ? " ●" : ""}` },
+          { value: "sent", label: `${t.letterboxSent} ${sentTotal}` },
         ]}
       />
 
       {tab === "received" && (
         <ul className="flex flex-col gap-2">
-          {received.length === 0 && empty(t.letterboxEmptyReceived)}
+          {receivedTotal === 0 && empty(t.letterboxEmptyReceived)}
+          {/* 커플 마을: 상대의 답. 12.25 전에는 개수만큼 잠긴 줄, 12.25부터는 누르면 둘의 답 보기 */}
+          {couple &&
+            (locked
+              ? Array.from({ length: couple.lockedAnswerCount }, (_, i) => lockedRow(`answer-${i}`))
+              : couple.receivedAnswers.map((answer) => (
+                  <li key={`answer-${answer.step}`}>
+                    <button
+                      type="button"
+                      onClick={couple.onOpenAnswers}
+                      className={`${row} flex w-full items-center gap-3 p-3.5 text-left transition active:scale-[0.99]`}
+                    >
+                      <span className={iconBox} style={{ backgroundColor: `${UI_COLORS.accent}1a`, color: UI_COLORS.accent }}>
+                        <MailOpen className="size-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">{answerText(answer)}</span>
+                      <ChevronRight className="size-4 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
+                    </button>
+                  </li>
+                )))}
           {received.map((letter) =>
             letter.content === null ? (
-              // 잠긴 편지: 보낸 사람·내용 없이 자물쇠와 남은 날만 (누를 수 없음)
-              <li key={letter.id} className={`${row} flex items-start gap-3 p-3.5`}>
-                <span className={iconBox} style={{ backgroundColor: UI_COLORS.surface, color: UI_COLORS.muted }}>
-                  <Lock className="size-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 self-center">
-                  <p className="text-sm font-semibold">{t.letterLocked}</p>
-                  <p className="text-xs" style={{ color: UI_COLORS.muted }}>
-                    {t.letterLockedUntil.replace("{n}", String(daysLeft))}
-                  </p>
-                </div>
-              </li>
+              lockedRow(letter.id)
             ) : (
               // 잠금이 풀린 편지: 줄 전체가 버튼입니다. 누르면 편지 읽기 창이 열립니다
               <li key={letter.id}>
@@ -132,14 +203,29 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
       )}
 
       {/* 12.25부터는 고치기·지우기가 끝났다는 것을 알려 줍니다 (버튼이 왜 없는지 알 수 있게) */}
-      {tab === "sent" && !locked && sent.length > 0 && (
+      {tab === "sent" && !locked && sentTotal > 0 && (
         <p className="px-1 text-xs" style={{ color: UI_COLORS.muted }}>
           {t.lettersClosed}
         </p>
       )}
       {tab === "sent" && (
         <ul className="flex flex-col gap-2">
-          {sent.length === 0 && empty(t.letterboxEmptySent)}
+          {sentTotal === 0 &&
+            empty(couple ? t.coupleEmptySent.replace("{name}", couple.partnerName) : t.letterboxEmptySent)}
+          {/* 커플 마을: 내가 담은 답. 12.25 전에는 [고치기]만 (답은 지우는 기능이 없고, 지우면 트리 진행이 줄어듦) */}
+          {couple?.sentAnswers.map((answer) => (
+            <li key={`answer-${answer.step}`} className={`${row} flex flex-col overflow-hidden`}>
+              <div className="min-w-0 px-4 pb-2 pt-3.5">{answerText(answer)}</div>
+              {locked && (
+                <div className="flex justify-end border-t border-[#eef0f5] px-1.5 py-1">
+                  <button type="button" onClick={() => couple.onEditAnswer(answer.step)} className={TEXT_BUTTON}>
+                    <Pencil className="size-4" aria-hidden="true" />
+                    {t.edit}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
           {sent.map((letter) => (
             <li key={letter.recipientId} className={`${row} flex flex-col overflow-hidden`}>
               <div className="min-w-0 px-4 pb-2 pt-3.5">
