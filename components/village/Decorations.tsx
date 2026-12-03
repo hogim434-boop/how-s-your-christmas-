@@ -185,10 +185,12 @@ function RoofLights({ houses }: { houses: THREE.Matrix4[] }) {
 }
 
 /**
- * 집 옆 장식 + 현관 리스 + 지붕 테두리 전구 줄 (4단계)
+ * 집 옆 장식 + 현관 리스 + 지붕 테두리 전구 줄
  * ⚡ 집마다 따로 그리지 않고, 같은 모델끼리 모아 한 번에 그립니다 (InstancedKit)
+ * 💡 12.3: 원래 마을 진행률 5단계에 모든 집에 달리던 장식입니다. 지금은 진행률과 상관없이
+ *    "마을 밖 사람이 스토리 링크로 보낸 편지"를 받은 사람의 집만 꾸미는 데 다시 쓸 예정이라 남겨 둡니다.
  */
-function HouseDecor({ slots }: { slots: HouseSlot[] }) {
+export function HouseDecor({ slots }: { slots: HouseSlot[] }) {
   const { houses, wreaths, props } = useMemo(() => {
     // 집마다 "집 안쪽 좌표 → 마을 좌표"로 바꾸는 행렬
     const houses = slots.map((s) => placement([s.x, 0, s.z], s.rotation));
@@ -1150,12 +1152,116 @@ function Gifts({ level }: { level: number }) {
   );
 }
 
+// ───────── 선물 기차 (5단계) ─────────
+
+/**
+ * 50%(5단계) 선물 기차 — 12.3 사용자 요청: 원래 5단계였던 "집 장식"은 마을 밖 편지로 받는 개인 보상으로 옮기고,
+ * 그 자리에 선물을 실은 기차를 넣었습니다. 트리 밑동 둘레의 동그란 선로를 따라 천천히 돕니다. (KayKit 기차 모델)
+ *  - radius : 선로 반지름. 트리 둘레(약 4.8)와 바닥 선물(5.9부터) 사이를 지나도록 정했습니다
+ *  - scale  : 기차 크기 배율 (모델 원래 크기는 폭 0.44 · 길이 0.86)
+ *  - speed  : 도는 빠르기(초당 라디안). 0.2면 한 바퀴에 약 31초
+ *  - cars   : 맨 앞 기관차부터 각 칸의 모델 이름과 "앞 칸에서 뒤로 떨어진 각도"(라디안)
+ */
+const TRAIN = {
+  radius: 5.25,
+  scale: 1.5,
+  speed: 0.2,
+  cars: [
+    { name: "train_locomotive", lag: 0 },
+    { name: "train_tender_presents_A", lag: 0.235 },
+    { name: "train_tender_presents_A", lag: 0.435 },
+  ],
+} as const;
+/** 선로: 레일 두 줄 사이 간격의 절반, 레일 굵기, 침목 개수와 크기(폭·높이·두께) */
+const TRACK = { half: 0.22, tube: 0.035, sleepers: 72, sleeper: [0.66, 0.04, 0.12] as const };
+/** 기차가 출발하는 각도 (광장 오른쪽 앞, 카메라에서 잘 보이는 쪽) */
+const TRAIN_START_ANGLE = 0.9;
+
+/** 각도 a 지점에서 원을 따라 앞으로 갈 때 바라보는 방향 (모델 앞이 +z). 산타 썰매와 같은 계산 */
+function headingAt(angle: number) {
+  return Math.atan2(Math.cos(angle), -Math.sin(angle));
+}
+
+/** 동그란 선로: 레일 두 줄 + 침목 (침목은 한 번에 그립니다) */
+function TrainTrack() {
+  const sleepers = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = sleepers.current;
+    if (!m) return;
+    const matrix = new THREE.Matrix4();
+    const rotation = new THREE.Matrix4();
+    for (let i = 0; i < TRACK.sleepers; i++) {
+      const a = (i / TRACK.sleepers) * Math.PI * 2;
+      // 침목은 선로를 가로지르게(원의 바깥 방향으로 길게) 놓습니다
+      rotation.makeRotationY(headingAt(a));
+      matrix.makeTranslation(Math.sin(a) * TRAIN.radius, TRACK.sleeper[1] / 2, Math.cos(a) * TRAIN.radius).multiply(rotation);
+      m.setMatrixAt(i, matrix);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  }, []);
+  return (
+    <group>
+      <instancedMesh ref={sleepers} args={[undefined, undefined, TRACK.sleepers]} frustumCulled={false}>
+        <boxGeometry args={TRACK.sleeper} />
+        <meshStandardMaterial color="#6b4a33" roughness={0.9} />
+      </instancedMesh>
+      {[-TRACK.half, TRACK.half].map((offset) => (
+        // 레일: 바닥에 눕힌 가는 고리
+        <mesh key={offset} rotation={[Math.PI / 2, 0, 0]} position={[0, TRACK.sleeper[1] + TRACK.tube, 0]}>
+          <torusGeometry args={[TRAIN.radius + offset, TRACK.tube, 6, 160]} />
+          <meshStandardMaterial color="#8d9097" metalness={0.6} roughness={0.35} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function PresentTrain() {
+  const cars = useRef<(THREE.Group | null)[]>([]);
+  const angle = useRef(TRAIN_START_ANGLE);
+  // 처음 그릴 때의 자리 (움직이기 전에도 제자리에 서 있도록)
+  const placeCar = (g: THREE.Group, a: number) => {
+    g.position.set(Math.sin(a) * TRAIN.radius, TRACK.sleeper[1], Math.cos(a) * TRAIN.radius);
+    g.rotation.y = headingAt(a);
+  };
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1);
+    if (dt <= 0) return; // 멈춘 장면(시간이 흐르지 않음)에서는 계산하지 않습니다
+    angle.current += dt * TRAIN.speed;
+    TRAIN.cars.forEach((car, i) => {
+      const g = cars.current[i];
+      if (g) placeCar(g, angle.current - car.lag);
+    });
+  });
+  return (
+    <group>
+      <PopIn stage={5} sparkle={0}>
+        <TrainTrack />
+      </PopIn>
+      {TRAIN.cars.map((car, i) => (
+        <group
+          key={i}
+          ref={(g) => {
+            cars.current[i] = g;
+            if (g) placeCar(g, angle.current - car.lag);
+          }}
+        >
+          {/* 칸마다 앞에서부터 차례로 톡 나타납니다 */}
+          <PopIn stage={5} delay={0.3 + i * 0.2} sparkleY={0.6}>
+            <Kit pack="kaykit" name={car.name} scale={TRAIN.scale} />
+          </PopIn>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 // ───────── 전체 ─────────
 
 interface DecorationsProps {
   /** 장식 단계 (0~10). 0이면 아무것도 그리지 않음 */
   level: number;
-  /** 집 자리 (집 옆 장식용) */
+  /** 집 자리 (집 장식용). 💡 12.3: 집 장식을 진행률에서 뺐기 때문에 지금은 쓰지 않습니다. 마을 밖 편지로 집을 꾸미는 기능에서 다시 씁니다 */
   slots: HouseSlot[];
   /** 대왕 트리에 달린 장식 (lib/decor/treeOrnaments.ts 가 마을 단계와 주민이 바꾼 디자인으로 만든 목록) */
   ornaments: readonly TreeOrnament[];
@@ -1175,7 +1281,7 @@ interface DecorationsProps {
   hideSantaRudolph?: boolean;
 }
 
-export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlying = false, christmas = false, fireworkShells, hideStar = false, hideSantaRudolph = false, hideTreeDecor = false, sparseTreeLights = false }: DecorationsProps) {
+export function Decorations({ level, ornaments, onOrnamentPick, santaFlying = false, christmas = false, fireworkShells, hideStar = false, hideSantaRudolph = false, hideTreeDecor = false, sparseTreeLights = false }: DecorationsProps) {
   const keys = new Set(visibleStages(level).map((s) => s.key));
   // 단계가 올라간 순간을 기억합니다: 그 구간에 새로 생긴 장식만 등장 연출을 합니다 (reveal.tsx)
   // 💡 화면을 그리는 도중에 "이전 값과 달라졌는지" 비교해 상태를 맞추는 방법입니다 (React가 권하는 방식)
@@ -1205,7 +1311,7 @@ export function Decorations({ level, slots, ornaments, onOrnamentPick, santaFlyi
       {keys.has("string_lights") && <StringLights />}
       <AmbientProps />
       {!hideTreeDecor && !sparseTreeLights && <TreeOrnaments ornaments={ornaments} onPick={onOrnamentPick} />}
-      {keys.has("house_decor") && <HouseDecor slots={slots} />}
+      {keys.has("present_train") && <PresentTrain />}
       {keys.has("santa_rudolph") && !hideSantaRudolph && <SantaRudolph flying={santaFlying} />}
       {keys.has("tree_lights") && !hideTreeDecor && !sparseTreeLights && <TreeLights warm={keys.has("tree_lights_upgrade")} />}
       {keys.has("tree_lights_upgrade") && !hideTreeDecor && <TreeTwinkleLights sparse={sparseTreeLights} />}

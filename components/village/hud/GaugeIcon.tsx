@@ -69,16 +69,21 @@ const ICONS: Record<DecorKey, ReactNode> = {
       <rect x="9.5" y="4" width="12" height="6.5" rx="2.2" fill={WHITE} stroke="#e3e5ee" strokeWidth="1" />
     </>
   ),
-  // 50% 집 장식 · 지붕 전구 줄
-  house_decor: (
+  // 50% 선물 기차: 빨간 기관차 + 선물을 실은 초록 칸 (12.3: 집 장식 대신)
+  present_train: (
     <>
-      <rect x="7" y="15" width="18" height="13" rx="1.5" fill="#c98a5a" />
-      <path d="M3.5 16 L16 5 L28.5 16 Z" fill="#8a3b3b" />
-      <rect x="13.6" y="20" width="4.8" height="8" rx="1" fill="#6b4226" />
-      <circle cx="8" cy="14" r="1.7" fill={GOLD} />
-      <circle cx="12" cy="10.6" r="1.7" fill={GREEN} />
-      <circle cx="20" cy="10.6" r="1.7" fill={BLUE} />
-      <circle cx="24" cy="14" r="1.7" fill={RED} />
+      <path d="M2 27.5 H30" stroke="#8d9097" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="4.5" y="8.5" width="3.2" height="6" rx="0.8" fill="#3b3b44" />
+      <rect x="3" y="14" width="13" height="10" rx="1.6" fill={RED} />
+      <rect x="10" y="8.5" width="6" height="6.5" rx="1" fill="#b83a35" />
+      <rect x="11.4" y="10" width="3.2" height="3" rx="0.5" fill={GOLD} />
+      <rect x="18" y="18" width="11" height="6" rx="1.2" fill={GREEN} />
+      <rect x="19.5" y="11" width="8" height="7" rx="0.8" fill={GOLD} />
+      <path d="M23.5 11 V18 M19.5 14.5 H27.5" stroke={RED} strokeWidth="1.5" />
+      <circle cx="6.5" cy="25" r="2.4" fill="#3b3b44" />
+      <circle cx="12.5" cy="25" r="2.4" fill="#3b3b44" />
+      <circle cx="21" cy="25" r="2.1" fill="#3b3b44" />
+      <circle cx="26" cy="25" r="2.1" fill="#3b3b44" />
     </>
   ),
   // 60% 눈송이: 가지 여섯 개

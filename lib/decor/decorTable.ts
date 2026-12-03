@@ -22,7 +22,7 @@ export type DecorKey =
   | "red_bauble" // 빨간 방울 (+ 초록 방울)
   | "tree_lights" // 트리를 빙글빙글 감는 알록달록 전구 줄
   | "stocking" // 산타 양말 (+ 지팡이 사탕 + 노란 종)
-  | "house_decor" // 집 옆 인형 또는 트리 + 집 정면 전구 줄
+  | "present_train" // 선물을 실은 기차가 트리 둘레 선로를 돎 (12.3: 원래 이 자리의 "집 장식"은 마을 밖 편지 보상으로 옮김)
   | "snowflake" // 눈송이 (+ 쿠키)
   | "santa_rudolph" // 산타 & 루돌프 인형
   | "ornament_upgrade" // 오너먼트 업그레이드: 방울·종·지팡이 사탕·눈송이·쿠키가 화려한 모양으로 교체됨 (양말은 그대로)
@@ -46,6 +46,8 @@ export type DecorStage = {
  * 11.26 미팅(#21)에서 순서를 다시 정했습니다. (노션 "장식표 (11.26)" 기준)
  *  - 3단계 전구 줄 추가: 알록달록한 전구 줄을 트리에 빙글빙글 감음
  *  - 4단계 산타 양말 3개 + 지팡이 사탕 3개 + 노란 종 3개
+ *  - 5단계 선물 기차 (12.3 사용자 요청): 원래 "집 장식(리스·지붕 전구·집 옆 장식)"이었는데,
+ *    마을 밖 편지를 받은 사람의 집만 꾸미는 개인 보상으로 옮기고 이 자리에 트리 둘레를 도는 선물 기차를 넣었습니다
  *  - 6단계 눈송이 3개 + 쿠키 3개
  *  - 8단계 오너먼트 업그레이드 (11.28 도안): 같은 자리의 장식이 업그레이드 모양으로 교체됩니다
  *    (무늬 방울·리본 종·리본 지팡이·얼음 눈꽃·옷 입은 쿠키. 양말은 그대로) → components/village/upgradedOrnaments.ts
@@ -58,7 +60,7 @@ export const DECOR_STAGES: readonly DecorStage[] = [
   { level: 2, key: "red_bauble", count: 3, ornament: true },
   { level: 3, key: "tree_lights", count: 1, ornament: false },
   { level: 4, key: "stocking", count: 3, ornament: true },
-  { level: 5, key: "house_decor", count: null, ornament: false },
+  { level: 5, key: "present_train", count: 1, ornament: false },
   { level: 6, key: "snowflake", count: 3, ornament: true },
   { level: 7, key: "santa_rudolph", count: 1, ornament: false },
   { level: 8, key: "ornament_upgrade", count: null, ornament: true },
