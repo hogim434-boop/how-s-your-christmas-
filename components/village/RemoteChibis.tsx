@@ -3,7 +3,7 @@
 // 같은 마을에 지금 접속해 있는 "다른 주민들"의 캐릭터입니다. (Task 025-2, Task 014에서 꾸미기 캐릭터로 교체)
 // - 주민마다 고른 옷이 달라서, 주민 한 명 = 물체 하나(그리기 1번)로 그립니다. (chibiModel.ts)
 //   뼈대가 없는 캐릭터라, 예전 캐릭터에서 무거웠던 "뼈 자세 계산"이 없습니다.
-// - 걷는 계산(lib/village/walker.ts)과 한 장면에 조금씩 나눠 하는 규칙은 예전 방식(RemotePlayersClassic.tsx)과 같습니다.
+// - 걷는 계산(lib/village/walker.ts)로 위치를 계산하고, 한 장면에 조금씩 나눠 계산합니다.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
