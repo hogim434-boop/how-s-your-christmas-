@@ -2,6 +2,8 @@
 // 화면 코드에는 글자를 직접 쓰지 않고, 여기서 꺼내 씁니다.
 // 그래야 문구를 고칠 때 이 파일 하나만 보면 되고, 두 언어가 어긋나지 않습니다.
 
+import { withJaBreaks } from "./jaLineBreak";
+
 /** 지원하는 언어: ja(일본어), ko(한국어) */
 export type Locale = "ja" | "ko";
 
@@ -1042,8 +1044,23 @@ export const DEFAULT_LOCALE: Locale = "ja";
 /** 언어 고르기 버튼에 쓰는 이름 (각 언어를 그 언어로 표기) */
 export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어" };
 
+/**
+ * 화면에 보여 줄 문구 묶음 (12.3)
+ * 일본어는 말마디 경계에 보이지 않는 줄바꿈 자리(\u200B)를 넣어 둡니다. → 아이폰에서도 "グルー/プ"처럼 낱말 중간이 잘리지 않습니다.
+ * (자세한 이유는 i18n/jaLineBreak.ts. 한국어는 띄어쓰기 + CSS keep-all로 이미 해결되어 그대로 씁니다)
+ */
+const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko };
+
 /** 원하는 언어의 문구 묶음을 꺼냅니다. 예: getMessages("ko").tagline */
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
+  return displayMessages[locale];
+}
+
+/**
+ * 줄바꿈 자리 표시가 없는 "원래 글자" 그대로의 문구 묶음.
+ * 화면 밖으로 나가는 글자(링크 미리보기 제목·설명 등)에 씁니다. 보이지 않는 글자가 섞이면 검색·복사에서 엉뚱해질 수 있기 때문입니다.
+ */
+export function getPlainMessages(locale: Locale = DEFAULT_LOCALE): Messages {
   return messages[locale];
 }
 
