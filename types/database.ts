@@ -288,6 +288,7 @@ export type Database = {
           kind: string
           max_decor_level: number
           name: string
+          name_changed_by: string | null
           photo_save_count: number
           star_attached_at: string | null
         }
@@ -301,6 +302,7 @@ export type Database = {
           kind: string
           max_decor_level?: number
           name: string
+          name_changed_by?: string | null
           photo_save_count?: number
           star_attached_at?: string | null
         }
@@ -314,6 +316,7 @@ export type Database = {
           kind?: string
           max_decor_level?: number
           name?: string
+          name_changed_by?: string | null
           photo_save_count?: number
           star_attached_at?: string | null
         }
@@ -321,6 +324,13 @@ export type Database = {
           {
             foreignKeyName: "villages_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "villages_name_changed_by_fkey"
+            columns: ["name_changed_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -344,6 +354,7 @@ export type Database = {
           kind: string
           max_decor_level: number
           name: string
+          name_changed_by: string | null
           photo_save_count: number
           star_attached_at: string | null
         }
@@ -399,6 +410,10 @@ export type Database = {
           pick4: number
           slot: number
         }[]
+      }
+      rename_village: {
+        Args: { p_name: string; p_village: string }
+        Returns: string
       }
       village_progress: {
         Args: { p_village: string }
