@@ -33,19 +33,6 @@ export function mixPose(a: CamPose, b: CamPose, k: number): CamPose {
   return { pos: mixVec(a.pos, b.pos, k), look: mixVec(a.look, b.look, k), fov: mix(a.fov, b.fov, k) };
 }
 
-/** 열쇠 자세(키프레임) 목록 사이를 시간에 따라 이어 줍니다. 각 구간은 ease로 부드럽게 */
-export function keyframes(t: number, keys: readonly { t: number; pose: CamPose }[], ease = easeInOut): CamPose {
-  if (t <= keys[0].t) return keys[0].pose;
-  for (let i = 1; i < keys.length; i++) {
-    if (t <= keys[i].t) {
-      const a = keys[i - 1];
-      const b = keys[i];
-      return mixPose(a.pose, b.pose, ease(clamp01((t - a.t) / (b.t - a.t))));
-    }
-  }
-  return keys[keys.length - 1].pose;
-}
-
 /** 0~1 구간을 시간 [from, to] 안에서 부드럽게 (그 밖은 0 또는 1) */
 export const phase = (t: number, from: number, to: number, ease = easeInOut) => ease(clamp01((t - from) / (to - from)));
 

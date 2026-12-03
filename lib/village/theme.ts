@@ -41,9 +41,6 @@ export const SKY_THEMES = {
   night: { sky: "#1c2550", fog: [44, 120] as [number, number], lightText: true },
 } as const;
 
-/** 가로등 불빛 색 (따뜻한 노란빛) */
-export const LAMP_LIGHT_COLOR = "#ffc98a";
-
 
 /** 화면(DOM) 쪽 색 */
 export const UI_COLORS = {

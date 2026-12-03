@@ -33,20 +33,6 @@ export type UpgradeKind =
   | "snowflake"
   | "cookie";
 
-const UPGRADE_KINDS: readonly string[] = [
-  "red_bauble",
-  "green_bauble",
-  "yellow_bell",
-  "candy_cane",
-  "snowflake",
-  "cookie",
-];
-
-/** 이 종류에 업그레이드 모양이 있는지 (양말처럼 없는 종류는 원래 모델을 그대로 씁니다) */
-export function hasUpgrade(kind: string): kind is UpgradeKind {
-  return UPGRADE_KINDS.includes(kind);
-}
-
 // ───────── 주민이 고른 색을 입히는 부품 (11.30) ─────────
 // 색 자리에 TINT 를 넘기면 그 부품은 "흰색 + 색 입힘 1"로 만들어집니다. 실제 색은 그릴 때 입혀지므로(재질 셰이더),
 // 색이 서로 다른 장식도 모양 하나를 같이 씁니다. (⚡ 색마다 모양을 따로 만들지 않아 메모리가 늘지 않습니다)

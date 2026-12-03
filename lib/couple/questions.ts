@@ -14,9 +14,6 @@ export const QUESTION_POOL_SIZE = 20;
 /** 마을마다 뽑는 질문 수 (⚡ 5 + ⏳ 4) */
 export const QUESTIONS_PER_VILLAGE = 9;
 
-/** 한 사람이 내야 하는 개수: 질문 9개 + 마지막 편지 1통 */
-export const ITEMS_PER_PERSON = QUESTIONS_PER_VILLAGE + 1;
-
 /** 질문 종류: quick = ⚡ 간단히 답하는 질문, deep = ⏳ 생각하는 질문 */
 export type QuestionGroup = "quick" | "deep";
 
