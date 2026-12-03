@@ -7,6 +7,7 @@ import {
   isGuessRight,
   normalizeQuestionSet,
   parseChoice,
+  partnerAnswerCount,
   QUESTIONS,
   questionOf,
   serializeChoice,
@@ -75,5 +76,17 @@ describe("진행 상황", () => {
     expect(allAnswered(questions, all)).toBe(true);
     expect(firstUnansweredIndex(questions, all)).toBe(questions.length);
     expect(allAnswered([], {})).toBe(false);
+  });
+});
+
+describe("상대 답 수 (12.25 전, 진행 개수에서 빼서 구함)", () => {
+  const base = { questionCount: 9 };
+  it("전체에서 내 답·내 편지·받은 편지를 뺀 만큼", () => {
+    expect(partnerAnswerCount({ ...base, doneCount: 12, myAnswerCount: 5, mySentLetter: false, receivedLetterCount: 0 })).toBe(7);
+    expect(partnerAnswerCount({ ...base, doneCount: 20, myAnswerCount: 9, mySentLetter: true, receivedLetterCount: 1 })).toBe(9);
+  });
+  it("0보다 작거나 질문 수보다 크게 나오지 않음", () => {
+    expect(partnerAnswerCount({ ...base, doneCount: 1, myAnswerCount: 3, mySentLetter: false, receivedLetterCount: 0 })).toBe(0);
+    expect(partnerAnswerCount({ ...base, doneCount: 40, myAnswerCount: 0, mySentLetter: false, receivedLetterCount: 0 })).toBe(9);
   });
 });

@@ -120,5 +120,25 @@ export function firstUnansweredIndex(questions: readonly number[], answers: Answ
   return index === -1 ? questions.length : index;
 }
 
+/**
+ * 12.25 전, 상대가 질문에 몇 개 답했는지 (12.4: 편지함의 "받은 편지"에 잠긴 줄로 보여 주려고)
+ * 💡 보안 규칙 때문에 상대 답은 12.25 전에 한 줄도 읽을 수 없습니다. 대신 진행 개수(doneCount)는
+ *    "마을의 모든 편지 + 모든 답"이라서, 거기서 내 것과 받은 편지를 빼면 상대 답 수가 남습니다.
+ *    계산이 어긋나도 이상한 숫자가 보이지 않게 0 ~ 질문 수 사이로 자릅니다.
+ */
+export function partnerAnswerCount(input: {
+  doneCount: number;
+  myAnswerCount: number;
+  /** 내가 상대에게 마지막 편지를 보냈는지 */
+  mySentLetter: boolean;
+  /** 상대에게서 받은 편지 수 (잠긴 편지 포함) */
+  receivedLetterCount: number;
+  /** 이 마을 질문 수 (9) */
+  questionCount: number;
+}): number {
+  const rest = input.doneCount - input.myAnswerCount - (input.mySentLetter ? 1 : 0) - input.receivedLetterCount;
+  return Math.min(Math.max(rest, 0), input.questionCount);
+}
+
 /** 글 답의 최대 글자 수 (데이터베이스 couple_answers.content 와 같음) */
 export const ANSWER_MAX_LENGTH = 500;
