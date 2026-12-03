@@ -4,11 +4,11 @@
 // 11.26 사용자 요청: 화면 위에 흩어져 있던 버튼(편지함·꾸미기·초대)을 여기로 옮겼습니다.
 //   1) 맨 위: 자주 쓰는 기능 3개 (아이콘 타일). 트리 전체 보기는 화면 왼쪽 아래 버튼으로 따로 있습니다
 //   1-2) 마을 목록: 내가 들어간 다른 마을로 이동 (F017, Task 017)
-//   2) 가운데: 설정 (하늘 아침/밤, 언어)
+//   2) 가운데: 설정 (하늘 아침/밤, 언어, 마을 이름·닉네임 바꾸기)
 //   3) 아래: 로그아웃(지금은 안내 메시지만), "앱 출시 coming soon" 안내, 공식 인스타그램 아이콘 (12.3: 로그인 화면처럼 작은 아이콘)
 // 겹쳐 뜨는 창 뼈대는 components/overlay/Overlay.tsx를 그대로 씁니다.
 
-import { ChevronRight, CircleHelp, CircleUserRound, Languages, Link2, LogOut, Mail, MapPinned, Moon, Shirt, Sun, SunMoon, type LucideIcon } from "lucide-react";
+import { ChevronRight, CircleHelp, CircleUserRound, Languages, Link2, LogOut, Mail, MapPinned, Moon, PenLine, Shirt, Sun, SunMoon, type LucideIcon } from "lucide-react";
 import Overlay from "@/components/overlay/Overlay";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
@@ -23,6 +23,8 @@ interface MenuSheetProps {
     letterbox: string;
     customize: string;
     nickname: string;
+    /** 마을 이름 바꾸기 줄의 이름 (Task 032) */
+    villageName: string;
     invite: string;
     villages: string;
     skyMode: string;
@@ -43,6 +45,8 @@ interface MenuSheetProps {
   onOpenHowTo: () => void;
   /** 닉네임 바꾸기 창 열기. 없으면 줄을 숨깁니다 (연습용 마을) */
   onOpenNickname?: () => void;
+  /** 마을 이름 바꾸기 창 열기 (주민이면 누구나, Task 032). 없으면 줄을 숨깁니다 (연습용 마을) */
+  onOpenVillageName?: () => void;
   /** 지금 하늘 (아침 / 밤) */
   sky: SkyMode;
   onSkyChange: (sky: SkyMode) => void;
@@ -82,6 +86,7 @@ export function MenuSheet({
   onOpenVillages,
   onOpenHowTo,
   onOpenNickname,
+  onOpenVillageName,
   sky,
   onSkyChange,
   locale,
@@ -140,6 +145,21 @@ export function MenuSheet({
               options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: l }))}
             />
           </div>
+          {onOpenVillageName && (
+            <>
+              <span className="mx-4 h-px bg-[#e2e4ec]" aria-hidden="true" />
+              {/* 마을 이름 바꾸기 (Task 032): 줄 전체가 버튼입니다 */}
+              <button
+                type="button"
+                onClick={onOpenVillageName}
+                className="flex min-h-14 items-center gap-3 px-4 text-left transition active:bg-black/5"
+              >
+                <PenLine className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.villageName}</span>
+                <ChevronRight className="size-4 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
+              </button>
+            </>
+          )}
           {onOpenNickname && (
             <>
               <span className="mx-4 h-px bg-[#e2e4ec]" aria-hidden="true" />

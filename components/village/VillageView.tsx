@@ -48,6 +48,7 @@ import { toVillageList, type MyVillageRow } from "@/lib/villages/list";
 import { fetchMyVillages } from "@/lib/villages/store";
 import { HowToPlay } from "./HowToPlay";
 import NicknameForm from "./NicknameForm";
+import VillageNameForm from "./VillageNameForm";
 import { Toast, type ToastMessage } from "./hud/Toast";
 import Overlay from "@/components/overlay/Overlay";
 import { LetterForm } from "@/components/letters/LetterForm";
@@ -66,6 +67,7 @@ import { copyText, inviteUrl } from "@/lib/village/invite";
 import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
+import { fetchVillageName, nameChangeNotice, renameVillage } from "@/lib/villages/rename";
 import {
   initialSentLetters,
   loadSentLetters,
@@ -136,6 +138,8 @@ type OverlayState =
   | { kind: "read"; letterId: string; firstOpen: boolean }
   | { kind: "customize" }
   | { kind: "nickname" }
+  // 마을 이름 바꾸기 (Task 032): 주민이면 누구나
+  | { kind: "villageName" }
   | { kind: "menu" }
   // 진행률 게이지 (F008): 단계별 장식 목록. 달성한 줄을 누르면 마을에서 그 장식이 깜빡임
   | { kind: "gauge" }
@@ -440,7 +444,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
     return () => clearTimeout(timer);
   }, [now]);
 
-  const villageName = village.name;
+  // 마을 이름 (Task 032): 주민이면 누구나 바꿀 수 있어서, 화면을 연 사이에도 바뀔 수 있습니다.
+  // 바뀐 이름을 화면에 바로 보이려고 "어떤 이름(from)을 무엇(to)으로 바꿨는지"를 기억합니다.
+  // 💡 서버에서 마을을 다시 읽어(router.refresh) 새 이름이 들어오면 from이 달라지므로, 그때부터는 서버 값을 그대로 씁니다
+  const [renamed, setRenamed] = useState<{ from: string; to: string } | null>(null);
+  const villageName = renamed && renamed.from === village.name ? renamed.to : village.name;
+  // 진행 숫자를 다시 읽을 때(아래 refreshProgress) "지금 보이는 이름"과 비교하려고 상자(ref)에도 담아 둡니다
+  const shownName = useRef(villageName);
+  useEffect(() => {
+    shownName.current = villageName;
+  }, [villageName]);
 
   // ── 마을 목록 (F017, Task 017) ──
   // 목록은 창을 열 때마다 새로 읽습니다 (다른 사람이 입주하거나 편지를 쓰면 주민 수·진행률이 바뀌기 때문에 기억해 두지 않습니다)
@@ -540,16 +553,28 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const refreshProgress = useCallback(async () => {
     const call = ++progressCall.current;
     // 트리 장식의 디자인도 함께 다시 읽습니다 (그 사이 다른 주민이 장식을 바꿨을 수 있습니다)
-    const [next, nextDesigns] = await Promise.all([fetchProgress(village.id), fetchDesigns(village.id)]);
+    // 마을 이름도 함께 다시 읽습니다 (그 사이 다른 주민이 이름을 바꿨을 수 있습니다, Task 032)
+    const [next, nextDesigns, nextName] = await Promise.all([
+      fetchProgress(village.id),
+      fetchDesigns(village.id),
+      fetchVillageName(village.id),
+    ]);
     if (call !== progressCall.current) return;
     if (nextDesigns) setOrnamentDesigns(nextDesigns);
+    const change = nextName ? nameChangeNotice(shownName.current, nextName, myId) : null;
+    if (change) {
+      setRenamed({ from: village.name, to: change.name });
+      // 다른 주민이 바꿨으면 누가 바꿨는지 알려 줍니다 (이름을 모르는 사람이면 이름만 조용히 바꿈)
+      const who = change.by ? village.residents.find((r) => r.id === change.by)?.name : undefined;
+      if (who) showToast(t.villageRenamedBy.replace("{name}", who).replace("{village}", change.name));
+    }
     if (!next) return;
     setDoneCount(next.doneCount);
     setLiveResidentCount(next.residentCount);
     setLiveCapacity(next.capacity);
     // 새 주민이 들어와 있으면: 서버에서 마을 정보를 다시 받아 새 집을 그립니다 (화면 전체 새로고침 없이)
     if (next.residentCount > shownResidentCount) router.refresh();
-  }, [village.id, shownResidentCount, router]);
+  }, [village.id, village.name, village.residents, myId, shownResidentCount, router, showToast, t.villageRenamedBy]);
   // 함께 걷기의 실시간 연결: 진짜 마을이고 기능이 켜져 있을 때만 엽니다 (lib/village/useLiveWalk.ts)
   // 화면이 모르는 주민(방금 입주한 사람)의 소식이 오면 진행 숫자를 다시 읽어 새 집을 그립니다
   const residentIds = useMemo(() => village.residents.map((r) => r.id), [village.residents]);
@@ -849,6 +874,27 @@ export default function VillageView({ id, options, village: realVillage, level, 
       // 서버에서 마을을 다시 읽어 화면의 내 이름을 새 닉네임으로 바꿉니다
       router.refresh();
     }
+    closeOverlay();
+  };
+
+  // 마을 이름 바꾸기 (Task 032): 저장하고, 접속 중인 다른 주민에게도 알립니다
+  const handleVillageNameConfirm = async (name: string) => {
+    // 이름이 그대로면 저장하지 않고 닫습니다
+    if (village.isDemo || name === villageName) {
+      closeOverlay();
+      return;
+    }
+    const result = await renameVillage(village.id, name);
+    if (!result.ok) {
+      // 실패하면 창을 닫지 않습니다 (입력한 이름이 남아 있어 다시 누를 수 있게)
+      showToast(result.reason === "notResident" ? t.notResidentNotice : t.saveFailed);
+      return;
+    }
+    setRenamed({ from: village.name, to: result.name });
+    showToast(t.villageRenamed);
+    // 같은 마을에 접속한 사람들에게 "다시 읽어 보세요"라고 알립니다 → 그 화면은 진행 숫자와 함께 새 이름을 읽고 안내를 띄웁니다
+    // (접속하지 않은 주민은 다음에 들어올 때 새 이름을 봅니다)
+    live.announceProgress();
     closeOverlay();
   };
 
@@ -1383,6 +1429,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
         {/* key: 이름이 바뀌면 입력칸을 새 이름으로 다시 시작합니다 */}
         {me && <NicknameForm key={me.name} currentName={me.name} onConfirm={handleNicknameConfirm} />}
       </Overlay>
+      <Overlay open={overlay?.kind === "villageName"} onClose={closeOverlay} title={t.villageRenameTitle}>
+        {/* key: 이름이 바뀌면 입력칸을 새 이름으로 다시 시작합니다 */}
+        <VillageNameForm key={villageName} currentName={villageName} onConfirm={handleVillageNameConfirm} />
+      </Overlay>
       {/* 마을 목록 (F017): 칸을 누르면 그 마을로 이동합니다 */}
       <Overlay open={overlay?.kind === "villages"} onClose={closeOverlay} title={t.villages}>
         <VillageListPanel items={villageItems} status={villageList.status} onSelect={selectVillage} onRetry={openVillages} />
@@ -1396,6 +1446,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           letterbox: t.letterbox,
           customize: t.customize,
           nickname: t.nickname,
+          villageName: t.villageRename,
           invite: t.invite,
           villages: t.villages,
           skyMode: t.skyMode,
@@ -1417,6 +1468,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
         onOpenHowTo={() => setOverlay({ kind: "howto" })}
         // 닉네임은 진짜 마을에서만 바꿀 수 있습니다 (연습용 마을은 저장할 곳이 없음)
         onOpenNickname={village.isDemo ? undefined : () => setOverlay({ kind: "nickname" })}
+        // 마을 이름도 진짜 마을에서만, 주민이면 누구나 바꿀 수 있습니다 (Task 032)
+        onOpenVillageName={village.isDemo ? undefined : () => setOverlay({ kind: "villageName" })}
         sky={sky}
         onSkyChange={changeSky}
         locale={locale}
