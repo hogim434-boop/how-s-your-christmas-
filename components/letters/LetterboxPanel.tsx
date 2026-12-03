@@ -100,8 +100,8 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
                   type="button"
                   onClick={() => onRead(letter.id)}
                   className={`${row} flex w-full items-center gap-3 p-3.5 text-left transition active:scale-[0.99]`}
-                  // 보낸 사람이 고른 편지지 바탕으로 보여 줍니다
-                  style={letter.paper ? PAPER_LOOK[letter.paper].background : undefined}
+                  // 보낸 사람이 고른 편지지의 밝은 색(tint)으로 보여 줍니다 (진한 편지지도 글자가 잘 읽히게)
+                  style={letter.paper ? PAPER_LOOK[letter.paper].tint : undefined}
                 >
                   <span className={iconBox} style={{ backgroundColor: `${UI_COLORS.accent}1a`, color: UI_COLORS.accent }}>
                     {isUnread(letter) ? <Mail className="size-5" aria-hidden="true" /> : <MailOpen className="size-5" aria-hidden="true" />}
@@ -148,7 +148,7 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
                   <span
                     aria-hidden="true"
                     className="size-3 shrink-0 rounded-full ring-1 ring-black/10"
-                    style={{ backgroundColor: PAPER_LOOK[letter.paper].swatch }}
+                    style={PAPER_LOOK[letter.paper].chip}
                   />
                   {t.letterTo.replace("{name}", letter.recipientName)}
                   {letter.edited && (
