@@ -14,7 +14,9 @@
 //
 // 💡 각도의 방향 (chibiModel.ts의 셰이더 계산에서 나온 값)
 //    - 앞뒤(leftArm 등): 0 = 아래로 늘어진 기본자세, 음수 = 앞으로 들어 올림 (-π/2 = 앞으로 수평)
-//    - 옆(leftSpread·rightSpread): 0 = 몸 옆에 붙임, 양수 = 바깥쪽으로 벌림 (π/2 = 옆으로 수평), 음수 = 몸 안쪽으로 모음
+//    - 옆(leftSpread·rightSpread): 0 = 기본자세(모델에서 이미 옆으로 48° 벌어져 있음), 양수 = 바깥쪽으로 더 벌림, 음수 = 몸 안쪽으로 모음
+//      ⚠️ 실제 팔 각도 = 48° + 이 값입니다. 약 0.73(합쳐서 90°)이 옆으로 수평이고,
+//         합쳐서 125°(이 값 약 1.35)를 넘기면 머리가 커서 위에서 보는 카메라에서 손이 머리 뒤로 숨습니다 (12.2 피드백)
 //    - bow: 양수 = 앞으로 숙임 / sway: 좌우로 기울임 (둘 다 발을 축으로 몸 전체가 기웁니다)
 
 /** 내 캐릭터의 감정표현을 담는 칸 이름 (다른 주민은 사용자 번호를 씁니다) */
@@ -64,6 +66,11 @@ export type EmotePose = {
   weight: number;
 };
 
+/** 모델(make_chibi.py의 ARM_SPREAD)에서 팔이 이미 옆으로 벌어져 있는 각도 (48°) */
+export const ARM_REST_SPREAD = (48 * Math.PI) / 180;
+/** 손이 머리에 가리지 않는 가장 큰 옆 벌림 (모델 기본 48°와 합쳐 약 125°) */
+export const MAX_VISIBLE_SPREAD = (125 * Math.PI) / 180 - ARM_REST_SPREAD;
+
 /** t가 a~b 사이일 때 0 → 1 → 0으로 둥글게 올랐다 내려오는 값 (그 밖에서는 0) */
 const bump = (t: number, a: number, b: number) => (t <= a || t >= b ? 0 : Math.sin((Math.PI * (t - a)) / (b - a)));
 
@@ -92,9 +99,12 @@ export function emotePose(kind: PoseKind, t: number): EmotePose | null {
   switch (kind) {
     case "hello":
       // 👋 안녕: 오른팔을 옆으로 들고 좌우로 흔들며, 몸도 박자에 맞춰 살랑살랑
-      // 💡 너무 높이(2.3 이상) 들면 위에서 내려다보는 카메라에서 손이 머리 뒤로 숨어, 수평보다 조금 위(약 110°)에서 흔듭니다 (12.2 화면 확인)
-      p.rightSpread = 1.95 + 0.4 * Math.sin(t * 11);
-      p.rightArm = -0.3;
+      // 💡 팔은 모델에서 이미 옆으로 48° 벌어져 있어서, 여기 각도에 48°가 더해집니다 (ARM_REST_SPREAD 설명 참고)
+      //    예전 값(1.95±0.4)은 합쳐서 약 160°라 팔이 거의 수직으로 서서 손이 머리 뒤로 숨었습니다 (12.2 피드백)
+      //    → 손이 "어깨 높이 ~ 어깨보다 약간 위"에서 흔들리게 합니다 (합쳐서 약 85°~120°)
+      p.rightSpread = 0.95 + 0.3 * Math.sin(t * 11);
+      // 팔을 살짝 앞으로 내밀어, 위에서 내려다보는 카메라에서 손이 머리보다 앞에 보이게 합니다
+      p.rightArm = -0.4;
       p.sway = 0.08 * Math.sin(t * 5.5);
       break;
     case "like":
@@ -114,9 +124,10 @@ export function emotePose(kind: PoseKind, t: number): EmotePose | null {
       p.lift = 0.6 * air;
       // 웅크릴 땐 팔을 살짝 뒤로, 뛰면서 V자로 쭉
       const up = Math.min(1, Math.max(0, (t - 0.2) / 0.15));
-      // V자 각도: 2.5로 높이 들면 손이 머리 뒤로 숨어서(12.2 화면 확인) 2.05(약 117°)로 둡니다
-      p.leftSpread = p.rightSpread = 2.05 * up;
-      p.leftArm = p.rightArm = 0.3 * (1 - up);
+      // V자 각도: 모델의 기본 48°에 더해지므로, 2.05로 두면 합쳐서 약 165°라 손이 머리 뒤로 숨었습니다 (12.2 피드백)
+      //   → 1.2(합쳐서 약 117°, 손이 어깨보다 약간 위)로 낮추고, 팔을 살짝 앞으로 내밀어 머리에 가리지 않게 합니다
+      p.leftSpread = p.rightSpread = 1.2 * up;
+      p.leftArm = p.rightArm = 0.3 * (1 - up) - 0.3 * up;
       p.leftLeg = p.rightLeg = 0.3 * air;
       break;
     }
@@ -150,8 +161,8 @@ export function emotePose(kind: PoseKind, t: number): EmotePose | null {
       p.stretch = -0.1 * crouch + 0.1 * air - 0.08 * land;
       p.lift = 0.3 * air;
       const up = Math.min(1, Math.max(0, (t - 0.12) / 0.12));
-      // 손을 너무 높이(2.3 이상) 들면 위에서 내려다보는 카메라에서 머리 뒤로 숨어, 2.1(약 120°)에서 멈춥니다 (안녕과 같은 까닭)
-      p.rightSpread = 2.1 * up;
+      // 손을 너무 높이 들면 위에서 내려다보는 카메라에서 머리 뒤로 숨어, 1.3(모델 기본 48°와 합쳐 약 122°)에서 멈춥니다 (안녕·축하와 같은 까닭)
+      p.rightSpread = 1.3 * up;
       p.rightArm = -0.5 * up;
       // 왼팔은 반대쪽으로 살짝 벌려 균형
       p.leftSpread = 0.35 * up;

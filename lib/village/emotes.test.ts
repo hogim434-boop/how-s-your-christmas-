@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMOTES, EMOTE_KINDS, emotePose, isEmoteKind, parseEmote, type PoseKind } from "./emotes";
+import { EMOTES, EMOTE_KINDS, MAX_VISIBLE_SPREAD, emotePose, isEmoteKind, parseEmote, type PoseKind } from "./emotes";
 
 /** 메뉴의 감정표현 + 하이파이브 (Task 030) */
 const POSE_KINDS: PoseKind[] = [...EMOTE_KINDS, "highfive"];
@@ -46,10 +46,10 @@ describe("emotePose (감정표현 자세)", () => {
     }
   });
 
-  it("안녕: 오른팔을 옆으로 높이 들고(머리 밖으로 보이게) 흔든다", () => {
+  it("안녕: 오른팔을 옆으로 들고(머리 밖으로 보이게) 흔든다", () => {
     const a = emotePose("hello", 0.5)!;
     const b = emotePose("hello", 0.8)!;
-    expect(a.rightSpread).toBeGreaterThan(Math.PI / 2);
+    expect(a.rightSpread).toBeGreaterThan(0.5);
     expect(a.leftSpread).toBe(0);
     expect(a.rightSpread).not.toBeCloseTo(b.rightSpread, 2);
   });
@@ -61,8 +61,8 @@ describe("emotePose (감정표현 자세)", () => {
     expect(crouch.lift).toBe(0);
     const peak = all.reduce((best, s) => (s.p.lift > best.p.lift ? s : best));
     expect(peak.p.lift).toBeGreaterThan(0.5);
-    expect(peak.p.leftSpread).toBeGreaterThan(Math.PI / 2);
-    expect(peak.p.rightSpread).toBeGreaterThan(Math.PI / 2);
+    expect(peak.p.leftSpread).toBeGreaterThan(1);
+    expect(peak.p.rightSpread).toBeGreaterThan(1);
   });
 
   it("추워: 몸을 움츠리고(납작) 두 팔로 감싼다(안쪽으로 모음)", () => {
@@ -111,7 +111,19 @@ describe("하이파이브 (Task 030)", () => {
   it("뛰어오르는 동안 오른손을 머리 위쪽으로 높이 든다 (몸은 돌리지 않음)", () => {
     const mid = emotePose("highfive", 0.4)!;
     expect(mid.lift).toBeGreaterThan(0.2);
-    expect(mid.rightSpread).toBeGreaterThan(1.8);
+    expect(mid.rightSpread).toBeGreaterThan(1.1);
     expect(isEmoteKind("highfive")).toBe(false);
+  });
+});
+
+describe("손이 머리 뒤로 숨지 않음 (12.2 피드백)", () => {
+  it("모든 동작에서 팔을 옆으로 너무 높이(모델 기본 48°와 합쳐 125° 넘게) 들지 않는다", () => {
+    for (const kind of [...EMOTE_KINDS, "highfive"] as const) {
+      for (let t = 0; t < EMOTES[kind].duration; t += 0.02) {
+        const p = emotePose(kind, t)!;
+        expect(p.leftSpread).toBeLessThanOrEqual(MAX_VISIBLE_SPREAD);
+        expect(p.rightSpread).toBeLessThanOrEqual(MAX_VISIBLE_SPREAD);
+      }
+    }
   });
 });
