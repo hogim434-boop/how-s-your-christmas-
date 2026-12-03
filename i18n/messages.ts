@@ -245,6 +245,14 @@ export type Messages = {
   nicknameTooLong: string;
   nicknameConfirm: string;
   nicknameSaved: string;
+  /** 마을 이름 바꾸기 (Task 032): 메뉴 줄 이름·창 제목·설명·버튼·안내 */
+  villageRename: string;
+  villageRenameTitle: string;
+  villageRenameDesc: string;
+  villageRenameConfirm: string;
+  villageRenamed: string;
+  /** 다른 주민이 이름을 바꿨을 때 안내. {name} = 바꾼 사람, {village} = 새 마을 이름 */
+  villageRenamedBy: string;
   /** 편지를 저장하지 못했을 때 / 그 사람에게 이미 보낸 편지가 있을 때 */
   letterSaveFailed: string;
   /** 편지를 지우지 못했을 때 (네트워크 끊김 등) */
@@ -593,6 +601,12 @@ const messages = {
     nicknameTooLong: "{max}文字以内で入力してください",
     nicknameConfirm: "決定",
     nicknameSaved: "ニックネームを保存しました",
+    villageRename: "村の名前",
+    villageRenameTitle: "村の名前を変える",
+    villageRenameDesc: "住民なら誰でも変えられます。変えるとみんなの画面の名前も変わります",
+    villageRenameConfirm: "この名前にする",
+    villageRenamed: "村の名前を変えました",
+    villageRenamedBy: "{name}さんが村の名前を「{village}」に変えました",
     letterSaveFailed: "手紙をポストに入れられませんでした。書いた内容は残っているので、もう一度お試しください",
     letterDeleteFailed: "削除に失敗しました。しばらくしてから再度お試しください",
     letterAlreadySent: "この友達にはもう手紙を送っています。手紙箱で書き直せます",
@@ -925,6 +939,12 @@ const messages = {
     nicknameTooLong: "{max}자 이내로 입력해 주세요",
     nicknameConfirm: "이 이름으로 할게요",
     nicknameSaved: "닉네임을 저장했어요",
+    villageRename: "마을 이름",
+    villageRenameTitle: "마을 이름 바꾸기",
+    villageRenameDesc: "주민이면 누구나 바꿀 수 있어요. 바꾸면 모두의 화면에서 이름이 바뀌어요",
+    villageRenameConfirm: "이 이름으로 할게요",
+    villageRenamed: "마을 이름을 바꿨어요",
+    villageRenamedBy: "{name}님이 마을 이름을 바꿨어요: 「{village}」",
     letterSaveFailed: "편지를 보내지 못했어요. 다시 시도해 주세요",
     letterDeleteFailed: "편지가 지워지지 않았어요. 잠시 뒤에 시도해 주세요",
     letterAlreadySent: "이 친구에게는 이미 편지를 보냈어요. 편지함에서 고칠 수 있어요",
