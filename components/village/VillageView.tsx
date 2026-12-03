@@ -52,13 +52,13 @@ import VillageNameForm from "./VillageNameForm";
 import { Toast, type ToastMessage } from "./hud/Toast";
 import Overlay from "@/components/overlay/Overlay";
 import { LetterForm } from "@/components/letters/LetterForm";
-import { LetterboxPanel, type SentLetterRow } from "@/components/letters/LetterboxPanel";
+import { LetterboxPanel, type AnswerRow, type CoupleLetterbox, type SentLetterRow } from "@/components/letters/LetterboxPanel";
 import { LetterReader } from "@/components/letters/LetterReader";
 import { QuestionSheet } from "@/components/couple/QuestionSheet";
 import { CoupleAnswersView } from "@/components/couple/CoupleAnswersView";
 import { SECONDARY_BUTTON } from "@/components/ui/styles";
-import { allAnswered, answeredCount, type AnswerMap } from "@/lib/couple/questions";
-import { ChevronRight, NotebookPen } from "lucide-react";
+import { answeredCount, parseChoice, partnerAnswerCount, questionOf, type AnswerMap } from "@/lib/couple/questions";
+import { letterPreview } from "@/lib/letters/rules";
 import { saveAnswer } from "@/lib/couple/store";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
@@ -149,7 +149,8 @@ type OverlayState =
   | { kind: "ornament"; slot: number }
   | { kind: "howto" }
   // 커플 마을의 질문지(12.25 전)와 둘의 답 보기(12.25 이후) — Task 018
-  | { kind: "couple" }
+  // editStep: 편지함에서 내 답 [고치기]로 열면 그 질문 한 장만 (12.4)
+  | { kind: "couple"; editStep?: number }
   | { kind: "coupleResults" };
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk }: VillageViewProps) {
@@ -786,7 +787,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
     // 답을 봉투에 담은 뒤: 다음 질문으로 넘어가지 않고 창을 닫습니다 (12.1 사용자 요청: 한 번에 몰아서 하지 않도록)
     const sealed = () => {
       setOverlay(null);
-      showToast(t.coupleSealed);
+      showToast(t.coupleSealed.replace("{name}", partner?.name ?? ""));
     };
     // 연습용 마을: 저장하지 않고 화면에서만. 새 답이면 진행 숫자도 하나 올립니다
     if (!realVillage || !me) {
@@ -841,6 +842,39 @@ export default function VillageView({ id, options, village: realVillage, level, 
       ? [{ recipientId: l.recipientId, recipientName: recipient.name, content: l.content, paper: l.paper, edited: l.editedAt !== null }]
       : [];
   });
+
+  // 커플 마을 편지함: 질문지 답도 편지로 칩니다 (12.4 사용자 요청)
+  // 답 한 줄 = 질문 문구 + 답 미리보기. 🎲 답은 "내 선택 · 예상"을 선택지 글자로 풀어서 보여 줍니다
+  const toAnswerRows = (answers: AnswerMap): AnswerRow[] =>
+    couple
+      ? couple.questions.flatMap((no, step) => {
+          const content = answers[no];
+          const text = t.coupleQuestions[no - 1];
+          if (content === undefined || !text) return [];
+          const choice = questionOf(no)?.type === "choice" ? parseChoice(content) : null;
+          const preview = choice
+            ? t.coupleAnswerChoicePreview.replace("{me}", text[choice.me] ?? "").replace("{guess}", text[choice.guess] ?? "")
+            : letterPreview(content);
+          return [{ step, question: text.q, preview }];
+        })
+      : [];
+  const coupleLetterbox: CoupleLetterbox | undefined =
+    couple && partner
+      ? {
+          partnerName: partner.name,
+          sentAnswers: toAnswerRows(myAnswers),
+          lockedAnswerCount: partnerAnswerCount({
+            doneCount,
+            myAnswerCount: answeredCount(couple.questions, myAnswers),
+            mySentLetter: sentTo.includes(partner.id),
+            receivedLetterCount: received.length,
+            questionCount: couple.questions.length,
+          }),
+          receivedAnswers: partnerAnswers ? toAnswerRows(partnerAnswers) : [],
+          onEditAnswer: (step) => setOverlay({ kind: "couple", editStep: step }),
+          onOpenAnswers: () => setOverlay({ kind: "coupleResults" }),
+        }
+      : undefined;
 
   // ── 캐릭터 꾸미기 값 (마을마다 따로 저장, D-05) ──
   // 진짜 마을: 데이터베이스의 내 주민 줄에 저장된 값 (아직 꾸민 적이 없으면 기본 모양)
@@ -1319,6 +1353,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
             letterSent={sentTo.includes(partner.id)}
             onSave={handleAnswerSave}
             onWriteLetter={() => setOverlay({ kind: "write", residentId: partner.id })}
+            editStep={overlay.editStep}
           />
         )}
       </Overlay>
@@ -1339,37 +1374,6 @@ export default function VillageView({ id, options, village: realVillage, level, 
             {t.coupleResultsOpen}
           </button>
         )}
-        {/* 커플 마을 질문지 카드 (12.25 전, 12.1 사용자 요청)
-            질문지 답은 편지가 아니라서 아래 "받은 편지/보낸 편지" 숫자에 들어가지 않습니다.
-            그래서 0으로 보여 헷갈리지 않게, 내가 답한 수를 여기 따로 보여 주고 누르면 다음 질문이 열립니다 */}
-        {couple && locked && partner && (
-          <button
-            type="button"
-            onClick={() => setOverlay({ kind: "couple" })}
-            className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-[#e6e8f0] bg-white p-3.5 text-left transition active:scale-[0.99]"
-          >
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-              style={{ backgroundColor: `${UI_COLORS.accent}1a`, color: UI_COLORS.accent }}
-            >
-              <NotebookPen className="size-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold" style={{ color: UI_COLORS.navy }}>
-                {t.coupleTitle}
-              </span>
-              <span className="mt-0.5 block text-[13px]" style={{ color: UI_COLORS.muted }}>
-                {/* 질문을 다 답했고 편지를 아직 안 썼으면 편지 쓰기를 알려 줍니다 */}
-                {allAnswered(couple.questions, myAnswers) && !sentTo.includes(partner.id)
-                  ? t.coupleLetterStep.replace("{name}", partner.name)
-                  : t.coupleLetterboxCard
-                      .replace("{done}", String(answeredCount(couple.questions, myAnswers)))
-                      .replace("{total}", String(couple.questions.length))}
-              </span>
-            </span>
-            <ChevronRight className="size-4 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
-          </button>
-        )}
         <LetterboxPanel
           received={received}
           sent={sentRows}
@@ -1379,6 +1383,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onRead={handleLetterRead}
           onEdit={(recipientId) => setOverlay({ kind: "write", residentId: recipientId })}
           onDelete={handleLetterDelete}
+          couple={coupleLetterbox}
         />
       </Overlay>
       {/* 받은 편지 읽기 창. 닫으면 편지함으로 돌아갑니다 (다음 편지를 이어서 읽기 쉽게) */}

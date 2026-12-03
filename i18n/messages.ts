@@ -334,8 +334,6 @@ export type Messages = {
   coupleLockNote: string;
   coupleSaveNext: string;
   coupleSaveEdit: string;
-  couplePrev: string;
-  coupleNext: string;
   coupleSaveFailed: string;
   /** 마지막 장: 편지 쓰기로 넘어가는 안내와 버튼 */
   coupleLetterStep: string;
@@ -354,9 +352,12 @@ export type Messages = {
   coupleMailboxPrompt: string;
   /** 답을 봉투에 담는 연출 중 (화면 읽기 도구용) / 담은 뒤 안내 */
   coupleSealing: string;
-  /** 커플 마을 편지함 맨 위의 질문지 카드 설명. {done}/{total}은 내가 답한 질문 수 (12.1 추가) */
-  coupleLetterboxCard: string;
+  /** 답을 담은 뒤 안내 ({name} = 상대 이름, 질문은 상대 포스트에서만 이어 씀 12.4) */
   coupleSealed: string;
+  /** 🎲 답 미리보기 ({me} = 내 선택, {guess} = 상대 선택 예상) */
+  coupleAnswerChoicePreview: string;
+  /** 커플 마을 편지함 "보낸 편지"가 비었을 때 ({name} = 상대 이름) */
+  coupleEmptySent: string;
   /** 커플 마을 전용 이용 방법 (4단계) */
   coupleHowToTitle: string;
   coupleHowToStep1Title: string;
@@ -399,7 +400,7 @@ const messages = {
     tapHint: "タップした場所まで歩いていきます",
     treeView: "ツリー全体を見る",
     backToVillage: "村に戻る",
-    letterbox: "レターボックス",
+    letterbox: "ポスト",
     customize: "着せ替え",
     invite: "招待",
     menu: "メニュー",
@@ -674,17 +675,15 @@ const messages = {
       { q: "「私だけが知っている相手のトリセツ」を書いてください（例：お腹が空くと口数が減ります）" },
     ],
     coupleTitle: "ふたりの質問カード",
-    coupleIntro: "{name}さんのことを思い浮かべて、一つずつ答えてみてください。答えは12月25日にふたりで一緒に開きます",
+    coupleIntro: "{name}さんのことを思い浮かべて、一つずつ答えてみてください。答えは12月25日に公開されます",
     coupleStep: "質問 {n}",
     coupleLetterLabel: "最後の手紙",
     coupleChoiceMe: "自分の答え",
-    coupleChoiceGuess: "{name}さんはどっちを選ぶ？",
+    coupleChoiceGuess: "{name}さんならどっち？",
     couplePlaceholder: "ここに書いてください",
     coupleLockNote: "回答は12月25日に相手に公開されます",
     coupleSaveNext: "封筒に入れる",
     coupleSaveEdit: "変更を保存",
-    couplePrev: "前へ",
-    coupleNext: "次へ",
     coupleSaveFailed: "保存に失敗しました。もう一度お試しください",
     coupleLetterStep: "最後に、{name}さんへ手紙を書きましょう",
     coupleLetterButton: "手紙を書く",
@@ -698,13 +697,14 @@ const messages = {
     coupleNoAnswer: "未回答",
     coupleMailboxPrompt: "質問カード {done}/{total}",
     coupleSealing: "答えを封筒に入れています",
-    coupleLetterboxCard: "自分の答え {done}/{total} · 12月25日にふたりで開きます",
-    coupleSealed: "答えを封筒に入れました。次の質問はポストやレターボックスから続けて書けます",
+    coupleSealed: "答えを封筒に入れました。次の質問は{name}さんのポストから続けて書けます",
+    coupleAnswerChoicePreview: "自分：{me} · 予想：{guess}",
+    coupleEmptySent: "まだ何も送っていません。{name}さんの家のポストで質問に答えてみませんか？",
     coupleHowToTitle: "カップルの村の使い方",
     coupleHowToStep1Title: "恋人を村に招待する",
     coupleHowToStep1Desc: "メニューの招待リンクを送ると、ふたりだけの村ができます。カップルの村は2人専用です",
     coupleHowToStep2Title: "質問に一つずつ答える",
-    coupleHowToStep2Desc: "相手の家の前のポストや自分のレターボックスを押すと質問カードが開きます。相手を思い浮かべて一つずつ答えてみてください",
+    coupleHowToStep2Desc: "相手の家の前のポストを押すと質問カードが開きます。相手を思い浮かべて一つずつ答えてみてください。自分のポストでは送った答えと届いた手紙を見られます",
     coupleHowToStep3Title: "最後に手紙、そして12月25日",
     coupleHowToStep3Desc: "質問に全部答えたら、最後に手紙を書きます。答えと手紙が増えるほどツリーが飾られ、12月25日にふたりの答えを一緒に開けます",
     coupleHowToStep4Title: "飾りをふたり好みのデザインに",
@@ -1009,7 +1009,7 @@ const messages = {
       { q: "'나만 아는 상대 사용 설명서'를 한 줄로 적어 주세요. (예: 배고프면 말수가 줄어요)" },
     ],
     coupleTitle: "우리 둘의 질문지",
-    coupleIntro: "{name}님을 떠올리며 하나씩 답해 보세요. 답은 12월 25일에 둘이 함께 열어 봐요",
+    coupleIntro: "{name}님을 떠올리며 하나씩 답해 보세요. 답은 12월 25일에 공개돼요",
     coupleStep: "질문 {n}",
     coupleLetterLabel: "마지막 편지",
     coupleChoiceMe: "내 선택",
@@ -1018,8 +1018,6 @@ const messages = {
     coupleLockNote: "답은 12월 25일에 상대에게 보여요",
     coupleSaveNext: "봉투에 담기",
     coupleSaveEdit: "고쳐서 저장",
-    couplePrev: "이전",
-    coupleNext: "다음",
     coupleSaveFailed: "답을 저장하지 못했어요. 다시 눌러 주세요",
     coupleLetterStep: "마지막으로 {name}님께 편지를 써 주세요",
     coupleLetterButton: "편지 쓰기",
@@ -1033,13 +1031,14 @@ const messages = {
     coupleNoAnswer: "답이 없어요",
     coupleMailboxPrompt: "질문지 {done}/{total}",
     coupleSealing: "답을 봉투에 담고 있어요",
-    coupleLetterboxCard: "내가 담은 답 {done}/{total} · 12월 25일에 함께 열어요",
-    coupleSealed: "답을 봉투에 담았어요. 다음 질문은 우체통이나 편지함에서 이어서 쓸 수 있어요",
+    coupleSealed: "답을 봉투에 담았어요. 다음 질문은 {name}님 우체통에서 이어서 쓸 수 있어요",
+    coupleAnswerChoicePreview: "내 선택: {me} · 예상: {guess}",
+    coupleEmptySent: "아직 보낸 게 없어요. {name}님 집 앞 우체통에서 질문에 답해 보세요",
     coupleHowToTitle: "커플 마을 이용 방법",
     coupleHowToStep1Title: "연인을 마을에 초대하기",
     coupleHowToStep1Desc: "메뉴에서 초대 링크를 보내면 둘만의 마을이 완성돼요. 커플 마을은 2명 전용이에요",
     coupleHowToStep2Title: "질문에 하나씩 답하기",
-    coupleHowToStep2Desc: "상대 집 앞 우체통이나 내 편지함을 누르면 질문지가 열려요. 상대를 떠올리며 하나씩 답해 보세요",
+    coupleHowToStep2Desc: "상대 집 앞 우체통을 누르면 질문지가 열려요. 상대를 떠올리며 하나씩 답해 보세요. 내 편지함에서는 보낸 답과 받은 편지를 볼 수 있어요",
     coupleHowToStep3Title: "마지막엔 편지, 그리고 12월 25일",
     coupleHowToStep3Desc: "질문에 다 답하면 마지막으로 편지를 써요. 답과 편지가 모일수록 트리가 꾸며지고, 12월 25일에 둘의 답을 함께 열어 봐요",
     coupleHowToStep4Title: "장식을 우리 마음대로 꾸미기",
