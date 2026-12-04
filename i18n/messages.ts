@@ -52,6 +52,36 @@ export type Messages = {
   gaugeSoon: string;
   /** 10개를 다 찍었을 때 */
   gaugeComplete: string;
+  /** 정원 조절(12.4): 메뉴 줄의 이름 */
+  capacityMenu: string;
+  /** 메뉴 줄 오른쪽의 값 ({n} = 지금 주민 수, {c} = 정원) */
+  capacityMenuValue: string;
+  /** 정원 조절 창의 질문 (숫자 위) */
+  capacityTitle: string;
+  /** 트리 완성까지 필요한 편지 수 ({n}). 숫자를 바꾸면 바로 바뀝니다 */
+  capacityLetters: string;
+  /** 지금 모인 사람 수 ({n}) */
+  capacityResidents: string;
+  /** 정원이 무엇인지 한 줄 설명 */
+  capacityExplain: string;
+  /** 정원을 줄였을 때 미리 알려 주는 말 */
+  capacityWhenDown: string;
+  /** 정원을 늘렸을 때 미리 알려 주는 말 */
+  capacityWhenUp: string;
+  /** 지금 인원보다 적게는 못 내린다는 안내 ({n} = 내릴 수 있는 가장 작은 정원) */
+  capacityMinHint: string;
+  /** 만든 사람이 아닐 때 */
+  capacityCreatorOnly: string;
+  /** 저장 버튼 */
+  capacitySave: string;
+  /** 처음 초대할 때 정원 창의 버튼 (누르면 초대 창으로 넘어감) */
+  capacityNextInvite: string;
+  /** 처음 초대할 때 정원 창의 안심 문구 */
+  capacityLaterHint: string;
+  /** 저장한 뒤 잠깐 뜨는 알림 ({n} = 새 정원) */
+  capacitySaved: string;
+  /** 저장 실패 */
+  capacityFailed: string;
   /** 걷기 안내 */
   tapHint: string;
   /** 트리 전체 보기 / 마을로 돌아가기 버튼 */
@@ -430,6 +460,21 @@ const messages = {
     gaugeNextIn: "次のスタンプまで あと{n}%",
     gaugeSoon: "もうすぐ",
     gaugeComplete: "スタンプコンプリート！",
+    capacityMenu: "村の定員",
+    capacityMenuValue: "{c}人中{n}人",
+    capacityTitle: "何人で集まりますか？",
+    capacityLetters: "ツリー完成に必要な手紙：{n}通",
+    capacityResidents: "今いる人：{n}人",
+    capacityExplain: "定員の全員がおたがいに1通ずつ手紙を送ると、ツリーが完成します",
+    capacityWhenDown: "ツリーが早く完成します",
+    capacityWhenUp: "完成が遠くなり、飾りが少し外れることがあります",
+    capacityMinHint: "{n}人より少なくはできません",
+    capacityCreatorOnly: "定員は村を作った人だけが変えられます",
+    capacitySave: "保存する",
+    capacityNextInvite: "次へ：友達を招待する",
+    capacityLaterHint: "迷ったら3人でOK。あとからメニューで変えられます",
+    capacitySaved: "定員を{n}人にしました",
+    capacityFailed: "定員を変えられませんでした。もう一度お試しください",
     tapHint: "タップした場所まで歩いていきます",
     treeView: "ツリー全体を見る",
     backToVillage: "村に戻る",
@@ -784,6 +829,21 @@ const messages = {
     gaugeNextIn: "다음 도장까지 {n}%",
     gaugeSoon: "곧!",
     gaugeComplete: "도장을 모두 모았어요!",
+    capacityMenu: "마을 정원",
+    capacityMenuValue: "{c}명 중 {n}명",
+    capacityTitle: "몇 명이 함께하나요?",
+    capacityLetters: "트리 완성까지 필요한 편지: {n}통",
+    capacityResidents: "지금 들어온 사람: {n}명",
+    capacityExplain: "정원 모두가 서로에게 편지를 한 통씩 보내면 트리가 완성돼요",
+    capacityWhenDown: "트리가 더 빨리 완성돼요",
+    capacityWhenUp: "완성이 멀어지고, 달린 장식이 조금 빠질 수 있어요",
+    capacityMinHint: "{n}명보다 적게는 정할 수 없어요",
+    capacityCreatorOnly: "정원은 마을을 만든 사람만 바꿀 수 있어요",
+    capacitySave: "저장하기",
+    capacityNextInvite: "다음: 친구 초대하기",
+    capacityLaterHint: "잘 모르겠으면 3명이면 충분해요. 나중에 메뉴에서 바꿀 수 있어요",
+    capacitySaved: "정원을 {n}명으로 바꿨어요",
+    capacityFailed: "정원을 바꾸지 못했어요. 다시 시도해 주세요",
     tapHint: "가고 싶은 곳을 누르면 걸어가요",
     treeView: "트리 전체 보기",
     backToVillage: "마을로 돌아가기",
