@@ -65,6 +65,13 @@ const STORY_BAR = "linear-gradient(90deg, #e1306c, #f77737)";
  * 💡 인스타그램은 링크 스티커를 미리 붙여 줄 수 없어서, 사용자가 스토리 화면에서 직접 붙여 넣어야 합니다.
  *    인스타에서 돌아왔을 때도 보이도록 창 안에 남겨 두고(창을 닫으면 사라짐), 화면 아래 알림으로도 한 번 띄웁니다.
  */
+/** 큰 버튼 바로 위 말풍선: 누르면 링크가 저절로 복사된다는 것 (12.4 사용자 요청: 3단계 설명은 그냥 지나치기 쉬워서 강조) */
+const AUTO_COPY_NOTE: Record<Locale, string> = {
+  ja: "タップすると、リンクが自動でコピーされます",
+  ko: "누르면 링크가 자동으로 복사돼요",
+  en: "Tapping copies your link automatically",
+};
+
 const PASTE_HINT: Record<Locale, { title: string; body: string }> = {
   ja: { title: "リンクをコピーしました", body: "ストーリーの「リンク」スタンプに貼り付けてください" },
   ko: { title: "링크가 복사돼 있어요", body: "스토리 화면에서 스티커 → 링크에 붙여 넣어 주세요" },
@@ -326,6 +333,25 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
           <p className="text-center text-xs" style={{ color: UI_COLORS.muted }}>
             {t.storyDemo}
           </p>
+        )}
+
+        {/* 말풍선: 아래 버튼을 가리키는 꼬리 달린 분홍 알약. 복사한 뒤에는 위의 붙여 넣기 안내가 대신하므로 숨김 */}
+        {!copied && (
+          <div className="-mb-1 flex justify-center">
+            <p
+              className="relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
+              style={{ backgroundColor: UI_COLORS.accent }}
+            >
+              <Link2 className="size-3.5" aria-hidden="true" />
+              {AUTO_COPY_NOTE[locale]}
+              {/* 아래쪽 꼬리 (네모를 45도 돌려 반만 보이게) */}
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45"
+                style={{ backgroundColor: UI_COLORS.accent }}
+              />
+            </p>
+          </div>
         )}
 
         <button
