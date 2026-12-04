@@ -64,6 +64,8 @@ export function getDummyVillage(options: {
   couple?: boolean;
   /** 주민 이름 목록 (0번이 나). 없으면 기본 가짜 이름. 홍보 영상 촬영 모드에서 언어별 이름을 넣을 때 씁니다 */
   names?: readonly string[];
+  /** 개발용 정원 (?cap=). 주면 "내가 만든 마을"로 열어 메뉴의 정원 조절을 확인합니다 (12.4) */
+  cap?: number;
 }): DummyVillage {
   const n = options.couple ? 2 : clamp(options.n, MIN_RESIDENTS, MAX_RESIDENTS);
   const level = clamp(options.level, 0, MAX_DECOR_LEVEL);
@@ -82,8 +84,12 @@ export function getDummyVillage(options: {
     kind: options.couple ? "couple" : "friends",
     inviteCode: DEMO_INVITE_CODE,
     isDemo: true,
+    // 연습용 마을은 보통 "만든 사람 아님"으로 둡니다(메뉴의 정원 창에서 숫자만 보임).
+    // ?cap=을 주면 정원 조절을 확인할 수 있게 "내가 만든 마을"로 엽니다 (저장하면 화면 안에서만 바뀝니다)
+    isCreator: !options.couple && options.cap !== undefined,
     // 연습용 마을의 정원은 주민 수와 같게 둡니다 (진행률은 장식 단계 값으로 보여 주므로 계산에 쓰이지 않음)
-    capacity: n,
+    // ?cap=을 주면 그 값을 씁니다(주민 수보다 작으면 주민 수). 정원 조절 확인용
+    capacity: !options.couple && options.cap !== undefined ? Math.max(n, options.cap) : n,
     // 아래 네 값은 진짜 마을용 칸입니다. 연습용 마을의 편지는 lib/dummy/letters.ts가 따로 만듭니다
     doneCount: 0,
     lettersClosed: false,
@@ -129,11 +135,13 @@ export type DummyOptions = {
   shoot?: string;
   /** 개발용: 촬영 모드의 화면 언어 ("ko" | "ja"). 촬영할 때만 씁니다 */
   lang?: "ko" | "ja";
+  /** 개발용: 정원 (?cap=3~30). 주면 "내가 만든 마을"로 열려 메뉴에서 정원을 바꿔 볼 수 있습니다 (12.4 확인용) */
+  cap?: number;
 };
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, cap: undefined };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -166,5 +174,6 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     date: first(params.date) || undefined,
     shoot: first(params.shoot) || undefined,
     lang: first(params.lang) === "ja" ? "ja" : first(params.lang) === "ko" ? "ko" : undefined,
+    cap: first(params.cap) === undefined ? undefined : clamp(num(params.cap, 0), 3, 30),
   };
 }
