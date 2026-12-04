@@ -2,8 +2,12 @@
 
 // "이용 방법" 안내 창입니다. (11.27 사용자 요청: 처음 온 사람에게 어떤 서비스인지 알려 주기)
 // 로그인하고 마을에 처음 들어왔을 때 한 번 자동으로 뜨고, 그 뒤로는 메뉴의 "이용 방법"으로 다시 볼 수 있습니다.
-// 네 단계(친구 초대 → 편지 쓰기 → 트리 꾸미기 → 장식 바꾸기)를 한 장씩 넘겨 보며, 단계마다 실제 마을 화면 그림을 함께 보여 줍니다.
+// 다섯 단계(친구 초대 → 편지 쓰기 → 트리 꾸미기 → 장식 바꾸기 → 스토리로 편지 받기)를 한 장씩 넘겨 보며, 단계마다 실제 마을 화면 그림을 함께 보여 줍니다.
 // 4단계 "장식 꾸미기"는 12.2 사용자 요청으로 추가했습니다 (트리 장식을 눌러 모양·색을 바꿀 수 있다는 안내).
+// 5단계 "스토리로 편지 받고 내 집 꾸미기"는 12.4 사용자 요청으로 추가했습니다 (스토리 편지 링크 + 받은 편지로 집 업그레이드, Task 033).
+//   그림(story4-*.jpg, couple-story4-*.jpg)은 연습용 마을 /village/demo?n=6&level=6&guest=1 (커플: ?couple=1&level=10&guest=1)에서
+//   카메라를 내 집 쪽으로 돌려 찍었습니다 (이름표의 💌 칩이 보이게, 화면 버튼은 숨김).
+//   ⚠️ 12.4 사용자 결정: 높은 단계 집은 스포가 되므로 1단계 집(대문 앞 데크, 💌 3/5)까지만 가깝게 보여 줍니다. 모자이크·가림 디자인은 쓰지 않기로 함
 // 창 틀은 다른 창과 같은 아래에서 올라오는 창(Overlay)을 그대로 씁니다.
 //
 // 🖼️ 그림은 public/howto/ 안에 있습니다 (연습용 마을 /village/demo 를 찍은 것, 960×640).
@@ -23,6 +27,7 @@ import Image from "next/image";
 import Overlay from "@/components/overlay/Overlay";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
+import type { Locale } from "@/i18n/messages";
 import { UI_COLORS } from "@/lib/village/theme";
 
 interface HowToPlayProps {
@@ -34,9 +39,47 @@ interface HowToPlayProps {
 
 /** 단계별 그림 파일 이름의 앞부분 (뒤에 -ko.jpg / -ja.jpg 가 붙습니다) */
 const STEP_IMAGES = {
-  friends: ["invite", "letter", "decor", "ornament"],
-  couple: ["couple-invite", "couple-question", "couple-decor", "couple-ornament"],
+  friends: ["invite", "letter", "decor", "ornament", "story4"],
+  couple: ["couple-invite", "couple-question", "couple-decor", "couple-ornament", "couple-story4"],
 } as const;
+
+/**
+ * 5단계 "스토리로 편지 받기" 문구 (12.4 추가)
+ * 💡 messages.ts에 넣으면 다른 작업 중인 영어 문구 파일(messagesEn.ts)의 모양 검사가 깨져서, 이 파일에 따로 둡니다
+ *    (편지함 카드의 문구 GuestLettersSection.tsx 와 같은 방식)
+ */
+const STORY_STEP: Record<Locale, { friends: { title: string; desc: string }; couple: { title: string; desc: string } }> = {
+  ja: {
+    friends: {
+      title: "村の外からも手紙をもらおう",
+      desc: "メニューからストーリーにリンクを載せると、村の外の友だちからも手紙が届きます。手紙が増えるほど、あなたの家が華やかになります",
+    },
+    couple: {
+      title: "村の外からも手紙をもらおう",
+      desc: "ストーリーにリンクを載せると、友だちからも手紙が届きます。手紙が増えるほど家が華やかになります（質問の回答は数えません）",
+    },
+  },
+  ko: {
+    friends: {
+      title: "마을 밖 친구들에게도 편지 받기",
+      desc: "메뉴의 '내 집 업그레이드'에서 스토리에 링크를 올리면 마을 밖 친구도 편지를 쓸 수 있어요. 마을 편지와 합쳐 모일수록 내 집이 화려해져요",
+    },
+    couple: {
+      title: "마을 밖 친구들에게도 편지 받기",
+      desc: "메뉴의 '내 집 업그레이드'에서 스토리에 링크를 올리면 친구들도 편지를 쓸 수 있어요. 편지가 모일수록 내 집이 화려해져요 (질문지 답은 세지 않아요)",
+    },
+  },
+  en: {
+    friends: {
+      title: "Get letters from outside the village",
+      desc: "Share your link on your Story from “Upgrade my house” in the menu. The more letters you get, the fancier your house",
+    },
+    couple: {
+      title: "Get letters from outside the village",
+      desc: "Share your link on your Story from “Upgrade my house” in the menu. More letters, fancier house (question answers don't count)",
+    },
+  },
+};
 
 export function HowToPlay({ open, onClose, kind = "friends" }: HowToPlayProps) {
   const t = useMessages();
@@ -63,12 +106,14 @@ function HowToSteps({ onClose, kind }: { onClose: () => void; kind: "friends" | 
           { title: t.coupleHowToStep2Title, desc: t.coupleHowToStep2Desc },
           { title: t.coupleHowToStep3Title, desc: t.coupleHowToStep3Desc },
           { title: t.coupleHowToStep4Title, desc: t.coupleHowToStep4Desc },
+          STORY_STEP[locale].couple,
         ]
       : [
           { title: t.howToStep1Title, desc: t.howToStep1Desc },
           { title: t.howToStep2Title, desc: t.howToStep2Desc },
           { title: t.howToStep3Title, desc: t.howToStep3Desc },
           { title: t.howToStep4Title, desc: t.howToStep4Desc },
+          STORY_STEP[locale].friends,
         ];
   const isLast = step === steps.length - 1;
   const current = steps[step];
