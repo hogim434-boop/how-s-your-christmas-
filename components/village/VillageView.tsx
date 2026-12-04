@@ -49,6 +49,7 @@ import { fetchMyVillages } from "@/lib/villages/store";
 import { HowToPlay } from "./HowToPlay";
 import NicknameForm from "./NicknameForm";
 import VillageNameForm from "./VillageNameForm";
+import DeleteVillageForm from "./DeleteVillageForm";
 import { Toast, type ToastMessage } from "./hud/Toast";
 import Overlay from "@/components/overlay/Overlay";
 import { LetterForm } from "@/components/letters/LetterForm";
@@ -69,6 +70,7 @@ import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
 import { fetchVillageName, nameChangeNotice, renameVillage } from "@/lib/villages/rename";
+import { deleteVillage } from "@/lib/villages/remove";
 import {
   initialSentLetters,
   loadSentLetters,
@@ -141,6 +143,8 @@ type OverlayState =
   | { kind: "nickname" }
   // 마을 이름 바꾸기 (Task 032): 주민이면 누구나
   | { kind: "villageName" }
+  // 마을 삭제 확인 (12.4): 마을 목록에서 고른 마을. 주민이면 누구나, "다른 주민들에게 허락을 받았나요?" 경고 뒤에 삭제
+  | { kind: "deleteVillage"; id: string; name: string }
   | { kind: "menu" }
   // 진행률 게이지 (F008): 단계별 장식 목록. 달성한 줄을 누르면 마을에서 그 장식이 깜빡임
   | { kind: "gauge" }
@@ -931,6 +935,27 @@ export default function VillageView({ id, options, village: realVillage, level, 
     closeOverlay();
   };
 
+  // 마을 삭제 (12.4: 마을 목록에서). 확인 창에서 "삭제하기"를 누르면 불립니다
+  //  - 지금 있는 마을을 지웠으면 → 첫 화면으로 "새로 열기" → 남은 내 마을(없으면 마을 만들기)로 자동으로 이동
+  //  - 다른 마을을 지웠으면 → 목록에서 그 카드만 빼고 마을 목록 창으로 돌아갑니다
+  const handleDeleteVillage = async (targetId: string) => {
+    if (village.isDemo) return;
+    const result = await deleteVillage(targetId);
+    if (!result.ok) {
+      showToast(result.reason === "notResident" ? t.notResidentNotice : t.villageDeleteFailed);
+      return;
+    }
+    if (targetId === village.id) {
+      // 일부러 router.push가 아닌 "새로 열기"를 씁니다 (지운 마을의 화면 기억을 비우기 위해)
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
+      return;
+    }
+    setVillageList((prev) => ({ ...prev, rows: prev.rows?.filter((row) => row.id !== targetId) ?? null }));
+    showToast(t.villageDeleted);
+    setOverlay({ kind: "villages" });
+  };
+
   const writeTarget = overlay?.kind === "write" ? village.residents.find((r) => r.id === overlay.residentId) : undefined;
   // 그 친구에게 이미 보낸 편지가 있으면 "고치기" 모드가 됩니다
   const writeExisting = writeTarget ? sentLetters.find((l) => l.recipientId === writeTarget.id) : undefined;
@@ -1437,9 +1462,26 @@ export default function VillageView({ id, options, village: realVillage, level, 
         {/* key: 이름이 바뀌면 입력칸을 새 이름으로 다시 시작합니다 */}
         <VillageNameForm key={villageName} currentName={villageName} onConfirm={handleVillageNameConfirm} />
       </Overlay>
+      {/* 마을 삭제 확인 (12.4): 닫으면 마을 목록 창으로 돌아갑니다 */}
+      <Overlay open={overlay?.kind === "deleteVillage"} onClose={() => setOverlay({ kind: "villages" })} title={t.villageDeleteTitle}>
+        {overlay?.kind === "deleteVillage" && (
+          <DeleteVillageForm
+            key={overlay.id}
+            villageName={overlay.id === village.id ? villageName : overlay.name}
+            onConfirm={() => handleDeleteVillage(overlay.id)}
+          />
+        )}
+      </Overlay>
       {/* 마을 목록 (F017): 칸을 누르면 그 마을로 이동합니다 */}
       <Overlay open={overlay?.kind === "villages"} onClose={closeOverlay} title={t.villages}>
-        <VillageListPanel items={villageItems} status={villageList.status} onSelect={selectVillage} onRetry={openVillages} />
+        <VillageListPanel
+          items={villageItems}
+          status={villageList.status}
+          onSelect={selectVillage}
+          onRetry={openVillages}
+          // 마을 삭제는 진짜 마을에서만 (연습용 마을은 지울 마을이 없음)
+          onDelete={village.isDemo ? undefined : (item) => setOverlay({ kind: "deleteVillage", id: item.id, name: item.name })}
+        />
       </Overlay>
       <OrnamentEditSheet target={editingOrnament} design={draftDesign} onChange={handleOrnamentChange} onSave={handleOrnamentSave} onClose={closeOrnament} />
       {/* 초대 창: 초대 링크를 카카오톡·LINE으로 보내거나 복사 (12.4) */}
