@@ -2,6 +2,7 @@
 // (로드맵 Task 004. 나중에 진짜 데이터(Supabase)로 바뀌어도 모양은 같게 유지합니다)
 // 이름은 화면 문구가 아니라 "데이터"라서 여기에 그대로 둡니다.
 
+import { demoGuestLevels } from "@/lib/guest/levels";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import type { AnswerMap } from "@/lib/couple/questions";
 import type { VillageData, VillageResident } from "@/lib/village/data";
@@ -64,6 +65,8 @@ export function getDummyVillage(options: {
   couple?: boolean;
   /** 주민 이름 목록 (0번이 나). 없으면 기본 가짜 이름. 홍보 영상 촬영 모드에서 언어별 이름을 넣을 때 씁니다 */
   names?: readonly string[];
+  /** 마을 밖 편지로 바뀐 집 단계 (?guest=) */
+  guest?: number | "mix";
 }): DummyVillage {
   const n = options.couple ? 2 : clamp(options.n, MIN_RESIDENTS, MAX_RESIDENTS);
   const level = clamp(options.level, 0, MAX_DECOR_LEVEL);
@@ -92,6 +95,7 @@ export function getDummyVillage(options: {
     ornamentDesigns: {},
     // 연습용 커플 마을: 질문은 정해 둔 9개, 내 답은 비어 있음(화면 안에서만 기억), 상대 답은 잠금이 풀리면 화면이 DEMO_PARTNER_ANSWERS를 씁니다
     couple: options.couple ? { questions: [...DEMO_COUPLE_QUESTIONS], myAnswers: {}, partnerAnswers: null } : null,
+    guestLevels: demoGuestLevels(residents.map((r) => r.id), options.guest),
     residents,
     // 나(r1) 말고, 홀수 번째 주민 몇 명에게 보낸 것으로 가정
     // 커플 마을은 질문을 다 답해야 편지를 쓰므로, 처음에는 보낸 편지가 없습니다
@@ -129,11 +133,13 @@ export type DummyOptions = {
   shoot?: string;
   /** 개발용: 촬영 모드의 화면 언어 ("ko" | "ja"). 촬영할 때만 씁니다 */
   lang?: "ko" | "ja";
+  /** 개발용: 마을 밖 편지로 바뀐 집 단계 (?guest=0~5 모든 집, ?guest=mix 집마다 0~5). 안 B 확인용 */
+  guest?: number | "mix";
 };
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -166,5 +172,6 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     date: first(params.date) || undefined,
     shoot: first(params.shoot) || undefined,
     lang: first(params.lang) === "ja" ? "ja" : first(params.lang) === "ko" ? "ko" : undefined,
+    guest: first(params.guest) === "mix" ? "mix" : first(params.guest) === undefined ? undefined : clamp(num(params.guest, 0), 0, 5),
   };
 }
