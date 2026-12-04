@@ -38,7 +38,7 @@ interface MenuSheetProps {
   };
   onOpenLetterbox: () => void;
   onOpenCustomize: () => void;
-  onCopyInvite: () => void;
+  onOpenInvite: () => void;
   /** 마을 목록 창 열기 (내가 들어간 다른 마을로 이동) */
   onOpenVillages: () => void;
   /** "이용 방법" 안내 창 열기 */
@@ -82,7 +82,7 @@ export function MenuSheet({
   labels,
   onOpenLetterbox,
   onOpenCustomize,
-  onCopyInvite,
+  onOpenInvite,
   onOpenVillages,
   onOpenHowTo,
   onOpenNickname,
@@ -101,7 +101,7 @@ export function MenuSheet({
         <div className="grid grid-cols-3 gap-1">
           <ActionTile icon={Mail} label={labels.letterbox} tint={UI_COLORS.accent} onClick={onOpenLetterbox} />
           <ActionTile icon={Shirt} label={labels.customize} tint="#3b6fd4" onClick={onOpenCustomize} />
-          <ActionTile icon={Link2} label={labels.invite} tint="#c07a12" onClick={onCopyInvite} />
+          <ActionTile icon={Link2} label={labels.invite} tint="#c07a12" onClick={onOpenInvite} />
         </div>
 
         {/* 1-2) 마을 목록: 줄 전체가 버튼입니다 */}

@@ -63,7 +63,8 @@ import { saveAnswer } from "@/lib/couple/store";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
 import { christmasPhase, daysUntilChristmas, msUntilNextPhase, parseDevDate } from "@/lib/village/dday";
-import { copyText, inviteUrl } from "@/lib/village/invite";
+import { inviteUrl } from "@/lib/village/invite";
+import { InviteSharePanel } from "@/components/village/InviteSharePanel";
 import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
@@ -145,6 +146,8 @@ type OverlayState =
   | { kind: "gauge" }
   // 마을 목록 (F017): 내가 들어간 마을들을 보고 다른 마을로 이동
   | { kind: "villages" }
+  /** 초대 창: 초대 링크를 카카오톡·LINE으로 보내거나 복사 (12.4) */
+  | { kind: "invite" }
   // 트리 장식 바꾸기: 트리 전체 보기에서 누른 장식의 자리 번호 (Task 027)
   | { kind: "ornament"; slot: number }
   | { kind: "howto" }
@@ -303,13 +306,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
     [mailboxSpots, walkStore],
   );
 
-  // 초대 링크 복사: 이 마을의 초대 코드로 주소를 만듭니다. 실패하면 안내 메시지로 알려 줍니다
-  const copyInvite = useCallback(async () => {
-    // 지금 화면 언어를 링크에 담습니다 → 미리보기와 받는 사람의 첫 화면이 같은 언어로 나옵니다
-    const ok = await copyText(inviteUrl(window.location.origin, village.inviteCode, locale));
-    // 브라우저가 복사를 막은 경우(권한·http 주소 등)에는 실패 안내
-    showToast(ok ? t.inviteCopied : t.inviteCopyFailed);
-  }, [showToast, village.inviteCode, locale, t.inviteCopied, t.inviteCopyFailed]);
+  // 초대 링크: 이 마을의 초대 코드로 주소를 만듭니다 (초대 창이 열려 있을 때만. 서버에서 그릴 때는 window가 없기 때문)
+  // 지금 화면 언어를 링크에 담습니다 → 미리보기와 받는 사람의 첫 화면이 같은 언어로 나옵니다
+  const inviteLink = overlay?.kind === "invite" ? inviteUrl(window.location.origin, village.inviteCode, locale) : "";
 
   // 이름표: 내 집은 "내 집"이라고, 나머지는 주민 이름을 집 위(높이 6)에 띄웁니다
   // (useMemo·useCallback: 값이 같으면 같은 것을 다시 써서, 3D 장면이 "바뀐 게 없다"고 알아채게 합니다)
@@ -1443,6 +1442,14 @@ export default function VillageView({ id, options, village: realVillage, level, 
         <VillageListPanel items={villageItems} status={villageList.status} onSelect={selectVillage} onRetry={openVillages} />
       </Overlay>
       <OrnamentEditSheet target={editingOrnament} design={draftDesign} onChange={handleOrnamentChange} onSave={handleOrnamentSave} onClose={closeOrnament} />
+      {/* 초대 창: 초대 링크를 카카오톡·LINE으로 보내거나 복사 (12.4) */}
+      <Overlay open={overlay?.kind === "invite"} onClose={closeOverlay} title={t.invite}>
+        {overlay?.kind === "invite" && (
+          <div style={{ color: UI_COLORS.navy }}>
+            <InviteSharePanel link={inviteLink} villageName={villageName} />
+          </div>
+        )}
+      </Overlay>
       <HowToPlay open={overlay?.kind === "howto"} onClose={closeHowTo} kind={village.kind} />
       <MenuSheet
         open={overlay?.kind === "menu"}
@@ -1465,10 +1472,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
         // 메뉴의 기능 타일: 메뉴를 닫고(또는 다른 창으로 바꾸고) 그 기능을 실행합니다
         onOpenLetterbox={openLetterbox}
         onOpenCustomize={() => setOverlay({ kind: "customize" })}
-        onCopyInvite={() => {
-          closeOverlay();
-          void copyInvite();
-        }}
+        // 12.4: 예전에는 바로 복사만 했는데, 이제 초대 창을 열어 카카오톡·LINE으로 바로 보낼 수 있게 합니다
+        onOpenInvite={() => setOverlay({ kind: "invite" })}
         onOpenVillages={openVillages}
         onOpenHowTo={() => setOverlay({ kind: "howto" })}
         // 닉네임은 진짜 마을에서만 바꿀 수 있습니다 (연습용 마을은 저장할 곳이 없음)
