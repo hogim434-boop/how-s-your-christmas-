@@ -38,17 +38,17 @@ describe("revisitBanner", () => {
 
 describe("nextSeen", () => {
   it("기록이 없으면 지금 값으로 시작", () => {
-    expect(nextSeen(null, 3, false)).toEqual({ level: 3, unlock: false });
+    expect(nextSeen(null, 3, false)).toEqual({ level: 3, unlock: false, house: 0 });
   });
 
   it("단계가 내려가도 가장 높았던 값을 지킴", () => {
-    expect(nextSeen({ level: 6, unlock: false }, 4, false)).toEqual({ level: 6, unlock: false });
-    expect(nextSeen({ level: 6, unlock: false }, 8, false)).toEqual({ level: 8, unlock: false });
+    expect(nextSeen({ level: 6, unlock: false }, 4, false)).toEqual({ level: 6, unlock: false, house: 0 });
+    expect(nextSeen({ level: 6, unlock: false }, 8, false)).toEqual({ level: 8, unlock: false, house: 0 });
   });
 
   it("편지 배너는 한 번 보면 계속 본 것으로 남음", () => {
-    expect(nextSeen({ level: 6, unlock: false }, 6, true)).toEqual({ level: 6, unlock: true });
-    expect(nextSeen({ level: 6, unlock: true }, 6, false)).toEqual({ level: 6, unlock: true });
+    expect(nextSeen({ level: 6, unlock: false }, 6, true)).toEqual({ level: 6, unlock: true, house: 0 });
+    expect(nextSeen({ level: 6, unlock: true }, 6, false)).toEqual({ level: 6, unlock: true, house: 0 });
   });
 });
 
@@ -65,5 +65,26 @@ describe("parseSeen", () => {
     expect(parseSeen({ level: 11 })).toBeNull();
     expect(parseSeen({ level: -1 })).toBeNull();
     expect(parseSeen({ level: 2.5 })).toBeNull();
+  });
+});
+
+describe("내 집 레벨 배너 (12.4)", () => {
+  const base = { level: 4, unlock: false };
+  it("예전에 본 집 레벨보다 높으면 house 배너", () => {
+    expect(revisitBanner({ seen: { ...base, house: 1 }, level: 4, unlocked: false, house: 3 })).toEqual({ kind: "house", to: 3 });
+  });
+  it("같거나 낮으면, 또는 집 레벨 기록이 없는 예전 기록이면 띄우지 않음", () => {
+    expect(revisitBanner({ seen: { ...base, house: 3 }, level: 4, unlocked: false, house: 3 })).toBeNull();
+    expect(revisitBanner({ seen: base, level: 4, unlocked: false, house: 3 })).toBeNull();
+  });
+  it("편지 열람 > 내 집 > 새 장식 순으로 하나만", () => {
+    expect(revisitBanner({ seen: { ...base, house: 0 }, level: 4, unlocked: true, house: 2 })).toEqual({ kind: "unlock" });
+    expect(revisitBanner({ seen: { ...base, house: 0 }, level: 6, unlocked: false, house: 2 })).toEqual({ kind: "house", to: 2 });
+  });
+  it("집 레벨은 가장 높았던 값을 기억하고, 올바른 값만 읽음", () => {
+    expect(nextSeen({ ...base, house: 3 }, 4, false, 1)).toEqual({ level: 4, unlock: false, house: 3 });
+    expect(nextSeen(null, 0, false, 2)).toEqual({ level: 0, unlock: false, house: 2 });
+    expect(parseSeen({ level: 1, house: 2 })).toEqual({ level: 1, unlock: false, house: 2 });
+    expect(parseSeen({ level: 1, house: 9 })).toEqual({ level: 1, unlock: false });
   });
 });
