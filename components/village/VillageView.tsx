@@ -96,7 +96,7 @@ import { LocaleContext } from "@/i18n/LocaleContext";
 import { loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
 import { nextSeen, revisitBanner } from "@/lib/village/revisit";
 import { fetchDesigns, saveDesign } from "@/lib/decor/ornamentStore";
-import { ORNAMENT_LEVELS, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
+import { ORNAMENT_LEVELS, sameDesigns, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
 
 import { OrnamentEditSheet } from "./hud/OrnamentEditSheet";
 import { SKY_THEMES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
@@ -580,7 +580,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
       fetchVillageName(village.id),
     ]);
     if (call !== progressCall.current) return;
-    if (nextDesigns) setOrnamentDesigns(nextDesigns);
+    // 내용이 같으면 지금 상자(prev)를 그대로 둡니다 → React가 "바뀐 게 없다"고 보고 화면을 다시 그리지 않습니다
+    if (nextDesigns) setOrnamentDesigns((prev) => (sameDesigns(prev, nextDesigns) ? prev : nextDesigns));
     const change = nextName ? nameChangeNotice(shownName.current, nextName, myId) : null;
     if (change) {
       setRenamed({ from: village.name, to: change.name });

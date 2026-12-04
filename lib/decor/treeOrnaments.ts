@@ -84,6 +84,21 @@ export function toDesigns(rows: readonly OrnamentRow[]): OrnamentDesigns {
   return designs;
 }
 
+/**
+ * 두 디자인 모음의 내용이 같은지 봅니다.
+ * ⚡ 12.4 성능: 진행률을 다시 읽을 때(30초마다·다른 주민의 알림마다) 디자인은 늘 "새 상자"로 옵니다.
+ *    내용이 같은데 새 상자를 넣으면 마을 화면 전체와 트리 장식 묶음을 다시 계산하므로, 같으면 넣지 않는 데 씁니다.
+ */
+export function sameDesigns(a: OrnamentDesigns, b: OrnamentDesigns): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => {
+    const x = a[Number(key)];
+    const y = b[Number(key)];
+    return y !== undefined && x.kind === y.kind && x.color === y.color && x.picks.every((pick, i) => pick === y.picks[i]);
+  });
+}
+
 /** 마을 단계(0~10)에서 달려 있는 장식의 개수. 20%에 13개, 40%에 26개, 60%부터 40개 */
 export function visibleCount(level: number): number {
   const steps = ORNAMENT_LEVELS.filter((step) => step <= level).length;

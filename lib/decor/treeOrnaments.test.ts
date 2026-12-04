@@ -2,9 +2,9 @@
 
 import { describe, expect, it } from "vitest";
 import { getMessages } from "@/i18n/messages";
-import { isOrnamentColor } from "./ornamentColors";
+import { ORNAMENT_COLORS, isOrnamentColor } from "./ornamentColors";
 import { ORNAMENT_KINDS, PICK_COUNTS, isOrnamentKind } from "./ornamentKinds";
-import { TREE_TOTAL, addedLevel, defaultDesign, stageAt, toDesigns, treeOrnaments, visibleCount } from "./treeOrnaments";
+import { TREE_TOTAL, addedLevel, defaultDesign, sameDesigns, stageAt, toDesigns, treeOrnaments, visibleCount } from "./treeOrnaments";
 
 describe("장식이 달리는 시점", () => {
   it("20·40·60%에 3분의 1씩 달리고 60%부터 40개다", () => {
@@ -99,5 +99,21 @@ describe("addedLevel (게이지에서 단계를 누르면 깜빡일 장식)", ()
     expect(addedLevel(26)).toBe(6);
     expect(addedLevel(39)).toBe(6);
     expect(addedLevel(40)).toBeNull();
+  });
+});
+
+describe("디자인 모음 비교 (sameDesigns)", () => {
+  const a = { 0: defaultDesign(0), 5: defaultDesign(5) };
+  it("내용이 같으면 새 상자여도 같다고 본다", () => {
+    expect(sameDesigns(a, { 0: { ...defaultDesign(0) }, 5: { ...defaultDesign(5) } })).toBe(true);
+    expect(sameDesigns({}, {})).toBe(true);
+  });
+  it("자리 수·색·무늬 중 하나라도 다르면 다르다고 본다", () => {
+    expect(sameDesigns(a, { 0: defaultDesign(0) })).toBe(false);
+    expect(sameDesigns(a, { 0: defaultDesign(0), 6: defaultDesign(5) })).toBe(false);
+    const d = defaultDesign(5);
+    const otherColor = ORNAMENT_COLORS.find((c) => c.key !== d.color)!.key;
+    expect(sameDesigns(a, { 0: defaultDesign(0), 5: { ...d, color: otherColor } })).toBe(false);
+    expect(sameDesigns(a, { 0: defaultDesign(0), 5: { ...d, picks: [d.picks[0] + 1, d.picks[1], d.picks[2]] } })).toBe(false);
   });
 });
