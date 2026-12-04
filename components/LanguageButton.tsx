@@ -1,9 +1,10 @@
 "use client";
 
-// 화면 언어를 고르는 버튼 묶음입니다. "日本語 | 한국어" 두 칸이 처음부터 나란히 보입니다.
+// 화면 언어를 고르는 버튼 묶음입니다. "日本語 | 한국어 | English" 세 칸이 처음부터 나란히 보입니다.
 // (11.27 로그인 화면 오른쪽 위에 지구본 버튼으로 시작 → 12.1 사용자 요청으로 두 칸 토글로 변경)
 // 💡 왜 바꿨나요? 지구본 버튼은 지금 언어(예: 日本語)만 보여서, 한국 사람은 그게 언어 버튼인지 알기 어려웠습니다.
 //    두 언어 이름을 다 보여 주면 누구나 자기 언어를 바로 찾아 누를 수 있습니다.
+// (12.4 영어 추가로 세 칸이 되면서 배경 그림을 너무 가려서, 사용자 요청으로 작은 크기로 줄였습니다)
 //
 // 고르면 이 브라우저에 저장되어, 로그인 뒤 화면들도 같은 언어로 보입니다.
 //
@@ -51,7 +52,7 @@ export function LanguageButton({ tone = "dark", className = "" }: { tone?: "dark
     <div
       role="radiogroup"
       aria-label={t.language}
-      className={`flex items-center gap-1 rounded-full border border-white/25 p-1 backdrop-blur-md ${className}`}
+      className={`flex items-center gap-0.5 rounded-full border border-white/20 p-0.5 backdrop-blur-md ${className}`}
       style={{ backgroundColor: GLASS }}
     >
       {LOCALES.map((l) => {
@@ -64,10 +65,11 @@ export function LanguageButton({ tone = "dark", className = "" }: { tone?: "dark
             aria-checked={selected}
             lang={l}
             onClick={() => choose(l)}
-            // h-9 + 바깥 여백 p-1 → 전체 높이 44px(손가락으로 누르기 편한 크기)
+            // 배경을 덜 가리도록 작게: h-7 + 바깥 여백 p-0.5 → 전체 높이 약 32px (12.4 사용자 요청)
+            // 💡 버튼이 작아진 만큼 before(보이지 않는 덧칸)로 누르는 범위를 위아래로 넓혀, 손가락으로 누르기는 그대로 편하게 둡니다
             // 고른 칸은 흰 바탕 + 남색 글자로 또렷하게, 안 고른 칸은 옅은 흰 글자
             className={
-              "h-9 rounded-full px-3.5 text-[13px] font-semibold transition active:scale-[0.97] " +
+              "relative h-7 rounded-full px-2.5 text-[11.5px] font-semibold transition before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] active:scale-[0.97] " +
               (selected ? "bg-white text-[#232b52] shadow-[0_1px_4px_rgba(5,8,24,0.35)]" : "text-white/75 hover:text-white")
             }
           >
