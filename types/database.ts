@@ -468,6 +468,10 @@ export type Database = {
         Args: { p_name: string; p_village: string }
         Returns: string
       }
+      set_village_capacity: {
+        Args: { p_capacity: number; p_village: string }
+        Returns: number
+      }
       village_progress: {
         Args: { p_village: string }
         Returns: {
