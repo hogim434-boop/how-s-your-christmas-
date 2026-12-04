@@ -34,6 +34,9 @@ import { NightAtmosphere } from "./NightAtmosphere";
 import { MerryFireworks } from "./MerryFirework";
 import { VillageSnow } from "./VillageSnow";
 import { ChimneySmoke } from "./ChimneySmoke";
+import { GuestHouseDecor } from "./GuestHouseDecor";
+import { deckBaseY, deckSurfaceAt } from "@/lib/guest/houseLooks";
+import type { GuestLevels } from "@/lib/guest/levels";
 import { SkyEffects } from "./SkyEffects";
 import type { DummyResident } from "@/lib/dummy/village";
 import type { CharacterParts } from "@/types/domain";
@@ -41,6 +44,8 @@ import { hasDecor } from "@/lib/decor/decorTable";
 
 interface VillageSceneProps {
   residents: DummyResident[];
+  /** 마을 밖 편지로 바뀐 주민별 집 단계 { 사용자 번호: 1~5 } (안 B, 12.3). 없으면 모두 0단계 */
+  guestLevels?: GuestLevels;
   /** 집 자리 (houseSlots 결과). residents와 같은 순서·같은 개수 */
   slots: HouseSlot[];
   /** 집이 놓인 원의 반지름 (경계·숲 위치 계산용) */
@@ -100,6 +105,7 @@ interface VillageSceneProps {
 
 function VillageScene({
   residents,
+  guestLevels,
   slots,
   villageRadius,
   nameTags,
@@ -126,11 +132,24 @@ function VillageScene({
   trailer,
 }: VillageSceneProps) {
   const theme = SKY_THEMES[sky];
+  // 집 순서대로의 단계 목록 (마을 밖 편지, 안 B). 사탕 지붕 집(2단계+)은 연기도 분홍색
+  const houseLevels = useMemo(() => residents.map((r) => guestLevels?.[r.id] ?? 0), [residents, guestLevels]);
   // 울퉁불퉁한 눈밭: 숲 끝(울타리 + 30)까지. 그 바깥은 평평한 먼 눈밭
   const fence = villageRadius + FENCE_MARGIN;
   const detailRadius = fence + 30;
   // 지형은 집 자리·마을 크기가 바뀔 때만 다시 만듭니다
   const terrain = useMemo(() => createTerrain(slots, fence, detailRadius), [slots, fence, detailRadius]);
+  // 캐릭터가 서는 높이 = 땅 높이, 대문 앞 데크 위에서는 데크 바닥 높이 (1단계 이상인 집, 12.4)
+  const residentSlots = useMemo(() => slots.slice(0, residents.length), [slots, residents.length]);
+  const deckBases = useMemo(() => residentSlots.map((s) => deckBaseY(s, terrain.heightAt)), [residentSlots, terrain]);
+  const walkHeightAt = useMemo(
+    () => (x: number, z: number) => {
+      const ground = terrain.heightAt(x, z);
+      const deck = deckSurfaceAt(x, z, residentSlots, houseLevels, deckBases);
+      return deck === null ? ground : Math.max(ground, deck);
+    },
+    [terrain, residentSlots, houseLevels, deckBases],
+  );
   return (
     <Canvas
       // frameloop: "always"는 매 장면 계속 그리기, "demand"는 꼭 필요할 때(화면 크기가 바뀔 때 등)만 그리기
@@ -198,6 +217,7 @@ function VillageScene({
                 position={[slot.x, 0, slot.z]}
                 rotation={slot.rotation}
                 wallColor={VILLAGE_COLORS.walls[i % VILLAGE_COLORS.walls.length]}
+                guestLevel={houseLevels[i]}
               />
               <Mailbox
                 residentId={resident.id}
@@ -219,14 +239,17 @@ function VillageScene({
         {/* 12.25 ~ 12.26: 트리 위 하늘에 "Merry Christmas" 글자 폭죽 (모든 마을) */}
         {christmas && <MerryFireworks />}
         {/* 집집마다 굴뚝 연기 (아침·밤 모두) */}
-        <ChimneySmoke slots={slots.slice(0, residents.length)} sky={sky} />
-        {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지 */}
+        <ChimneySmoke slots={slots.slice(0, residents.length)} levels={houseLevels} sky={sky} />
+        {/* 마을 밖 편지로 꾸며진 집들 (안 B): 창문 불빛·리스·랜턴·지붕 전구… */}
+        <GuestHouseDecor slots={slots.slice(0, residents.length)} levels={houseLevels} heightAt={terrain.heightAt} />
+        {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지. 캐릭터 높이는 땅 + 대문 앞 데크 (walkHeightAt) */}
         <Player
           parts={playerParts}
           store={walkStore}
           slots={slots}
+          houseLevels={houseLevels}
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
-          heightAt={terrain.heightAt}
+          heightAt={walkHeightAt}
           start={playerStart}
           emoteStore={emoteStore}
           screen={characterScreen}
@@ -238,9 +261,9 @@ function VillageScene({
           emoteStore={emoteStore}
           slots={slots}
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
-          heightAt={terrain.heightAt}
+          heightAt={walkHeightAt}
         />
-        {!trailer && <TapMarker store={walkStore} heightAt={terrain.heightAt} />}
+        {!trailer && <TapMarker store={walkStore} heightAt={walkHeightAt} />}
         {trailer?.extra}
       </Suspense>
       </NightContext.Provider>
