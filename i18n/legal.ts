@@ -34,13 +34,29 @@ function filled(value: string, locale: Locale): string {
   return value.trim() || (locale === "ja" ? "（準備中）" : "(준비 중)");
 }
 
-/** 문의처 한 줄: 운영자 이름 + 문의하기 페이지 + 메일 */
-function contactLines(locale: Locale): string[] {
-  const name = filled(OPERATOR.name, locale);
+/**
+ * 문의처 줄: 운영(상호·대표) + 메일 + 문의하기 페이지
+ * privacy가 true면 한국 개인정보보호법의 "개인정보 보호책임자" 줄을 더합니다 (연락받을 한 명, lib/legal.ts의 privacyOfficer)
+ */
+function contactLines(locale: Locale, privacy = false): string[] {
+  const rep = OPERATOR.representative[locale];
+  const officer = OPERATOR.privacyOfficer[locale];
+  // 한국어: 운영 대표가 있으면 "운영 대표: 이원효, 개발 대표: 김호"
+  const lead = OPERATOR.operatorLead[locale];
   const email = filled(OPERATOR.email, locale);
   return locale === "ja"
-    ? [`運営者：${name}`, `お問い合わせページ：${CONTACT_PATH}`, `メール：${email}`]
-    : [`운영자: ${name}`, `문의하기 페이지: ${CONTACT_PATH}`, `메일: ${email}`];
+    ? [
+        `運営：${OPERATOR.businessName}（開発：${rep}）`,
+        ...(privacy ? [`個人情報の取扱いの責任者：${officer}`] : []),
+        `メール：${email}`,
+        `お問い合わせページ：${CONTACT_PATH}`,
+      ]
+    : [
+        `운영: ${OPERATOR.businessName} (${lead ? `운영 대표: ${lead}, 개발 대표: ${rep}` : `개발: ${rep}`})`,
+        ...(privacy ? [`개인정보 보호책임자: ${officer}`] : []),
+        `메일: ${email}`,
+        `문의하기 페이지: ${CONTACT_PATH}`,
+      ];
 }
 
 function termsJa(): LegalDoc {
@@ -269,7 +285,7 @@ function privacyJa(): LegalDoc {
       {
         heading: "9. お問い合わせ窓口",
         paragraphs: [],
-        items: contactLines("ja"),
+        items: contactLines("ja", true),
       },
     ],
   };
@@ -345,7 +361,7 @@ function privacyKo(): LegalDoc {
       {
         heading: "9. 문의처",
         paragraphs: [],
-        items: contactLines("ko"),
+        items: contactLines("ko", true),
       },
     ],
   };
@@ -373,12 +389,26 @@ const LEGAL_UI = {
     menuTerms: "利用規約・プライバシー",
     back: "戻る",
     updated: "最終更新日：{date}",
+    toc: "目次",
+    operatorTitle: "運営者情報",
+    operatorName: "名称",
+    operatorRep: "開発者",
+    operatorLead: "運営代表",
+    operatorEmail: "メール",
+    effective: "施行日：{date}",
+    enforceTerms: "附則：本規約は{date}から施行します。",
+    enforcePrivacy: "附則：本ポリシーは{date}から施行します。",
+    backToTop: "上へ戻る",
+    sentStamp: "送信済",
     creditsHeading: "使用している素材",
     creditsIntro: "本サービスは、次の方々が公開している素材を使わせていただいています。",
     creditChanges: "変更点：{changes}",
     contactIntro: "不具合・ご意見・アカウント削除のご依頼などは、こちらからお送りください。",
     contactCategory: "種類",
     contactCategories: { bug: "不具合", idea: "ご意見", account: "アカウント・削除", other: "その他" },
+    contactCategoryHints: { bug: "動かない・表示がおかしい", idea: "こうなったらうれしい", account: "ログイン・データの削除", other: "それ以外のこと" },
+    contactReplyNote: "メールアドレスを書いてくれた方には、内容を確認してメールでお返事します。",
+    contactDirect: "メールで直接送ることもできます",
     contactMessage: "内容",
     contactMessagePlaceholder: "できるだけ詳しく教えてください（使っている機種・ブラウザなど）",
     contactEmail: "返信用メールアドレス（任意）",
@@ -406,12 +436,26 @@ const LEGAL_UI = {
     menuTerms: "이용약관·개인정보처리방침",
     back: "뒤로",
     updated: "마지막 수정일: {date}",
+    toc: "목차",
+    operatorTitle: "운영자 정보",
+    operatorName: "상호",
+    operatorRep: "개발 대표",
+    operatorLead: "운영 대표",
+    operatorEmail: "메일",
+    effective: "시행일: {date}",
+    enforceTerms: "부칙: 이 약관은 {date}부터 시행합니다.",
+    enforcePrivacy: "부칙: 이 방침은 {date}부터 시행합니다.",
+    backToTop: "맨 위로",
+    sentStamp: "보냄",
     creditsHeading: "사용한 공개 소재",
     creditsIntro: "이 서비스는 아래 분들이 공개한 소재를 사용합니다.",
     creditChanges: "바꾼 점: {changes}",
     contactIntro: "오류·의견·계정 삭제 요청 등은 여기로 보내 주세요.",
     contactCategory: "종류",
     contactCategories: { bug: "오류", idea: "의견", account: "계정·삭제", other: "기타" },
+    contactCategoryHints: { bug: "안 되거나 이상하게 보여요", idea: "이렇게 되면 좋겠어요", account: "로그인·데이터 삭제", other: "그 밖의 이야기" },
+    contactReplyNote: "메일을 적어 주신 분께는 내용을 확인한 뒤 메일로 답장해요.",
+    contactDirect: "메일로 직접 보낼 수도 있어요",
     contactMessage: "내용",
     contactMessagePlaceholder: "되도록 자세히 알려 주세요 (쓰는 기기·브라우저 등)",
     contactEmail: "답장 받을 메일 (선택)",
@@ -442,6 +486,12 @@ export function legalUi(locale: Locale): LegalUi {
 }
 /** 일본어 문구에 줄바꿈 자리를 한 번만 넣어 둡니다 */
 const JA_UI: LegalUi = withJaBreaks(LEGAL_UI.ja);
+
+/** 날짜 "2026-12-04" → 그 언어의 날짜 글자 (ja: 2026年12月4日 / ko: 2026년 12월 4일) */
+export function legalDate(date: string, locale: Locale): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return locale === "ja" ? `${y}年${m}月${d}日` : `${y}년 ${m}월 ${d}일`;
+}
 
 /** 약관·문의하기 페이지의 브라우저 탭 제목. 예) "利用規約 | How's your Christmas" (?lang= 언어로) */
 export function legalPageTitle(locale: Locale, kind: "terms" | "privacy" | "contact"): string {

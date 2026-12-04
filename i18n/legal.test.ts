@@ -1,6 +1,6 @@
 // 약관 본문이 일본어·한국어 짝이 맞는지, 크레딧에 표시 의무가 있는 소재가 빠지지 않았는지 확인합니다.
 import { describe, expect, it } from "vitest";
-import { legalDocs } from "./legal";
+import { legalDate, legalDocs } from "./legal";
 import { CREDITS } from "@/lib/legal";
 
 describe("legalDocs", () => {
@@ -14,9 +14,12 @@ describe("legalDocs", () => {
     ja.terms.sections.forEach((s, i) => expect(ko.terms.sections[i].items?.length).toBe(s.items?.length));
   });
 
-  it("운영자 정보가 비어 있으면 '준비 중'으로 보인다", () => {
-    const text = JSON.stringify(legalDocs("ko").privacy);
-    expect(text).toContain("문의하기 페이지: /contact");
+  it("문의처에 상호·언어별 대표·메일이 들어가고, 개인정보에는 보호책임자 줄이 있다", () => {
+    const ko = JSON.stringify(legalDocs("ko").privacy);
+    expect(ko).toContain("운영: How's your Christmas (운영 대표: 이원효, 개발 대표: 김호)");
+    expect(ko).toContain("개인정보 보호책임자: 김호");
+    expect(ko).toContain("howsyourchristmas@gmail.com");
+    expect(JSON.stringify(legalDocs("ja").terms).replaceAll("\u200B", "")).toContain("開発：邦光仁");
   });
 });
 
@@ -25,5 +28,12 @@ describe("CREDITS", () => {
     const santa = CREDITS.find((c) => c.title === "Low Poly Santa");
     expect(santa).toMatchObject({ author: "davidjames", license: "CC BY 3.0", sourceUrl: "https://blendswap.com/blend/12323" });
     expect(santa?.changes?.ja).toBeTruthy();
+  });
+});
+
+describe("legalDate", () => {
+  it("언어에 맞는 날짜 글자", () => {
+    expect(legalDate("2026-12-04", "ko")).toBe("2026년 12월 4일");
+    expect(legalDate("2026-12-04", "ja")).toBe("2026年12月4日");
   });
 });

@@ -1,7 +1,6 @@
 // 약관·개인정보처리방침·문의하기 페이지가 함께 쓰는 값을 한곳에 모았습니다. (12.4)
 //
-// ⚠️ 운영자 정보(OPERATOR)는 사용자에게 받아 채워야 합니다. 비어 있으면 화면에 "준비 중"으로 보입니다.
-//    정식 운영 전에 꼭 채우세요 (이름·문의 메일·분쟁 시 적용할 법).
+// ⚠️ 운영자 정보(OPERATOR) 중 "분쟁 때 적용할 법"은 아직 비어 있어 화면에 "준비 중"으로 보입니다. 정식 운영 전에 채우세요.
 // 💡 약관 본문 글은 i18n/legal.ts 에 있습니다 (일본어·한국어)
 
 /** 페이지 주소 */
@@ -13,15 +12,31 @@ export const CONTACT_PATH = "/contact";
 export const POLICY_UPDATED = "2026-12-04";
 
 /**
- * 운영자 정보 — TODO: 사용자에게 받아 채우기 (12.4 기준 비어 있음)
- *  - name: 운영자 이름 (개인 이름 또는 팀·서비스 운영 이름)
- *  - email: 문의·개인정보 요청을 받을 메일 주소
- *  - governingLaw: 분쟁 때 적용할 법과 법원. 예) { ja: "日本法・東京地方裁判所", ko: "일본법·도쿄 지방법원" }
+ * 운영자 정보 (12.4 사용자 지정)
+ *  - businessName: 상호 (서비스 운영 이름)
+ *  - representative: 언어별 개발자 이름 (화면에는 "대표"가 아니라 "개발자"로, 12.4 사용자 요청). 영어(en)는 영어 화면을 붙일 때 씁니다
+ *  - privacyOfficer: 언어별 개인정보 보호책임자 (한 명)
+ *  - email: 문의·개인정보 요청을 받는 메일 (서비스 전용 메일)
+ *  - governingLaw: 분쟁 때 적용할 법과 법원 — TODO 사용자에게 받기. 비어 있으면 화면에 "준비 중"
+ *    예) { ja: "日本法・東京地方裁判所", ko: "일본법·도쿄 지방법원" }
  */
-export const OPERATOR: { name: string; email: string; governingLaw: { ja: string; ko: string } } = {
-  name: "",
-  email: "",
+export const OPERATOR = {
+  businessName: "How's your Christmas",
+  // 개발자는 언어마다 한 명 (12.4 사용자 지정)
+  representative: { ja: "邦光仁", ko: "김호", en: "jin" },
+  // 운영 대표: 한국어 화면에만 적습니다 (12.4 사용자 지정). 빈 글자면 그 언어 화면에는 줄이 나오지 않습니다
+  operatorLead: { ja: "", ko: "이원효", en: "" },
+  // 개인정보 보호책임자: 연락받을 사람은 한 명으로 (언어별)
+  privacyOfficer: { ja: "邦光仁", ko: "김호", en: "jin" },
+  email: "howsyourchristmas@gmail.com",
   governingLaw: { ja: "", ko: "" },
+} as const satisfies {
+  businessName: string;
+  representative: { ja: string; ko: string; en: string };
+  operatorLead: { ja: string; ko: string; en: string };
+  privacyOfficer: { ja: string; ko: string; en: string };
+  email: string;
+  governingLaw: { ja: string; ko: string };
 };
 
 /** 앱에 쓴 공개 소재 하나 (만든 사람 표시) */
