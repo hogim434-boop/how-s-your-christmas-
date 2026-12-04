@@ -229,6 +229,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
     options.customize ? { kind: "customize" } : null,
   );
   const closeOverlay = useCallback(() => setOverlay(null), []);
+  // ?customize=1은 "입주 직후 한 번만" 쓰는 표시라서, 창을 연 뒤 주소에서 지웁니다 (12.4 피드백)
+  // 💡 지우지 않으면 휴대폰 브라우저가 이 주소를 기억해 두었다가 다시 열 때마다 꾸미기 창이 또 뜹니다
+  //    (방문 기록·탭 복원·홈 화면 바로가기·새로고침 모두 같은 주소로 들어옴)
+  // 💡 replaceState: 화면을 새로 불러오지 않고 주소창의 글자만 바꿉니다. 뒤로 가기 기록도 늘지 않습니다
+  useEffect(() => {
+    if (!options.customize) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("customize")) return;
+    url.searchParams.delete("customize");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [options.customize]);
   // 장식 바꾸기 창이 열려 있는지 (땅 누르기 처리에서 씁니다. 매번 함수를 새로 만들지 않으려고 ref에 둡니다)
   const ornamentOpen = useRef(false);
   useEffect(() => {
