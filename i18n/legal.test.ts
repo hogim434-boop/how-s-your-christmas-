@@ -34,13 +34,14 @@ describe("legalDocs", () => {
 });
 
 describe("CREDITS", () => {
-  it("산타 모델은 CC BY 3.0 작가·출처·바꾼 점이 있다", () => {
-    const santa = CREDITS.find((c) => c.title === "Low Poly Santa");
-    expect(santa).toMatchObject({ author: "davidjames", license: "CC BY 3.0", sourceUrl: "https://blendswap.com/blend/12323" });
-    expect(santa?.changes?.ja).toBeTruthy();
+  it("지붕 위 산타 모델은 엘프로 바뀌어 크레딧에 없다 (12.4)", () => {
+    expect(CREDITS.find((c) => c.title === "Low Poly Santa")).toBeUndefined();
   });
-  it("소재마다 쓰임새가 세 언어로 있다", () => {
-    for (const c of CREDITS) expect(c.usedFor.ja && c.usedFor.ko && c.usedFor.en).toBeTruthy();
+  it("소재마다 작가·출처·라이선스 주소가 있다", () => {
+    for (const c of CREDITS) {
+      expect(c.author && c.sourceUrl.startsWith("https://") && c.licenseUrl.startsWith("https://")).toBeTruthy();
+      expect(c.usedFor.ja && c.usedFor.ko && c.usedFor.en).toBeTruthy();
+    }
   });
 });
 

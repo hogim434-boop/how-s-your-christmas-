@@ -55,22 +55,10 @@ export type Credit = {
 /**
  * 앱에 쓴 공개 소재 목록. 근거: public/models/*\/LICENSE.txt, public/emotes/LICENSE.txt, app/fonts/README.md, app/layout.tsx
  * 💡 CC0(퍼블릭 도메인)은 표시 의무가 없지만 고마움의 뜻으로 함께 적습니다.
- *    CC BY 3.0(산타)과 MIT(감정표현 아이콘)·OFL(글꼴)은 표시가 조건입니다.
+ *    MIT(감정표현 아이콘)·OFL(글꼴)은 표시가 조건입니다.
+ *    (12.4: 지붕 위 산타(Low Poly Santa, CC BY 3.0)는 직접 만든 엘프로 바꿔서 목록에서 뺐습니다)
  */
 export const CREDITS: Credit[] = [
-  {
-    usedFor: { ja: "屋根のサンタ（3D）", ko: "지붕 위 산타 (3D)", en: "Santa on the roof (3D)" },
-    title: "Low Poly Santa",
-    author: "davidjames",
-    sourceUrl: "https://blendswap.com/blend/12323",
-    license: "CC BY 3.0",
-    licenseUrl: "https://creativecommons.org/licenses/by/3.0/",
-    changes: {
-      ja: "腕のポーズ変更（手を振る形）、テクスチャ縮小、glTF形式へ変換",
-      ko: "팔 자세 변경(손 흔들기), 그림 크기 줄임, glTF 형식으로 변환",
-      en: "Changed the arm pose (waving), reduced the texture size, converted to glTF",
-    },
-  },
   {
     usedFor: { ja: "家・街灯・飾りなど（3D）", ko: "집·가로등·장식 등 (3D)", en: "Houses, streetlights, decorations and more (3D)" },
     title: "Holiday Kit",
