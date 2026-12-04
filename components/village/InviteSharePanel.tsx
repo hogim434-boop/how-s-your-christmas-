@@ -7,7 +7,9 @@
 //  - 카카오톡: 카카오 스크립트의 sendScrap으로 공유 창을 엽니다. 카카오가 초대 페이지의 미리보기(제목·그림)를 읽어 카드로 보내 줍니다.
 //              스크립트를 못 쓰면(키 없음·불러오기 실패) 링크를 복사하고 "카카오톡에 붙여 넣어 주세요"라고 안내합니다.
 //  - LINE:     LINE 공식 공유 주소(line.me/R/share)를 엽니다. 키가 필요 없습니다.
-//  - 인스타 DM: 인스타에는 공식 공유 주소가 없어서, 링크를 복사해 두고 인스타 DM 목록을 엽니다.
+//  - 인스타 DM: 인스타에는 공식 공유 주소가 없어서, 휴대폰의 기본 "공유하기" 창을 엽니다.
+//              거기서 인스타그램을 고르면 링크가 담긴 DM 보내기 화면이 바로 뜹니다.
+//              공유 창이 없는 브라우저(컴퓨터 등)에서는 링크를 복사해 두고 인스타 DM 목록을 엽니다.
 //              받은 사람이 DM에서 링크를 누르면 InAppEscape가 Safari·Chrome으로 넘겨 줍니다.
 //  - 링크 복사: 지금까지처럼 복사만 합니다.
 //  - 다른 앱:   휴대폰의 기본 "공유하기" 창 (그 기능이 없는 브라우저에서는 버튼을 숨깁니다)
@@ -79,11 +81,18 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
     );
   }
 
-  function shareInstagram() {
-    // 💡 링크(<a>)가 DM 목록을 여는 동안, 누른 그 순간에 복사를 시작해 둡니다 (휴대폰은 누른 순간에만 복사를 허락해서)
-    void copyText(link).then((ok) =>
-      setStatus(ok ? { text: t.inviteInstagramCopied, failed: false } : { text: t.inviteCopyFailed, failed: true }),
-    );
+  async function shareInstagram() {
+    // ⚠️ 공유 창·복사는 "누른 그 순간"에만 허락되므로, 기다리는 일 없이 바로 부릅니다
+    if (canNativeShare()) {
+      const ok = await nativeShare(message, link);
+      setStatus(ok ? null : { text: t.inviteShareFailed, failed: true });
+      return;
+    }
+    // 예비 방법: 링크를 복사해 두고 새 창으로 인스타 DM 목록을 엽니다
+    const copying = copyText(link);
+    window.open(INSTAGRAM_DM_URL, "_blank", "noopener,noreferrer");
+    const ok = await copying;
+    setStatus(ok ? { text: t.inviteInstagramCopied, failed: false } : { text: t.inviteCopyFailed, failed: true });
   }
 
   async function shareMore() {
@@ -112,20 +121,12 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
       {t.inviteShareLine}
     </a>
   );
-  // 인스타 DM 목록을 여는 링크. 누르면 복사도 같이 합니다
+  // 인스타 DM: 공유 창을 열거나(휴대폰), 복사 + DM 목록 열기(컴퓨터)
   const instagramButton: ReactNode = (
-    <a
-      key="instagram"
-      href={INSTAGRAM_DM_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={shareInstagram}
-      className={PRIMARY_BUTTON}
-      style={INSTAGRAM_STYLE}
-    >
+    <button key="instagram" type="button" onClick={shareInstagram} className={PRIMARY_BUTTON} style={INSTAGRAM_STYLE}>
       <InstagramIcon className="size-5" aria-hidden="true" />
       {t.inviteShareInstagram}
-    </a>
+    </button>
   );
   const messengers =
     locale === "ko" ? [kakaoButton, lineButton, instagramButton] : [lineButton, instagramButton, kakaoButton];
