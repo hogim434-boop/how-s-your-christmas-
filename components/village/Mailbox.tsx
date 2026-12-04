@@ -5,7 +5,8 @@
 // ⚡ 불은 진짜 불빛(pointLight) 대신 "빛 번짐 그림"으로 표현합니다. 진짜 불빛은 개수만큼 화면 전체 계산이 늘어나서,
 //    편지를 많이 보낼수록 느려지기 때문입니다 (11.25 성능 개선)
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -155,5 +156,141 @@ export function Mailbox({ residentId, label, position, rotation, sent, onSelect 
         </>
       )}
     </group>
+  );
+}
+
+// ───────── 마을의 모든 우체통을 한 번에 그리기 (12.4 집 경량화 ②) ─────────
+// 💡 예전에는 우체통마다 몸통 1번 + "보냄" 불 2번(공·빛 번짐)씩 그렸습니다 (집 20채면 최대 60번).
+//    모양이 모두 같으므로 InstancedMesh(같은 모양 여러 개를 한 번에 그리기)로 몸통 1번 + 불 공 1번 + 빛 번짐 1번에 그립니다.
+//    누르기는 "몇 번째 우체통인지"(instanceId)로 알아냅니다. 겉모양·누르는 영역·또렷하게 보이기는 예전 Mailbox와 같습니다.
+//    (연습 퍼즐 화면은 우체통이 적어 예전 Mailbox를 그대로 씁니다)
+
+/** 누르기 쉽게 씌우는 보이지 않는 상자 (우체통 안쪽 좌표: 가운데 y 0.7, 1.1×1.6×1.1) */
+const HIT_BOX = new THREE.BoxGeometry(1.1, 1.6, 1.1).translate(0, 0.7, 0);
+/** 보이지 않는 상자용 재질 (그리지 않음) */
+const HIT_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
+/** "보냄" 불 공 (우체통 안쪽 좌표 y 1.55, 반지름 0.13) */
+const SENT_BULB = new THREE.SphereGeometry(0.13, 16, 16).translate(0, 1.55, 0);
+/** 빛 번짐 판 (가로세로 1, 카메라를 보도록 셰이더에서 돌림) */
+const GLOW_PLANE = new THREE.PlaneGeometry(1, 1);
+/** 빛 번짐 크기 (예전 스프라이트 0.75 × 우체통 배율) */
+const GLOW_SIZE = 0.75 * MAILBOX_SCALE;
+
+let sentMaterials: { bulb: THREE.MeshBasicMaterial; glow: THREE.MeshBasicMaterial } | null = null;
+function getSentMaterials() {
+  if (sentMaterials) return sentMaterials;
+  const bulb = new THREE.MeshBasicMaterial({ color: VILLAGE_COLORS.sentLight });
+  // 예전 Mailbox처럼 반투명한 집 뒤에서도 또렷하게 (도장 찍기)
+  bulb.stencilWrite = true;
+  bulb.stencilRef = 1;
+  bulb.stencilFunc = THREE.AlwaysStencilFunc;
+  bulb.stencilZPass = THREE.ReplaceStencilOp;
+  const glow = new THREE.MeshBasicMaterial({
+    map: softDot(),
+    color: VILLAGE_COLORS.sentLight,
+    transparent: true,
+    opacity: 0.6,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  // 스프라이트처럼 늘 카메라를 보게: 판의 가운데만 자리를 옮기고, 모양은 화면 쪽(시점 좌표)에서 펼칩니다
+  glow.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+      mvPosition.xy += position.xy * length( instanceMatrix[ 0 ].xyz );
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+  };
+  glow.customProgramCacheKey = () => "mailbox-sent-glow";
+  sentMaterials = { bulb, glow };
+  return sentMaterials;
+}
+
+/** InstancedMesh에 자리들을 넣습니다 */
+function fillInstances(mesh: THREE.InstancedMesh | null, matrices: THREE.Matrix4[]) {
+  if (!mesh) return;
+  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.computeBoundingBox();
+}
+
+interface MailboxesProps {
+  slots: HouseSlot[];
+  /** 우체통 주인들 (slots와 같은 순서) */
+  residentIds: string[];
+  /** 편지를 이미 보낸 주민 번호들 */
+  sentTo: string[];
+  onSelect: (residentId: string) => void;
+}
+
+export function Mailboxes({ slots, residentIds, sentTo, onSelect }: MailboxesProps) {
+  const model = getMailboxModel();
+  const sent = getSentMaterials();
+  const body = useRef<THREE.InstancedMesh>(null);
+  const hit = useRef<THREE.InstancedMesh>(null);
+  const bulbs = useRef<THREE.InstancedMesh>(null);
+  const glows = useRef<THREE.InstancedMesh>(null);
+  const count = residentIds.length;
+  // 우체통마다의 자리 (집과 같은 방향)
+  const places = useMemo(
+    () => slots.slice(0, count).map((s) => placement([s.mailbox.x, 0, s.mailbox.z], s.rotation, MAILBOX_SCALE)),
+    [slots, count],
+  );
+  // 편지를 보낸 우체통의 자리만
+  const sentPlaces = useMemo(() => places.filter((_, i) => sentTo.includes(residentIds[i])), [places, sentTo, residentIds]);
+  const glowPlaces = useMemo(
+    () => sentPlaces.map((m) => new THREE.Matrix4().makeScale(GLOW_SIZE, GLOW_SIZE, 1).setPosition(new THREE.Vector3(0, 1.55, 0).applyMatrix4(m))),
+    [sentPlaces],
+  );
+
+  useEffect(() => {
+    markShowThrough(new THREE.Mesh(model.geometry, model.material));
+  }, [model]);
+  useLayoutEffect(() => {
+    fillInstances(body.current, places);
+    fillInstances(hit.current, places);
+  }, [places]);
+  useLayoutEffect(() => {
+    fillInstances(bulbs.current, sentPlaces);
+    fillInstances(glows.current, glowPlaces);
+  }, [sentPlaces, glowPlaces]);
+
+  if (count === 0) return null;
+  /** 누른 우체통의 주인 (보이지 않는 상자·몸통 모두 같은 순서) */
+  const pick = (e: ThreeEvent<MouseEvent>) => {
+    // 뒤에 있는 땅이 같이 눌리지 않게 막습니다 (땅을 누르면 걸어가기 때문)
+    e.stopPropagation();
+    const id = e.instanceId === undefined ? undefined : residentIds[e.instanceId];
+    if (id) onSelect(id);
+  };
+  return (
+    <>
+      <group
+        // 누르는 순간(pointerdown)도 막아야 뒤의 땅이 "걸어가기"로 받아들이지 않습니다
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={pick}
+        // 마우스를 올리면 손가락 모양 커서 (휴대폰에서는 영향 없음)
+        onPointerOver={() => (document.body.style.cursor = "pointer")}
+        onPointerOut={() => (document.body.style.cursor = "")}
+      >
+        {/* key에 개수: 개수가 바뀌면 묶음을 새로 만듭니다 */}
+        <instancedMesh key={`hit-${count}`} ref={hit} args={[HIT_BOX, HIT_MATERIAL, count]} />
+        <instancedMesh key={`body-${count}`} ref={body} args={[model.geometry, model.material, count]} />
+      </group>
+      {sentPlaces.length > 0 && (
+        <>
+          <instancedMesh key={`bulb-${sentPlaces.length}`} ref={bulbs} args={[SENT_BULB, sent.bulb, sentPlaces.length]} raycast={() => null} />
+          <instancedMesh
+            key={`glow-${sentPlaces.length}`}
+            ref={glows}
+            args={[GLOW_PLANE, sent.glow, sentPlaces.length]}
+            raycast={() => null}
+          />
+        </>
+      )}
+    </>
   );
 }
