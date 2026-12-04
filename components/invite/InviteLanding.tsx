@@ -9,9 +9,9 @@
 //       다른 계정으로 들어가고 싶으면, 지금 계정에서 로그아웃한 뒤 로그인 화면에서 다른 수단을 고르면 됩니다.
 // 초대 코드에 해당하는 마을이 없으면 "사용할 수 없는 초대 링크" 안내를 보여 줍니다.
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ExternalLink, MailOpen, MailX, RefreshCw } from "lucide-react";
+import { MailOpen, MailX, RefreshCw } from "lucide-react";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import type { AuthProvider } from "@/types/domain";
 import type { Messages } from "@/i18n/messages";
@@ -22,7 +22,6 @@ import { UI_COLORS } from "@/lib/village/theme";
 import type { InviteError } from "@/lib/village/join";
 import { VILLAGE_CAPACITY_MAX } from "@/lib/villages/rules";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
-import { detectInApp, externalBrowserUrl, type InAppKind } from "@/lib/browser/inApp";
 
 interface InviteLandingProps {
   /** 초대 코드 (주소의 /invite/ 뒤 부분) */
@@ -45,22 +44,6 @@ function providerName(provider: AuthProvider, t: Messages): string {
   return provider === "line" ? "LINE" : "Google";
 }
 
-// 브라우저 정보는 바뀌지 않으므로 "구독"할 것이 없습니다 (useSyncExternalStore가 요구하는 모양만 맞춥니다)
-const noSubscribe = () => () => {};
-
-/**
- * 지금 라인·카카오톡 안의 브라우저인지. 서버에서 그릴 때는 알 수 없으므로 null.
- * 💡 useSyncExternalStore: 서버 값(null)과 브라우저 값을 따로 주어, 서버가 그린 화면과 어긋나는 오류 없이
- *    브라우저에서만 알 수 있는 값(userAgent)을 읽는 React 공식 방법입니다.
- */
-function useInApp(): InAppKind | null {
-  return useSyncExternalStore(
-    noSubscribe,
-    () => detectInApp(navigator.userAgent),
-    () => null,
-  );
-}
-
 const CARD = "flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] bg-white px-6 py-8 text-center shadow-[0_12px_48px_rgba(20,26,54,0.14)]";
 
 export function InviteLanding({ code, villageName, loggedIn, defaultNickname = "", error, provider = null }: InviteLandingProps) {
@@ -68,8 +51,6 @@ export function InviteLanding({ code, villageName, loggedIn, defaultNickname = "
   const [nickname, setNickname] = useState(() => initialNickname(defaultNickname));
   // 다른 계정으로 바꾸는 중 (로그아웃이 끝날 때까지 버튼을 잠급니다)
   const [switching, setSwitching] = useState(false);
-  // 라인·카카오톡 안의 브라우저면 "브라우저로 열기" 버튼을 보여 줍니다 (12.4)
-  const inApp = useInApp();
 
   // ── 없는 초대 코드 ──
   if (!villageName) {
@@ -162,28 +143,9 @@ export function InviteLanding({ code, villageName, loggedIn, defaultNickname = "
             </div>
           </form>
         ) : (
-          <div className="mt-3 flex w-full flex-col items-center gap-2">
-            <a href={loginHref} className={PRIMARY_BUTTON}>
-              {t.inviteEnter}
-            </a>
-            {/* 라인·카카오톡 안의 브라우저: 로그인 도중 Safari로 넘어가며 꼬일 수 있어 바깥 브라우저로 여는 길을 둡니다 (12.4)
-                💡 버튼을 누르는 순간의 주소를 써야 하므로 href가 아닌 onClick에서 주소를 만듭니다 */}
-            {inApp && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => window.location.assign(externalBrowserUrl(inApp, window.location.href))}
-                  className={SECONDARY_BUTTON}
-                >
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  {t.openInBrowser}
-                </button>
-                <p className="text-xs" style={{ color: UI_COLORS.muted }}>
-                  {t.openInBrowserHint}
-                </p>
-              </>
-            )}
-          </div>
+          <a href={loginHref} className={`${PRIMARY_BUTTON} mt-3`}>
+            {t.inviteEnter}
+          </a>
         ))}
       <p className="text-xs" style={{ color: UI_COLORS.muted }}>
         {t.appName}

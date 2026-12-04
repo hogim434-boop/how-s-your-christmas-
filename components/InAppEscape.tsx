@@ -5,7 +5,8 @@
 //
 // 💡 왜? 앱 안의 브라우저는 Safari·Chrome과 로그인 기록(쿠키)을 따로 씁니다.
 //    그래서 로그인 도중 Safari로 넘어가면 초대 정보를 잃거나, 다른 계정·다른 마을로 들어가는 일이 생겼습니다.
-// 💡 넘기지 못한 경우(앱이 막는 등)에는 그대로 앱 안에서 보입니다. 초대 화면에는 "브라우저로 열기" 버튼도 있습니다.
+// 💡 넘기지 못한 경우(앱이 막는 등)에는 그대로 앱 안에서 보입니다. 그때 로그인 도중 Safari로 튕겨도
+//    초대 코드는 state에 실어 두었으므로 초대 화면으로 돌아옵니다 (lib/auth/lineState.ts)
 
 import { useEffect } from "react";
 import { detectInApp, externalBrowserUrl, shouldEscape } from "@/lib/browser/inApp";
