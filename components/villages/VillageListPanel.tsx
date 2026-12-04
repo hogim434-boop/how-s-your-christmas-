@@ -7,6 +7,7 @@
 //   - 그다음: 다른 마을들, 맨 끝: "새 마을 만들기" 카드
 //   - 양옆에 이웃 카드가 살짝 보여서 "옆으로 넘길 수 있다"는 걸 알려 줍니다
 //   - 아래: 점 표시 + 보고 있는 카드에 따라 바뀌는 버튼 (지금 마을 / 이 마을로 가기 / 새 마을 만들기)
+//   - 그 아래: 보고 있는 마을을 지우는 작은 빨간 글자 버튼 (12.4 사용자 요청: 마을 목록에서 삭제)
 //
 // 12.2 다듬기 (사용자 요청: 더 세련되고 현대적으로)
 //   - 가운데 카드만 또렷하게: 옆 카드는 살짝 작고 흐리게, 넘기면 부드럽게 커집니다
@@ -20,7 +21,7 @@
 // 이 부품은 "보여 주기"만 합니다. 목록을 불러오고 이동하는 일은 부르는 쪽(VillageView)이 합니다.
 
 import { useCallback, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Trash2, Users } from "lucide-react";
 import { useMessages } from "@/i18n/LocaleContext";
 import { UI_COLORS } from "@/lib/village/theme";
 import { slideIndexFromScroll } from "@/lib/villages/carousel";
@@ -36,6 +37,8 @@ interface VillageListPanelProps {
   onSelect: (id: string) => void;
   /** "다시 시도"를 눌렀을 때 */
   onRetry: () => void;
+  /** "이 마을 삭제"를 눌렀을 때 (바로 지우지 않고 확인 창을 엽니다). 없으면 버튼을 숨깁니다 (연습용 마을) */
+  onDelete?: (village: VillageListItem) => void;
 }
 
 /** 새 마을을 만드는 화면 주소 */
@@ -60,7 +63,7 @@ function scrollBehavior(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
 
-export function VillageListPanel({ items, status, onSelect, onRetry }: VillageListPanelProps) {
+export function VillageListPanel({ items, status, onSelect, onRetry, onDelete }: VillageListPanelProps) {
   const t = useMessages();
   const trackRef = useRef<HTMLUListElement>(null);
   /** 지금 가운데에 있는 카드 번호 (0부터) */
@@ -322,6 +325,19 @@ export function VillageListPanel({ items, status, onSelect, onRetry }: VillageLi
         >
           {t.villageGoHere}
           <ArrowRight className="size-4" strokeWidth={2.5} aria-hidden="true" />
+        </button>
+      )}
+
+      {/* 보고 있는 마을 삭제 (12.4): 실수로 누르지 않게 작은 빨간 글자로 둡니다. 누르면 "허락을 받았나요?" 확인 창이 뜹니다 */}
+      {active !== null && onDelete && (
+        <button
+          type="button"
+          onClick={() => onDelete(active)}
+          className="mx-auto mt-1 flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition active:bg-black/5"
+          style={{ color: "#d64545" }}
+        >
+          <Trash2 className="size-4" aria-hidden="true" />
+          {t.villageDelete}
         </button>
       )}
     </div>
