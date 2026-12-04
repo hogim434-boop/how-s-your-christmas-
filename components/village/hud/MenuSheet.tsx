@@ -17,7 +17,7 @@ import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { INSTAGRAM_URL } from "@/lib/links";
 import { CONTACT_PATH, TERMS_PATH } from "@/lib/legal";
 import { legalUi } from "@/i18n/legal";
-import { LOCALE_NAMES, type Locale } from "@/i18n/messages";
+import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
 import { SKY_MODES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
 
 interface MenuSheetProps {
@@ -60,8 +60,6 @@ interface MenuSheetProps {
   onClose: () => void;
   onLogout: () => void;
 }
-
-const LOCALES: Locale[] = ["ja", "ko"];
 
 /** 하늘 버튼 아이콘: 아침 해 / 달 */
 const SKY_ICONS = { day: Sun, night: Moon } as const;
@@ -138,11 +136,15 @@ export function MenuSheet({
             />
           </div>
           <span className="mx-4 h-px bg-[#e2e4ec]" aria-hidden="true" />
-          <div className="flex min-h-14 items-center gap-3 px-4">
-            <Languages className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.language}</span>
+          {/* 언어는 세 개(12.4 영어 추가)라 이름 옆에 놓으면 "Lang…"처럼 잘려서, 이름 아래 줄에 꽉 채워 놓습니다 */}
+          <div className="flex flex-col gap-2.5 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Languages className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.language}</span>
+            </div>
             <SegmentedControl
               compact
+              fill
               ariaLabel={labels.language}
               value={locale}
               onChange={onLocaleChange}

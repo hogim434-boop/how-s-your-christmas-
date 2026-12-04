@@ -16,11 +16,8 @@
 import { useContext } from "react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
-import { LOCALE_NAMES, type Locale } from "@/i18n/messages";
+import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
 import { saveLocale } from "@/lib/village/preferences";
-
-/** 고를 수 있는 언어 (보이는 순서) */
-const LOCALES: Locale[] = ["ja", "ko"];
 
 /** 밤하늘 위 바탕: 밤하늘색을 살짝 비치게 (로그인 화면의 안내 상자와 같은 색) */
 const GLASS = "rgba(20, 26, 54, 0.6)";

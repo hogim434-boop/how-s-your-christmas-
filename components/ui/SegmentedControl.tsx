@@ -19,6 +19,8 @@ interface SegmentedControlProps<T extends string> {
   columns?: number;
   /** true면 줄 안에 들어가는 작은 크기 (메뉴의 설정 줄에서 사용) */
   compact?: boolean;
+  /** true면 작은 크기여도 줄 너비를 꽉 채웁니다 (메뉴의 언어 고르기처럼 칸이 많아 한 줄에 이름과 같이 못 놓을 때) */
+  fill?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -28,12 +30,13 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   columns,
   compact = false,
+  fill = false,
 }: SegmentedControlProps<T>) {
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`${compact ? "inline-grid" : "grid"} gap-1 rounded-2xl p-1`}
+      className={`${compact && !fill ? "inline-grid" : "grid"} gap-1 rounded-2xl p-1`}
       style={{
         backgroundColor: compact ? "#e6e8f0" : UI_COLORS.surface,
         gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))`,
