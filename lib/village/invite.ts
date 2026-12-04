@@ -25,3 +25,36 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+// ── 메신저로 바로 보내기 (12.4) ──────────────────────────────
+
+/**
+ * LINE 공유 주소를 만듭니다. 이 주소를 열면 휴대폰에서는 LINE 앱이 열리고, 친구·그룹을 골라 바로 보낼 수 있습니다.
+ * 키나 등록 없이 쓸 수 있는 LINE 공식 주소입니다.
+ * 💡 encodeURIComponent: 띄어쓰기·한글·줄바꿈을 주소에 안전하게 넣을 수 있는 글자(%20 같은 것)로 바꿉니다.
+ */
+export function lineShareUrl(message: string, link: string): string {
+  return `https://line.me/R/share?text=${encodeURIComponent(`${message}\n${link}`)}`;
+}
+
+/**
+ * 휴대폰의 기본 "공유하기" 창을 쓸 수 있는 브라우저인지 확인합니다.
+ * (아이폰·안드로이드는 대부분 되고, 컴퓨터 브라우저는 대부분 안 됩니다)
+ */
+export function canNativeShare(): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.share === "function";
+}
+
+/**
+ * 기본 "공유하기" 창을 엽니다. 문자·인스타 DM 등 다른 앱으로 보낼 때 씁니다.
+ * 보냈거나 사용자가 닫았으면 true, 브라우저가 막았으면 false를 돌려줍니다.
+ */
+export async function nativeShare(message: string, link: string): Promise<boolean> {
+  try {
+    await navigator.share({ text: message, url: link });
+    return true;
+  } catch (error) {
+    // AbortError: 사용자가 공유 창을 그냥 닫은 경우 → 실패가 아니므로 알리지 않습니다
+    return error instanceof DOMException && error.name === "AbortError";
+  }
+}
