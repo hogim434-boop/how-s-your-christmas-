@@ -45,3 +45,16 @@ export function clampCapacity(value: number): number {
   if (!Number.isFinite(value)) return VILLAGE_CAPACITY_MIN;
   return Math.min(VILLAGE_CAPACITY_MAX, Math.max(VILLAGE_CAPACITY_MIN, Math.floor(value)));
 }
+
+/**
+ * 자동 마을 이름 (12.4, 마을 만들기 간소화): 카드 한 번으로 만들 때 이름을 묻지 않고 「○○さんの村」처럼 채웁니다.
+ * - template: 언어별 틀 (예: "{name}さんの村"). fallback: 닉네임이 비었을 때 쓸 이름 (예: "みんなの村")
+ * - 결과가 마을 이름 규칙(1~20자)에 맞지 않으면 fallback을 씁니다
+ * 💡 이름은 나중에 메뉴 「마을 이름 바꾸기」에서 누구나 바꿀 수 있습니다
+ */
+export function autoVillageName(nickname: string, template: string, fallback: string): string {
+  const name = nickname.trim();
+  if (name === "") return fallback;
+  const result = template.replace("{name}", name);
+  return validateVillageName(result) === "ok" ? result : fallback;
+}

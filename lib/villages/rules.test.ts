@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoVillageName,
   availableVillageKinds,
   clampCapacity,
   validateCapacity,
@@ -44,5 +45,16 @@ describe("availableVillageKinds", () => {
   it("커플 선택지를 끄면 친구 마을만 남는다", () => {
     expect(availableVillageKinds(true)).toEqual(["friends", "couple"]);
     expect(availableVillageKinds(false)).toEqual(["friends"]);
+  });
+});
+
+describe("자동 마을 이름", () => {
+  it("닉네임을 틀에 넣는다", () => {
+    expect(autoVillageName("ほのか", "{name}さんの村", "みんなの村")).toBe("ほのかさんの村");
+    expect(autoVillageName(" 민지 ", "{name}의 마을", "우리 마을")).toBe("민지의 마을");
+  });
+  it("닉네임이 비었거나 너무 길면 기본 이름을 쓴다", () => {
+    expect(autoVillageName("  ", "{name}さんの村", "みんなの村")).toBe("みんなの村");
+    expect(autoVillageName("가".repeat(20), "{name}의 마을", "우리 마을")).toBe("우리 마을");
   });
 });
