@@ -550,3 +550,20 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/* 우체국 소인이 "쾅" 찍히는 움직임 (문의하기 보냄 표시, components/legal/LegalPage.tsx의 Postmark). 12.4
+ * 크게·흐리게 떠 있다가 → 살짝 눌리며 제자리에. 움직임 줄이기 설정이면 쓰지 않습니다(motion-safe) */
+@keyframes postmark {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(6deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
