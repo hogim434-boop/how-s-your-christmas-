@@ -24,8 +24,8 @@ export const OPERATOR = {
   businessName: "How's your Christmas",
   // 개발자는 언어마다 한 명 (12.4 사용자 지정)
   representative: { ja: "邦光仁", ko: "김호", en: "jin" },
-  // 운영 대표: 한국어 화면에만 적습니다 (12.4 사용자 지정). 빈 글자면 그 언어 화면에는 줄이 나오지 않습니다
-  operatorLead: { ja: "", ko: "이원효", en: "" },
+  // 공동 대표: 한국어·일본어 화면에 적습니다 (12.4 사용자 지정, 본인 이름을 앞에). 빈 글자면 그 언어 화면에는 줄이 나오지 않습니다
+  operatorLead: { ja: "邦光仁、イ・ウォンヒョ", ko: "김호, 이원효", en: "" },
   // 개인정보 보호책임자: 연락받을 사람은 한 명으로 (언어별)
   privacyOfficer: { ja: "邦光仁", ko: "김호", en: "jin" },
   email: "howsyourchristmas@gmail.com",

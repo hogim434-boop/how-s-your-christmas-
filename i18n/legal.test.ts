@@ -16,10 +16,10 @@ describe("legalDocs", () => {
 
   it("문의처에 상호·언어별 대표·메일이 들어가고, 개인정보에는 보호책임자 줄이 있다", () => {
     const ko = JSON.stringify(legalDocs("ko").privacy);
-    expect(ko).toContain("운영: How's your Christmas (운영 대표: 이원효, 개발 대표: 김호)");
+    expect(ko).toContain("운영: How's your Christmas (공동 대표: 김호, 이원효 / 개발자: 김호)");
     expect(ko).toContain("개인정보 보호책임자: 김호");
     expect(ko).toContain("howsyourchristmas@gmail.com");
-    expect(JSON.stringify(legalDocs("ja").terms).replaceAll("\u200B", "")).toContain("開発：邦光仁");
+    expect(JSON.stringify(legalDocs("ja").terms).replaceAll("\u200B", "")).toContain("運営：How's your Christmas（共同代表：邦光仁、イ・ウォンヒョ／開発：邦光仁）");
   });
 });
 

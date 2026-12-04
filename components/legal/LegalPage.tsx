@@ -324,7 +324,7 @@ function OperatorInfo() {
   const ui = legalUi(locale);
   const rows = [
     { label: ui.operatorName, value: OPERATOR.businessName },
-    // 운영 대표는 그 언어에 이름이 있을 때만 (지금은 한국어만)
+    // 공동 대표는 그 언어에 이름이 있을 때만 (지금은 한국어·일본어)
     ...(OPERATOR.operatorLead[locale] ? [{ label: ui.operatorLead, value: OPERATOR.operatorLead[locale] }] : []),
     { label: ui.operatorRep, value: OPERATOR.representative[locale] },
   ];

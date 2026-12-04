@@ -41,18 +41,18 @@ function filled(value: string, locale: Locale): string {
 function contactLines(locale: Locale, privacy = false): string[] {
   const rep = OPERATOR.representative[locale];
   const officer = OPERATOR.privacyOfficer[locale];
-  // 한국어: 운영 대표가 있으면 "운영 대표: 이원효, 개발 대표: 김호"
+  // 공동 대표가 있으면 "공동 대표: 김호, 이원효 / 개발자: 김호" (일본어: "共同代表：邦光仁、イ・ウォンヒョ／開発：邦光仁")
   const lead = OPERATOR.operatorLead[locale];
   const email = filled(OPERATOR.email, locale);
   return locale === "ja"
     ? [
-        `運営：${OPERATOR.businessName}（開発：${rep}）`,
+        `運営：${OPERATOR.businessName}（${lead ? `共同代表：${lead}／開発：${rep}` : `開発：${rep}`}）`,
         ...(privacy ? [`個人情報の取扱いの責任者：${officer}`] : []),
         `メール：${email}`,
         `お問い合わせページ：${CONTACT_PATH}`,
       ]
     : [
-        `운영: ${OPERATOR.businessName} (${lead ? `운영 대표: ${lead}, 개발 대표: ${rep}` : `개발: ${rep}`})`,
+        `운영: ${OPERATOR.businessName} (${lead ? `공동 대표: ${lead} / 개발자: ${rep}` : `개발: ${rep}`})`,
         ...(privacy ? [`개인정보 보호책임자: ${officer}`] : []),
         `메일: ${email}`,
         `문의하기 페이지: ${CONTACT_PATH}`,
@@ -393,7 +393,7 @@ const LEGAL_UI = {
     operatorTitle: "運営者情報",
     operatorName: "名称",
     operatorRep: "開発者",
-    operatorLead: "運営代表",
+    operatorLead: "共同代表",
     operatorEmail: "メール",
     effective: "施行日：{date}",
     enforceTerms: "附則：本規約は{date}から施行します。",
@@ -439,8 +439,8 @@ const LEGAL_UI = {
     toc: "목차",
     operatorTitle: "운영자 정보",
     operatorName: "상호",
-    operatorRep: "개발 대표",
-    operatorLead: "운영 대표",
+    operatorRep: "개발자",
+    operatorLead: "공동 대표",
     operatorEmail: "메일",
     effective: "시행일: {date}",
     enforceTerms: "부칙: 이 약관은 {date}부터 시행합니다.",
