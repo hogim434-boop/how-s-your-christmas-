@@ -4,7 +4,7 @@
 // 1) 모임 이름과 "이 마을에서 쓸 내 닉네임"을 적고, 마을 종류(친구 / 커플)를 고른 뒤 "만들기"를 누릅니다.
 //    친구 마을은 정원(목표 인원, 3~30명)도 정합니다. [확정 11.28]
 //    정원은 진행률의 기준 인원이라 나중에 줄일 수 없습니다. 그래서 고르는 자리에 경고 글을 함께 보여 줍니다.
-// 2) 만들고 나면 같은 자리에 초대 링크가 나타나고, 복사하거나 캐릭터 꾸미기로 넘어갈 수 있습니다.
+// 2) 만들고 나면 같은 자리에 초대 링크가 나타나고, 카카오톡·LINE으로 바로 보내거나(12.4) 복사하고, 캐릭터 꾸미기로 넘어갈 수 있습니다.
 // (로드맵 Task 008) "만들기"를 누르면 데이터베이스의 create_village 함수를 부릅니다.
 //    그 함수가 한 번에 마을을 저장하고, 만든 사람을 첫 주민으로 넣고, 초대 코드를 만들어 돌려줍니다.
 // 💡 브라우저에서 바로 불러도 안전한 이유: 그 함수는 "로그인한 본인"으로만 마을을 만들고,
@@ -12,18 +12,19 @@
 
 import { useContext, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Minus, PartyPopper, Plus, TriangleAlert } from "lucide-react";
+import { Minus, PartyPopper, Plus, TriangleAlert } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { InviteSharePanel } from "@/components/village/InviteSharePanel";
 import { NicknameField } from "@/components/village/NicknameField";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { loginUrl } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/client";
 import { trackXConversion } from "@/lib/analytics/xPixel";
-import { copyText, inviteUrl } from "@/lib/village/invite";
+import { inviteUrl } from "@/lib/village/invite";
 import { initialNickname, validateNickname } from "@/lib/village/nickname";
 import { UI_COLORS } from "@/lib/village/theme";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
+import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import {
   availableVillageKinds,
   clampCapacity,
@@ -92,8 +93,6 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
     // X 광고 관리자에 "마을 만들기 완료"를 알립니다 (광고 효과 측정용. 번호가 없으면 아무 일도 안 함)
     trackXConversion("villageCreated");
   };
-  // 복사 결과: 아직 안 누름 / 복사됨 / 실패
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   const kinds = availableVillageKinds();
   const kindNames: Record<VillageKind, string> = { friends: t.kindFriends, couple: t.kindCouple };
@@ -120,25 +119,8 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
           </p>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold">{t.inviteLinkLabel}</p>
-          {/* select-all: 복사 버튼이 막힌 브라우저에서도 길게 눌러 전체를 고를 수 있게 */}
-          <p className="select-all break-all rounded-2xl px-4 py-3.5 text-sm" style={{ backgroundColor: UI_COLORS.surface }}>
-            {createdLink}
-          </p>
-          <button
-            type="button"
-            onClick={async () => setCopyState((await copyText(createdLink)) ? "copied" : "failed")}
-            className={SECONDARY_BUTTON}
-          >
-            {copyState === "copied" ? <Check className="size-5" aria-hidden="true" /> : <Copy className="size-5" aria-hidden="true" />}
-            {t.inviteCopyButton}
-          </button>
-          {/* 복사 결과 안내 (화면 읽기 도구도 읽어 주도록 role="status") */}
-          <p role="status" className="min-h-5 text-center text-xs" style={{ color: copyState === "failed" ? UI_COLORS.accent : UI_COLORS.muted }}>
-            {copyState === "copied" ? t.inviteCopied : copyState === "failed" ? t.inviteCopyFailed : ""}
-          </p>
-        </div>
+        {/* 초대 링크 + 카카오톡·LINE으로 보내기·복사 버튼 (마을 안 "초대" 창과 같은 부품, 12.4) */}
+        <InviteSharePanel link={createdLink} villageName={name.trim()} />
 
         <Link
           // 방금 만든 마을로 가서 캐릭터 꾸미기 창을 바로 엽니다
