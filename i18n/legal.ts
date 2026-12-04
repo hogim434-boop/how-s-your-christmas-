@@ -1,4 +1,4 @@
-// 이용약관·개인정보처리방침 본문 (일본어·한국어). 12.4 처음 작성.
+// 이용약관·개인정보처리방침 본문 (일본어·한국어·영어). 12.4 처음 작성, 같은 날 영어판 추가.
 //
 // 💡 글은 "제목 + 문단 + 목록" 묶음(섹션)의 배열로 적고, 화면은 components/legal/LegalPage.tsx 가 그립니다.
 // 💡 개인정보처리방침은 지금 앱이 "실제로" 저장·전송하는 것만 적었습니다. 근거:
@@ -31,7 +31,7 @@ export type LegalDoc = {
 
 /** 비어 있는 운영자 정보는 "준비 중"으로 보여 줍니다 */
 function filled(value: string, locale: Locale): string {
-  return value.trim() || (locale === "ja" ? "（準備中）" : "(준비 중)");
+  return value.trim() || { ja: "（準備中）", ko: "(준비 중)", en: "(to be announced)" }[locale];
 }
 
 /**
@@ -44,6 +44,14 @@ function contactLines(locale: Locale, privacy = false): string[] {
   // 공동 대표가 있으면 "공동 대표: 김호, 이원효 / 개발자: 김호" (일본어: "共同代表：邦光仁、イ・ウォンヒョ／開発：邦光仁")
   const lead = OPERATOR.operatorLead[locale];
   const email = filled(OPERATOR.email, locale);
+  if (locale === "en") {
+    return [
+      `Operator: ${OPERATOR.businessName} (${lead ? `Co-representatives: ${lead} / Developer: ${rep}` : `Developer: ${rep}`})`,
+      ...(privacy ? [`Privacy contact: ${officer}`] : []),
+      `Email: ${email}`,
+      `Contact page: ${CONTACT_PATH}`,
+    ];
+  }
   return locale === "ja"
     ? [
         `運営：${OPERATOR.businessName}（${lead ? `共同代表：${lead}／開発：${rep}` : `開発：${rep}`}）`,
@@ -367,18 +375,180 @@ function privacyKo(): LegalDoc {
   };
 }
 
+// ── 영어판 (12.4) ──
+// 💡 일본어 원문의 뜻을 그대로 옮기되, 영어권 웹 서비스 약관에서 흔히 쓰는 쉬운 표현으로 적었습니다.
+//    조항 번호·목록 개수는 일본어·한국어와 똑같이 맞춥니다 (i18n/legal.test.ts가 검사).
+function termsEn(): LegalDoc {
+  return {
+    title: "Terms of Service",
+    intro:
+      "These Terms of Service (the \"Terms\") set out the rules for using \"How's your Christmas\" (the \"Service\"). By using the Service, you agree to these Terms.",
+    sections: [
+      {
+        heading: "1. About the Service",
+        paragraphs: [
+          "The Service is a free web service where you build a small 3D village with friends or a partner, write letters to each other and decorate a tree together until Christmas.",
+          "Because the Service is built around the Christmas season, some features have time limits, such as the day letters open and the period when letters can be written.",
+        ],
+      },
+      {
+        heading: "2. Accounts",
+        paragraphs: [
+          "You log in to the Service with a Kakao, LINE or Google account. Please keep the account you use to log in secure.",
+          "Your use of each of those accounts is governed by that company's own terms.",
+        ],
+      },
+      {
+        heading: "3. Your Content",
+        paragraphs: [
+          "You keep the rights to what you write in the Service, including letters, nicknames, village names and answers to questions.",
+          "We use your content only as needed to provide the Service (for example, to store it, show it to the people you send it to, or turn a screen into an image).",
+          "You are responsible for what you write.",
+        ],
+      },
+      {
+        heading: "4. Prohibited Conduct",
+        paragraphs: ["You must not do any of the following:"],
+        items: [
+          "Write anything that hurts, threatens, discriminates against or harasses others",
+          "Post someone else's personal information (such as their address or phone number) without their permission",
+          "Pretend to be someone else, or use someone else's account",
+          "Break the law, act against public order and morals, or do anything connected to a crime",
+          "Use the Service for advertising, promotion or solicitation",
+          "Put excessive load on our servers, access the Service without authorization, or operate it automatically with a program",
+          "Anything else we reasonably consider inappropriate",
+        ],
+      },
+      {
+        heading: "5. Removing Content and Restricting Use",
+        paragraphs: [
+          "If we find content or behavior that falls under Prohibited Conduct, we may remove the content or restrict your use of the Service without notice.",
+        ],
+      },
+      {
+        heading: "6. Changes, Suspension and Termination of the Service",
+        paragraphs: [
+          "We may change the Service without notice, or pause it temporarily for maintenance or because of technical problems.",
+          "We may end the Service. If we do, we will try to announce it in the Service as early as we can.",
+        ],
+      },
+      {
+        heading: "7. Disclaimer",
+        paragraphs: [
+          "We do not guarantee that the Service will always run without interruption or that data will never be lost.",
+          "We are not liable for any damage caused by using the Service, except where it results from our intentional misconduct or gross negligence.",
+          "Please resolve any disputes between users among yourselves.",
+        ],
+      },
+      {
+        heading: "8. Changes to These Terms",
+        paragraphs: ["We may update these Terms when needed. The updated Terms take effect when they are posted on this page."],
+      },
+      {
+        heading: "9. Governing Law and Jurisdiction",
+        paragraphs: [`These Terms are governed by ${filled(OPERATOR.governingLaw.en, "en")}.`],
+      },
+      {
+        heading: "Contact",
+        paragraphs: ["If you have any questions about these Terms, please contact us:"],
+        items: contactLines("en"),
+      },
+    ],
+  };
+}
+
+function privacyEn(): LegalDoc {
+  return {
+    title: "Privacy Policy",
+    intro:
+      "This policy explains how the operator of \"How's your Christmas\" (the \"Service\") handles your personal information. We only collect the minimum information the Service needs.",
+    sections: [
+      {
+        heading: "1. Information We Collect",
+        paragraphs: ["We collect the following information:"],
+        items: [
+          "Login information: the user ID and nickname (name) we receive from Kakao, LINE or Google. We do not receive your email address, phone number or profile photo.",
+          "What you write or choose in the Service: village names, your nickname in each village, your character's outfit, the content and stationery of your letters, your answers in a couple's village, and tree ornament designs.",
+          "Letters from people outside the village (through your Story link): the name the writer enters and the letter itself. To stop people from sending too many letters in a row, we store only an irreversible value (a hash) made from the IP address and browser information. We never store the original IP address.",
+          "Usage records: when you signed up, how you signed up (whether through an invite link), when you joined a village, when you tapped the Story share button, and how many times photos were saved in each village.",
+          "Inquiries: the category, the message, a reply email address (only if you enter one), your user ID if you are logged in, and the same kind of hash value described above.",
+        ],
+      },
+      {
+        heading: "2. Information We Don't Store",
+        paragraphs: [
+          "Your character's position and reactions in a village are passed in real time to the other residents' screens, but are not stored.",
+          "Your language, sky mode, unfinished letters and similar settings are stored only in your own browser (local storage). We use cookies to keep you logged in.",
+        ],
+      },
+      {
+        heading: "3. How We Use Information",
+        paragraphs: [],
+        items: [
+          "To log you in and confirm who you are",
+          "To provide the Service's features, such as villages, letters and answers",
+          "To prevent harassment and spam",
+          "To reply to your inquiries",
+          "To understand how the Service is used so we can improve it, and to measure how well our ads work",
+        ],
+      },
+      {
+        heading: "4. What Others Can See",
+        paragraphs: [
+          "Your nickname, character and tree ornaments are visible to residents of the same village. Only the recipient can read a letter. Letters from people outside the village can also be read only by the recipient.",
+          "We do not share your personal information with third parties without your consent, except where required by law.",
+        ],
+      },
+      {
+        heading: "5. Third-Party Services (Processing and International Transfers)",
+        paragraphs: [
+          "The Service uses the third-party services below. Your information may be processed and stored on their servers, including servers outside your country.",
+        ],
+        items: [
+          "Supabase (database and login)",
+          "Vercel (website hosting and visitor statistics via Vercel Web Analytics)",
+          "Kakao, LINE and Google (login)",
+          "X Corp. (X ad pixel: sends visits and actions such as creating a village by people who came from our ads to X, to measure ad results. X may use cookies)",
+        ],
+      },
+      {
+        heading: "6. How Long We Keep Information and Deletion",
+        paragraphs: [
+          "We keep information while the Service is running. When a village is deleted, its records, including residents, letters, answers and decorations, are deleted with it.",
+          "If you would like your account and information deleted, please contact us through the contact page. After confirming your identity, we will delete it promptly.",
+        ],
+      },
+      {
+        heading: "7. Your Rights",
+        paragraphs: [
+          "You can ask us to show, correct or delete your information, or to stop using it. Please contact us through the contact page.",
+        ],
+      },
+      {
+        heading: "8. Changes to This Policy",
+        paragraphs: ["We may update this policy when needed. The updated policy takes effect when it is posted on this page."],
+      },
+      {
+        heading: "9. Contact",
+        paragraphs: [],
+        items: contactLines("en", true),
+      },
+    ],
+  };
+}
+
 /**
  * 언어에 맞는 이용약관·개인정보처리방침
  * 💡 일본어는 말마디 경계에 보이지 않는 줄바꿈 자리를 넣습니다 (i18n/jaLineBreak.ts, 아이폰에서 낱말 중간이 잘리지 않게)
  */
 export function legalDocs(locale: Locale): { terms: LegalDoc; privacy: LegalDoc } {
+  if (locale === "en") return { terms: termsEn(), privacy: privacyEn() };
   return locale === "ko" ? { terms: termsKo(), privacy: privacyKo() } : { terms: withJaBreaks(termsJa()), privacy: withJaBreaks(privacyJa()) };
 }
 
 /**
  * 약관·문의하기 화면과 메뉴·로그인 화면 링크에 쓰는 짧은 문구
- * 💡 messages.ts에 넣지 않은 이유: 다른 작업의 영어 사전 초안(messagesEn.ts)이 messages.ts의 문구 목록 전체를 따라야 해서,
- *    여기에 따로 두면 그 초안을 건드리지 않고 문구를 더할 수 있습니다. (영어를 붙일 때 이 묶음도 함께 옮기면 됩니다)
+ * 💡 약관 화면 전용 문구라 messages.ts와 따로 둡니다. 세 언어(ja·ko·en)가 같은 키를 갖도록 아래에서 타입으로 검사합니다.
  */
 const LEGAL_UI = {
   ja: {
@@ -476,20 +646,75 @@ const LEGAL_UI = {
       failed: "보내지 못했습니다. 잠시 뒤에 다시 해 주세요",
     },
   },
+  en: {
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+    contact: "Contact us",
+    menuTerms: "Terms & Privacy",
+    back: "Back",
+    updated: "Last updated: {date}",
+    toc: "Contents",
+    operatorTitle: "Operator",
+    operatorName: "Name",
+    operatorRep: "Developer",
+    operatorLead: "Co-representatives",
+    operatorEmail: "Email",
+    effective: "Effective date: {date}",
+    enforceTerms: "These Terms take effect on {date}.",
+    enforcePrivacy: "This policy takes effect on {date}.",
+    backToTop: "Back to top",
+    sentStamp: "Sent",
+    creditsHeading: "Credits",
+    creditsIntro: "The Service uses assets generously shared by the following creators.",
+    creditChanges: "Changes: {changes}",
+    contactIntro: "Send us bug reports, feedback, account deletion requests and anything else here.",
+    contactCategory: "Topic",
+    contactCategories: { bug: "Bug", idea: "Feedback", account: "Account", other: "Other" },
+    contactCategoryHints: { bug: "Something's broken or looks wrong", idea: "It'd be nice if…", account: "Login or data deletion", other: "Anything else" },
+    contactReplyNote: "If you leave your email, we'll read your message and reply by email.",
+    contactDirect: "You can also email us directly",
+    contactMessage: "Message",
+    contactMessagePlaceholder: "Please tell us as much as you can (your device, browser, etc.)",
+    contactEmail: "Reply email (optional)",
+    contactEmailHint: "Only enter this if you'd like a reply. We'll use it only to answer your message.",
+    contactAgree: "When you send this, your message is stored in line with our {privacy}.",
+    contactSend: "Send",
+    contactSending: "Sending…",
+    contactSentTitle: "Message sent",
+    contactSentDesc: "Thanks for reaching out! We'll take a look.",
+    contactSendAnother: "Send another",
+    contactHome: "Back to home",
+    contactErrors: {
+      empty: "Please enter a message",
+      too_long: "Messages can be up to 2,000 characters",
+      bad_email: "Please check your email address",
+      invalid: "Please check what you entered",
+      rate_limited: "You've sent too many messages in a short time. Please try again later",
+      failed: "Couldn't send your message. Please try again later",
+    },
+  },
 } as const;
 
-export type LegalUi = (typeof LEGAL_UI)[Locale];
+/** 약관 화면 문구 한 묶음의 모양 (글자 값이 아니라 "어떤 키가 있는지"만 봅니다) */
+type LegalUiShape = { [K in keyof (typeof LEGAL_UI)["ja"]]: (typeof LEGAL_UI)["ja"][K] extends string ? string : { [P in keyof (typeof LEGAL_UI)["ja"][K]]: string } };
+// 세 언어 모두 같은 키를 빠짐없이 갖췄는지 타입으로 검사합니다 (한 언어에만 키를 더하면 빨간 줄)
+LEGAL_UI satisfies Record<Locale, LegalUiShape>;
+
+export type LegalUi = LegalUiShape;
 
 /** 언어에 맞는 약관·문의하기 화면 문구 */
 export function legalUi(locale: Locale): LegalUi {
-  return locale === "ja" ? JA_UI : LEGAL_UI.ko;
+  return locale === "ja" ? JA_UI : LEGAL_UI[locale];
 }
 /** 일본어 문구에 줄바꿈 자리를 한 번만 넣어 둡니다 */
 const JA_UI: LegalUi = withJaBreaks(LEGAL_UI.ja);
 
-/** 날짜 "2026-12-04" → 그 언어의 날짜 글자 (ja: 2026年12月4日 / ko: 2026년 12월 4일) */
+const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** 날짜 "2026-12-04" → 그 언어의 날짜 글자 (ja: 2026年12月4日 / ko: 2026년 12월 4일 / en: December 4, 2026) */
 export function legalDate(date: string, locale: Locale): string {
   const [y, m, d] = date.split("-").map(Number);
+  if (locale === "en") return `${EN_MONTHS[m - 1]} ${d}, ${y}`;
   return locale === "ja" ? `${y}年${m}月${d}日` : `${y}년 ${m}월 ${d}일`;
 }
 

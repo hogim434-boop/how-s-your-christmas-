@@ -1,17 +1,27 @@
-// 약관 본문이 일본어·한국어 짝이 맞는지, 크레딧에 표시 의무가 있는 소재가 빠지지 않았는지 확인합니다.
+// 약관 본문이 일본어·한국어·영어 짝이 맞는지, 크레딧에 표시 의무가 있는 소재가 빠지지 않았는지 확인합니다.
 import { describe, expect, it } from "vitest";
-import { legalDate, legalDocs } from "./legal";
+import { legalDate, legalDocs, legalPageTitle, legalUi } from "./legal";
 import { CREDITS } from "@/lib/legal";
 
 describe("legalDocs", () => {
-  it("일본어·한국어의 섹션 수가 같다", () => {
+  it("일본어·한국어·영어의 섹션 수가 같다", () => {
     const ja = legalDocs("ja");
-    const ko = legalDocs("ko");
-    expect(ko.terms.sections.length).toBe(ja.terms.sections.length);
-    expect(ko.privacy.sections.length).toBe(ja.privacy.sections.length);
-    // 목록이 있는 섹션의 목록 길이도 짝이 맞아야 합니다
-    ja.privacy.sections.forEach((s, i) => expect(ko.privacy.sections[i].items?.length).toBe(s.items?.length));
-    ja.terms.sections.forEach((s, i) => expect(ko.terms.sections[i].items?.length).toBe(s.items?.length));
+    for (const other of [legalDocs("ko"), legalDocs("en")]) {
+      expect(other.terms.sections.length).toBe(ja.terms.sections.length);
+      expect(other.privacy.sections.length).toBe(ja.privacy.sections.length);
+      // 목록이 있는 섹션의 목록 길이도 짝이 맞아야 합니다
+      ja.privacy.sections.forEach((s, i) => expect(other.privacy.sections[i].items?.length).toBe(s.items?.length));
+      ja.terms.sections.forEach((s, i) => expect(other.terms.sections[i].items?.length).toBe(s.items?.length));
+    }
+  });
+
+  it("영어판: 문의처는 개발자 이름만 적고(공동 대표 줄 없음), 줄바꿈 표시가 섞이지 않는다", () => {
+    const en = JSON.stringify(legalDocs("en"));
+    expect(en).toContain("Operator: How's your Christmas (Developer: jin)");
+    expect(en).toContain("Privacy contact: jin");
+    expect(en).not.toContain("\u200B");
+    expect(legalUi("en").terms).toBe("Terms of Service");
+    expect(legalPageTitle("en", "privacy")).toBe("Privacy Policy | How's your Christmas");
   });
 
   it("문의처에 상호·언어별 대표·메일이 들어가고, 개인정보에는 보호책임자 줄이 있다", () => {
@@ -29,11 +39,15 @@ describe("CREDITS", () => {
     expect(santa).toMatchObject({ author: "davidjames", license: "CC BY 3.0", sourceUrl: "https://blendswap.com/blend/12323" });
     expect(santa?.changes?.ja).toBeTruthy();
   });
+  it("소재마다 쓰임새가 세 언어로 있다", () => {
+    for (const c of CREDITS) expect(c.usedFor.ja && c.usedFor.ko && c.usedFor.en).toBeTruthy();
+  });
 });
 
 describe("legalDate", () => {
   it("언어에 맞는 날짜 글자", () => {
     expect(legalDate("2026-12-04", "ko")).toBe("2026년 12월 4일");
     expect(legalDate("2026-12-04", "ja")).toBe("2026年12月4日");
+    expect(legalDate("2026-12-04", "en")).toBe("December 4, 2026");
   });
 });
