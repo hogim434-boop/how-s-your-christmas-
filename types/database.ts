@@ -623,6 +623,10 @@ export type Database = {
           slot: number
         }[]
       }
+      record_invite_share: {
+        Args: { p_kind: string; p_village: string }
+        Returns: undefined
+      }
       record_story_share: {
         Args: { p_kind?: string; p_village: string }
         Returns: undefined
