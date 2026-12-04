@@ -44,30 +44,34 @@ function deviceLocale(): Locale | null {
 export function LocaleProvider({
   children,
   linkLocale,
-  deviceFirst = false,
+  linkFirst = false,
 }: {
   children: ReactNode;
   linkLocale?: Locale | null;
   /**
-   * true: 언어를 고른 적 없는 사람은 링크 언어보다 "자기 휴대폰 언어"를 먼저 씁니다 (12.4 고침).
-   * 스토리 편지 링크(/to/)용: 링크를 연 사람은 마을 밖 친구라, 올린 사람의 언어보다 자기 언어가 맞습니다.
-   * (그 전에는 ?lang= 이 없는 링크를 열면 휴대폰 언어와 상관없이 일본어로 떴습니다)
+   * true: 링크 끝 ?lang= 언어(= 링크를 올린 사람이 마을에서 쓰던 언어)를 무엇보다 먼저 씁니다. 스토리 편지 링크(/to/)용.
+   * 12.4 사용자 결정: "마을 언어 설정에 따라" 보이게. 인스타 안 브라우저와 사파리가 따로 저장한 언어·휴대폰 언어에 따라
+   * 같은 링크가 다르게 보이던 문제를 막습니다. ?lang= 이 없을 때만 저장된 언어 → 휴대폰 언어 → 일본어 순.
    */
-  deviceFirst?: boolean;
+  linkFirst?: boolean;
 }) {
-  // 브라우저: 저장된 언어 → (deviceFirst면) 휴대폰 언어 → 링크 언어 → 기본 언어(일본어)
+  // 브라우저: 저장된 언어 → 링크 언어 → 기본 언어(일본어)
+  //   linkFirst면: 링크 언어 → 저장된 언어 → 휴대폰 언어 → 기본 언어
   const getSnapshot = useCallback(() => {
-    if (hasSavedLocale()) return loadLocale();
-    return (deviceFirst ? deviceLocale() : null) ?? linkLocale ?? DEFAULT_LOCALE;
-  }, [linkLocale, deviceFirst]);
+    if (linkFirst) {
+      if (linkLocale) return linkLocale;
+      return hasSavedLocale() ? loadLocale() : (deviceLocale() ?? DEFAULT_LOCALE);
+    }
+    return hasSavedLocale() ? loadLocale() : (linkLocale ?? DEFAULT_LOCALE);
+  }, [linkLocale, linkFirst]);
   const getServerSnapshot = useCallback(() => linkLocale ?? DEFAULT_LOCALE, [linkLocale]);
   const locale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   // 처음 온 사람이면 링크 언어를 저장해 둡니다 (다음 화면들도 같은 언어로 보이게)
-  // (deviceFirst일 때는 저장하지 않습니다: 휴대폰 언어를 따르는 것뿐이라 "고른 언어"로 굳히지 않음)
+  // (linkFirst일 때는 저장하지 않습니다: 남의 링크 언어로 이 사람의 언어 선택을 굳히지 않음)
   useEffect(() => {
-    if (!deviceFirst && linkLocale && !hasSavedLocale()) saveLocale(linkLocale);
-  }, [linkLocale, deviceFirst]);
+    if (!linkFirst && linkLocale && !hasSavedLocale()) saveLocale(linkLocale);
+  }, [linkLocale, linkFirst]);
 
   // 페이지 전체의 언어 표시(<html lang>)도 맞춰 둡니다 (화면 읽기 도구·글꼴 선택에 쓰임)
   useEffect(() => {

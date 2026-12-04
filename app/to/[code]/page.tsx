@@ -20,8 +20,8 @@ async function GuestContent({ params, searchParams }: PageProps<"/to/[code]">) {
   const target = await findStoryTarget(code);
 
   return (
-    // 언어: 이 브라우저에서 고른 언어 → 휴대폰 언어(deviceFirst) → 링크 끝 ?lang= → 일본어 (12.4 고침)
-    <LocaleProvider linkLocale={localeFromQuery(query.lang)} deviceFirst>
+    // 언어: 링크 끝 ?lang= (올린 사람의 마을 언어)가 최우선. 없을 때만 저장된 언어 → 휴대폰 언어 → 일본어 (12.4 사용자 결정)
+    <LocaleProvider linkLocale={localeFromQuery(query.lang)} linkFirst>
       {!target ? (
         <GuestNotice kind="invalid" />
       ) : target.closed ? (
