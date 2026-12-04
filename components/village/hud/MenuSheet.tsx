@@ -6,7 +6,7 @@
 //   1-2) 마을 목록: 내가 들어간 다른 마을로 이동 (F017, Task 017)
 //   2) 가운데: 설정 (하늘 아침/밤, 언어, 마을 이름·닉네임 바꾸기)
 //   2-1) 약관·문의하기 (12.4): 다른 주소의 페이지로 넘어가고, 그 페이지의 뒤로 가기로 마을에 돌아옵니다
-//   3) 아래: 로그아웃, "앱 출시 coming soon" 안내, 공식 인스타그램 아이콘 (12.3: 로그인 화면처럼 작은 아이콘)
+//   3) 아래: 로그아웃(지금은 안내 메시지만), "앱 출시 coming soon" 안내, 공식 인스타그램 아이콘 (12.3: 로그인 화면처럼 작은 아이콘)
 // 겹쳐 뜨는 창 뼈대는 components/overlay/Overlay.tsx를 그대로 씁니다.
 
 import { ChevronRight, CircleHelp, CircleUserRound, FileText, Languages, Link2, LogOut, Mail, MapPinned, MessageCircle, Moon, PenLine, Shirt, Sun, SunMoon, type LucideIcon } from "lucide-react";
@@ -30,8 +30,6 @@ interface MenuSheetProps {
     /** 마을 이름 바꾸기 줄의 이름 (Task 032) */
     villageName: string;
     invite: string;
-    /** "스토리로 편지 받기" (마을 밖 편지, 안 B 12.3). 없으면 줄을 숨깁니다 */
-    storyShare?: string;
     villages: string;
     skyMode: string;
     skyNames: Record<SkyMode, string>;
@@ -45,8 +43,6 @@ interface MenuSheetProps {
   onOpenLetterbox: () => void;
   onOpenCustomize: () => void;
   onOpenInvite: () => void;
-  /** "스토리로 편지 받기" 창 열기 (내 편지 링크 + 인스타 스토리 이미지). 없으면 줄을 숨깁니다 */
-  onOpenStoryShare?: () => void;
   /** 마을 목록 창 열기 (내가 들어간 다른 마을로 이동) */
   onOpenVillages: () => void;
   /** "이용 방법" 안내 창 열기 */
@@ -91,7 +87,6 @@ export function MenuSheet({
   onOpenLetterbox,
   onOpenCustomize,
   onOpenInvite,
-  onOpenStoryShare,
   onOpenVillages,
   onOpenHowTo,
   onOpenNickname,
@@ -113,20 +108,6 @@ export function MenuSheet({
           <ActionTile icon={Shirt} label={labels.customize} tint="#3b6fd4" onClick={onOpenCustomize} />
           <ActionTile icon={Link2} label={labels.invite} tint="#c07a12" onClick={onOpenInvite} />
         </div>
-
-        {/* 1-1) 스토리로 편지 받기: 초대(마을 주민 모으기)와 헷갈리지 않게 인스타 색의 넓은 줄로 따로 둡니다 */}
-        {onOpenStoryShare && labels.storyShare && (
-          <button
-            type="button"
-            onClick={onOpenStoryShare}
-            className="flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-white transition active:brightness-95"
-            style={{ background: "linear-gradient(90deg, #7b3fe4, #e1306c, #f77737)" }}
-          >
-            <InstagramIcon className="size-5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{labels.storyShare}</span>
-            <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-          </button>
-        )}
 
         {/* 1-2) 마을 목록: 줄 전체가 버튼입니다 */}
         <button

@@ -5,7 +5,6 @@
 //    화면은 "이 마을에 누가 사는지"를 한 덩어리로 받는 편이 쓰기 쉽습니다. 그래서 여기서 한 번 바꿔 줍니다.
 //    연습용 가짜 마을(lib/dummy/village.ts)도 같은 모양을 돌려주므로, 화면은 진짜인지 가짜인지 몰라도 됩니다.
 
-import { clampGuestLevel, type GuestLevels } from "@/lib/guest/levels";
 import type { CharacterParts, VillageKind } from "@/types/domain";
 import { DEFAULT_NAME } from "@/lib/auth/name";
 import { parseCharacterParts } from "@/lib/character/parts";
@@ -61,8 +60,6 @@ export type VillageData = {
   ornamentDesigns: OrnamentDesigns;
   /** 커플 마을의 질문지. 친구 마을이면 null */
   couple: CoupleData | null;
-  /** 마을 밖 편지로 바뀐 주민별 집 단계 { 사용자 번호: 1~5 }. 0단계 주민은 들어 있지 않음 (안 B, 12.3) */
-  guestLevels: GuestLevels;
   /** 연습용 가짜 마을이면 true (데이터베이스에 저장하지 않음) */
   isDemo: boolean;
 };
@@ -88,8 +85,6 @@ export type VillageRows = {
   receivedLetters: { id: string; sender_id?: string; content?: string; paper?: string; opened_at?: string | null }[];
   /** 주민들이 바꾼 트리 장식 디자인 (village_ornaments 함수의 결과). 읽지 못했으면 빈 목록 */
   ornaments: OrnamentRow[];
-  /** 주민별 집 단계 (guest_house_levels 함수의 결과). 읽지 못했으면 빈 목록 */
-  guestLevels?: { user_id: string; level: number }[];
   /** 커플 마을의 질문지 답 (12.25 전에는 내 답만, 지난 뒤에는 둘 다). 친구 마을이면 없음 */
   coupleAnswers?: { author_id: string; question_no: number; content: string }[];
 };
@@ -148,7 +143,6 @@ export function toVillageData(rows: VillageRows): VillageData {
     })),
     ornamentDesigns: toDesigns(rows.ornaments),
     couple: kind === "couple" ? toCoupleData(village.couple_questions, rows.coupleAnswers ?? [], userId, rows.lettersClosed) : null,
-    guestLevels: Object.fromEntries((rows.guestLevels ?? []).map((r) => [r.user_id, clampGuestLevel(r.level)])),
     isDemo: false,
   };
 }

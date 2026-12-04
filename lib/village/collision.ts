@@ -11,27 +11,19 @@ import {
   type HouseSlot,
 } from "./layout";
 
-import { DECK_RAIL, GUEST_LOOK_LEVEL, deckRailLocalPoints, houseLocalToWorld } from "@/lib/guest/houseLooks";
-
 export type Circle = { x: number; z: number; r: number };
 export type Point = { x: number; z: number };
 
 /** 가로등 기둥 충돌 반지름 */
 const LAMP_COLLISION_RADIUS = 0.45;
 
-/**
- * 마을의 모든 장애물(트리·집·우체통·가로등)을 동그라미 목록으로 만듭니다.
- * houseLevels: 집 순서대로의 받은 편지 단계. 1단계 이상은 대문 앞 데크 양옆 난간도 장애물이 됩니다
- * (데크 앞면은 열려 있어 어디서든 올라섭니다. 올라선 높이는 houseLooks.ts의 deckLiftAt)
- */
-export function buildObstacles(slots: HouseSlot[], houseLevels?: readonly number[]): Circle[] {
+/** 마을의 모든 장애물(트리·집·우체통·가로등)을 동그라미 목록으로 만듭니다. */
+export function buildObstacles(slots: HouseSlot[]): Circle[] {
   const circles: Circle[] = [{ x: PLAZA_CENTER.x, z: PLAZA_CENTER.z, r: TREE_COLLISION_RADIUS }];
-  slots.forEach((s, i) => {
+  for (const s of slots) {
     circles.push({ x: s.x, z: s.z, r: HOUSE_COLLISION_RADIUS });
     circles.push({ x: s.mailbox.x, z: s.mailbox.z, r: MAILBOX_COLLISION_RADIUS });
-    const level = houseLevels?.[i] ?? 0;
-    if (level >= GUEST_LOOK_LEVEL.path) for (const p of deckRailLocalPoints()) circles.push({ ...houseLocalToWorld(s, p), r: DECK_RAIL.r });
-  });
+  }
   for (const l of lampPositions()) circles.push({ x: l.x, z: l.z, r: LAMP_COLLISION_RADIUS });
   return circles;
 }

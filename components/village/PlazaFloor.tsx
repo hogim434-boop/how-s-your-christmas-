@@ -18,9 +18,9 @@ const SIZE = 1024;
 /** 돌 한 줄(고리)의 폭과 돌 하나의 길이 (마을 좌표 기준) */
 const STONE = { ring: 0.62, length: 0.85, gap: 0.07 };
 /** 돌 색들 (따뜻한 회색·베이지) */
-export const STONE_COLORS = ["#a3968a", "#8f8477", "#b3a798", "#877d72", "#9d8f80", "#a89d90"];
+const STONE_COLORS = ["#a3968a", "#8f8477", "#b3a798", "#877d72", "#9d8f80", "#a89d90"];
 /** 돌 사이에 낀 눈 색 */
-export const SNOW = "#f3f6fa";
+const SNOW = "#f3f6fa";
 
 /** 같은 씨앗이면 항상 같은 숫자를 내는 무작위 (새로고침해도 돌 배치가 그대로) */
 function seededRandom(seed: number) {

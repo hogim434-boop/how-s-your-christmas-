@@ -10,9 +10,6 @@
 //   집·트리·장식은 움직이지 않으니 한 번 그린 그림자를 계속 써도 똑같습니다.
 //   움직이는 캐릭터(내 캐릭터와 함께 걷는 다른 주민)는 그림자를 만들지 않고, 발밑의 둥근 그림자로 대신합니다.
 //   → 캐릭터 묶음에 붙여 둔 표시(userData.noShadowCast)를 보고 건너뜁니다. (Task 025-2: 이름 "player" 대신 표시로 판단)
-// ⚡ 12.3 고침: 예전에는 물체 "수"만 세서, 수는 같은데 물체가 바뀌는 경우(편지로 집 꾸밈 단계가 올라
-//   장식 묶음이 새 것으로 바뀜)에는 그림자를 다시 그리지 않았습니다 (3단계 순록 그림자가 4단계에야 생김).
-//   이제 물체마다 붙은 고유 번호(id)를 섞어 만든 "지문"을 비교해서, 하나라도 바뀌면 다시 그립니다.
 
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -21,8 +18,8 @@ import * as THREE from "three";
 export function ShadowFlags() {
   const gl = useThree((s) => s.gl);
   const last = useRef(-1);
-  /** 지난번 "그림자를 만드는 물체들"의 지문(수 + 고유 번호를 섞은 값). 바뀌면 그림자를 다시 그립니다 */
-  const casters = useRef("");
+  /** 지난번에 센 "그림자를 만드는 물체" 수. 바뀌면 그림자를 다시 그립니다 */
+  const casters = useRef(-1);
 
   // 밤 동안만 자동 갱신을 끄고, 밤이 끝나면(아침으로 바꾸면) 원래대로 돌려놓습니다
   useEffect(() => {
@@ -37,7 +34,6 @@ export function ShadowFlags() {
     last.current = clock.elapsedTime;
 
     let count = 0;
-    let print = 0;
     scene.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -46,15 +42,10 @@ export function ShadowFlags() {
       if (material instanceof THREE.ShaderMaterial) return;
       mesh.castShadow = !material.transparent && !insideNoShadowCast(mesh);
       mesh.receiveShadow = true;
-      if (mesh.castShadow) {
-        count++;
-        // 고유 번호를 큰 홀수로 섞어 더합니다 (순서와 상관없고, 다른 물체로 바뀌면 값이 달라짐)
-        print = (print + Math.imul(mesh.id, 2654435761)) | 0;
-      }
+      if (mesh.castShadow) count++;
     });
-    const key = `${count}:${print}`;
-    if (key !== casters.current) {
-      casters.current = key;
+    if (count !== casters.current) {
+      casters.current = count;
       requestShadowUpdate(gl);
     }
   });

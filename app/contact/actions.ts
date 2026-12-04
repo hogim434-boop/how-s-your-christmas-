@@ -7,7 +7,7 @@
 import { headers } from "next/headers";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { submitContact, type SubmitContactResult } from "@/lib/contact/send";
-import { clientIpFrom, hashGuestClient } from "@/lib/guest/send";
+import { clientIpFrom, hashGuestClient } from "@/lib/clientHash";
 import { parseLocale } from "@/i18n/messages";
 
 export async function submitContactAction(input: {

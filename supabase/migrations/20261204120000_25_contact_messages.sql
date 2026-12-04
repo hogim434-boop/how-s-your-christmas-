@@ -28,7 +28,7 @@ create table public.contact_messages (
   user_id uuid references public.users (id) on delete set null,
   -- 보낼 때 화면 언어 (답장 언어 고르기용)
   locale text not null default 'ja' check (locale in ('ja', 'ko')),
-  -- 연속 제한용 값. 원래 IP가 아니라 서버가 만든 해시만 (lib/guest/send.ts의 hashGuestClient)
+  -- 연속 제한용 값. 원래 IP가 아니라 서버가 만든 해시만 (lib/clientHash.ts의 hashGuestClient)
   client_hash text not null check (char_length(client_hash) between 16 and 128)
 );
 

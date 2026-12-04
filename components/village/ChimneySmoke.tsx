@@ -3,7 +3,6 @@
 // 집집마다 굴뚝에서 피어오르는 연기입니다. (11.25 사용자 요청: 아침·밤 모두)
 // 예전 시안(real/Atmosphere.tsx의 Smoke)의 움직임을 그대로 옮겼고, 시간대마다 연기 색만 다릅니다.
 
-import { UPPER_FLOOR_LIFT, isTwoStory } from "@/lib/guest/houseLooks";
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { HouseSlot } from "@/lib/village/layout";
@@ -85,20 +84,17 @@ function Smoke({ position, color, amount }: { position: [number, number, number]
 
 interface ChimneySmokeProps {
   slots: HouseSlot[];
-  /** 집마다의 단계 (4단계 2층집은 굴뚝이 한 층 위) */
-  levels?: readonly number[];
   sky: SkyMode;
 }
 
 /** 모든 집의 굴뚝 연기 */
-export function ChimneySmoke({ slots, levels, sky }: ChimneySmokeProps) {
+export function ChimneySmoke({ slots, sky }: ChimneySmokeProps) {
   const look = SMOKE_LOOK[sky];
   return (
     <group>
       {slots.map((s, i) => {
         // 집 안쪽 좌표 → 마을 좌표로 돌려 옮기기
-        const [x, y0, z] = CHIMNEY_TOP;
-        const y = y0 + (isTwoStory(levels?.[i] ?? 0) ? UPPER_FLOOR_LIFT : 0);
+        const [x, y, z] = CHIMNEY_TOP;
         const cos = Math.cos(s.rotation);
         const sin = Math.sin(s.rotation);
         return (

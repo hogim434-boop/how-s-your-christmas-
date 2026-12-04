@@ -10,7 +10,6 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { modelUrl } from "./Kit";
-import { UPPER_STORY } from "@/lib/guest/houseLooks";
 
 const HALF = Math.PI / 2;
 
@@ -25,8 +24,6 @@ type Piece = {
   flip?: boolean;
   /** 앞뒤 길이 배율 (지붕이 겹치지 않게 살짝 줄임) */
   depth?: number;
-  /** 위아래 높이 배율 (2층집의 2층 벽을 조금 낮게) */
-  sy?: number;
   /** true면 집마다 정해진 벽 색을 입힙니다 (지붕·기둥은 그대로) */
   wall?: boolean;
 };
@@ -63,32 +60,6 @@ const PIECES: Piece[] = [
   { name: "cabin-roof-snow", x: -0.5, z: -0.6, y: 1, rot: Math.PI, depth: 0.857 },
 ];
 
-/**
- * 4단계 2층집 (12.4 사용자 선택 Ⓐ): 1층은 그대로, 그 위에 통나무 벽 한 층(창문 여럿)을 더 쌓고
- * 박공 벽·지붕은 2층 높이(UPPER_STORY, 1층보다 조금 낮음)만큼 위로 올립니다. 2층 창문 자리는 guestHouseShapes.ts의 UPPER_WINDOWS와 짝입니다
- */
-const UPPER = { y: 1, sy: UPPER_STORY };
-const TALL_PIECES: Piece[] = [
-  // 💡 2층집은 모서리 통나무 기둥도 벽 덩어리에 넣어, 벽과 같은 고급 원목 재질로 칠합니다 (12.4)
-  ...PIECES.map((p) => ((p.y ?? 0) >= 1 ? { ...p, y: (p.y ?? 0) + UPPER_STORY } : p.name === "cabin-corner-logs" ? { ...p, wall: true } : p)),
-  // 2층 앞면: 창문 둘
-  { name: "cabin-window-a", x: -0.5, z: 0.5, ...UPPER, wall: true },
-  { name: "cabin-window-a", x: 0.5, z: 0.5, ...UPPER, wall: true },
-  // 2층 뒷면
-  { name: "cabin-wall", x: -0.5, z: -0.5, ...UPPER, rot: Math.PI, wall: true },
-  { name: "cabin-window-b", x: 0.5, z: -0.5, ...UPPER, rot: Math.PI, wall: true },
-  // 2층 왼쪽·오른쪽 면
-  { name: "cabin-window-b", x: -0.5, z: 0.5, ...UPPER, rot: -HALF, wall: true },
-  { name: "cabin-wall", x: -0.5, z: -0.5, ...UPPER, rot: -HALF, wall: true },
-  { name: "cabin-window-b", x: 0.5, z: 0.5, ...UPPER, rot: HALF, wall: true },
-  { name: "cabin-wall", x: 0.5, z: -0.5, ...UPPER, rot: HALF, wall: true },
-  // 2층 모서리 통나무 기둥
-  { name: "cabin-corner-logs", x: -0.5, z: 0.5, ...UPPER, wall: true },
-  { name: "cabin-corner-logs", x: 0.5, z: 0.5, ...UPPER, rot: HALF, wall: true },
-  { name: "cabin-corner-logs", x: 0.5, z: -0.5, ...UPPER, rot: Math.PI, wall: true },
-  { name: "cabin-corner-logs", x: -0.5, z: -0.5, ...UPPER, rot: -HALF, wall: true },
-];
-
 /** 집에 쓰는 모델 이름들 (중복 없이) */
 const NAMES = [...new Set(PIECES.map((p) => p.name))];
 const URLS = NAMES.map((name) => modelUrl("kenney", name));
@@ -96,13 +67,10 @@ const URLS = NAMES.map((name) => modelUrl("kenney", name));
 export type HouseParts = {
   /** 벽 덩어리 (집마다 색을 입힘) */
   wall: THREE.BufferGeometry;
-  /** 지붕·기둥 덩어리 (보통 집은 이것 하나로 그립니다) */
+  /** 지붕·기둥 덩어리 */
   other: THREE.BufferGeometry;
   /** 원본 재질 (Kenney 모델은 모두 같은 색 그림 한 장을 씁니다) */
   material: THREE.MeshStandardMaterial;
-  /** 4단계 2층집의 벽 덩어리 / 지붕·기둥 덩어리 */
-  tallWall: THREE.BufferGeometry;
-  tallOther: THREE.BufferGeometry;
 };
 
 let cache: HouseParts | null = null;
@@ -112,7 +80,7 @@ function placePiece(scene: THREE.Object3D, piece: Piece): THREE.BufferGeometry[]
   const pieceMatrix = new THREE.Matrix4().compose(
     new THREE.Vector3(piece.x, piece.y ?? 0, piece.z),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), piece.rot ?? 0),
-    new THREE.Vector3(piece.flip ? -1 : 1, piece.sy ?? 1, piece.depth ?? 1),
+    new THREE.Vector3(piece.flip ? -1 : 1, 1, piece.depth ?? 1),
   );
   const list: THREE.BufferGeometry[] = [];
   scene.updateMatrixWorld(true);
@@ -143,26 +111,20 @@ function placePiece(scene: THREE.Object3D, piece: Piece): THREE.BufferGeometry[]
 /** 부품들을 합쳐 집 모양을 만듭니다. 처음 한 번만 만들고 다음부터는 만들어 둔 것을 돌려줍니다 */
 function buildHouseParts(scenes: THREE.Object3D[]): HouseParts {
   if (cache) return cache;
+  const walls: THREE.BufferGeometry[] = [];
+  const others: THREE.BufferGeometry[] = [];
   let material: THREE.MeshStandardMaterial | null = null;
-  const build = (pieces: Piece[]) => {
-    const walls: THREE.BufferGeometry[] = [];
-    const others: THREE.BufferGeometry[] = [];
-    for (const piece of pieces) {
-      const scene = scenes[NAMES.indexOf(piece.name)];
-      scene.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (mesh.isMesh && !material) material = mesh.material as THREE.MeshStandardMaterial;
-      });
-      (piece.wall ? walls : others).push(...placePiece(scene, piece));
-    }
-    const merged = { wall: mergeGeometries(walls), other: mergeGeometries(others) };
-    // 합치기 전 사본은 더 쓰지 않으므로 정리합니다
-    [...walls, ...others].forEach((g) => g.dispose());
-    return merged;
-  };
-  const low = build(PIECES);
-  const tall = build(TALL_PIECES);
-  cache = { wall: low.wall, other: low.other, material: material!, tallWall: tall.wall, tallOther: tall.other };
+  for (const piece of PIECES) {
+    const scene = scenes[NAMES.indexOf(piece.name)];
+    scene.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh && !material) material = mesh.material as THREE.MeshStandardMaterial;
+    });
+    (piece.wall ? walls : others).push(...placePiece(scene, piece));
+  }
+  cache = { wall: mergeGeometries(walls), other: mergeGeometries(others), material: material! };
+  // 합치기 전 사본은 더 쓰지 않으므로 정리합니다
+  [...walls, ...others].forEach((g) => g.dispose());
   return cache;
 }
 
