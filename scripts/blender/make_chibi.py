@@ -1394,8 +1394,228 @@ def build_hair_thumbs(folder):
         HAIR[kind] = styles[0]
 
 
+# ---- 지붕 위 엘프 한 쌍 (--elf) ------------------------------------------------
+# 12.4 사용자 피드백: 집 업그레이드 3단계의 지붕 위 산타가 기괴함 → 뜨개 인형 같은 쌍둥이 엘프가 지붕에 걸터앉은 모습으로.
+# 주민 캐릭터와 같은 몸(build_character)에 엘프 옷(고깔 모자·뾰족 귀·줄무늬 옷·말린 신발)을 더하고,
+# 앉은 자세로 굽혀 여자·남자 둘을 나란히 한 파일(elf_pair.glb)에 담습니다.
+# 💡 앱(components/village/elfPair.ts)은 조각마다 붙은 꼬리표를 읽습니다
+#   color : "#rrggbb" 조각 색 (얼굴 그림 조각은 "#ffffff")
+#   move  : "" 고정 / "leg" 다리 흔들기 / "wave" 손 흔들기
+#   pivot : 움직일 때의 회전축 자리 [x, y, z] (앱 좌표: 위가 +Y, 앞이 +Z)
+# 모습 (12.4 사용자 선택 A): 빨간 모자·빨강 줄무늬 윗옷·초록 원피스/반바지, 남자가 손을 흔듦
+#   (시안 B 서로 기대기·C 초록 모자는 고르지 않아 지움)
+ELF_LOOK = dict(hat="#c9302c", top="red", bottom="green", collar="#3f7f62", stocking="#c9302c", shoe="#c9302c")
+ELF_WHITE = "#fbf3e4"  # 모자 털·방울·줄무늬 흰색
+ELF_BELL = "#f0c24a"  # 신발 끝 방울
+ELF_GAP = 0.33  # 가운데에서 한 명까지 거리 (머리끼리 겹치지 않게)
+ELF_SEAT = 0.165  # 앉았을 때 엉덩이 바닥 높이 → 0으로 내려, 앱에서 처마 윗면에 맞춥니다
+ELF_LEG_BEND = math.radians(60)  # 다리를 앞으로 굽힌 각도 (비탈 아래로 늘어뜨림)
+
+
+def elf_mat(name, hex_color, rough=0.85):
+    mat = make_material(name, hex_color, rough=rough)
+    mat["tag"] = hex_color
+    return mat
+
+
+def mat_hex(mat):
+    """재질 색 → '#rrggbb' (화면 색). 얼굴 그림 재질이면 흰색"""
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is None or bsdf.inputs["Base Color"].is_linked:
+        return "#ffffff"
+    lin = bsdf.inputs["Base Color"].default_value[:3]
+    c = [12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055 for v in lin]
+    return "#" + "".join(f"{round(max(0, min(1, v)) * 255):02x}" for v in c)
+
+
+def build_elf(kind):
+    """엘프 한 명: 주민 몸 + 엘프 옷. 반환: 이 엘프의 뿌리 노드"""
+    colors = ELF_LOOK
+    before = set(bpy.data.objects)
+    build_character(kind, dict(top="sweater", top_color=colors["top"], bottom="skirt" if kind == "girl" else "shorts",
+                               bottom_color=colors["bottom"], gloves="none", scarf="none", shoes="loafer"))
+    new = set(bpy.data.objects) - before
+    by_name = {o.name: o for o in new}
+    head, root = by_name["Head"], by_name["Chibi"]
+    white, hat_mat = elf_mat("ElfWhite", ELF_WHITE), elf_mat("ElfHat", colors["hat"])
+
+    # 고깔 모자: 머리를 덮는 원뿔. 위로 갈수록 가늘어지고 끝이 뒤·옆으로 휘어 늘어집니다
+    bm = bmesh.new()
+    base_z, tip_z = HEAD_Z + 0.2, HEAD_Z + 0.72
+    profile = [(0.245 * (1 - t) ** 1.15 + 0.012, base_z + (tip_z - base_z) * t) for t in np.linspace(0, 1, 14)]
+    add_lathe(bm, profile, seg=24, sy=0.95, cap_top=False)
+    for v in bm.verts:
+        t = max(0.0, (v.co.z - base_z - 0.12) / (tip_z - base_z))
+        v.co.x -= 0.42 * t * t  # 옆으로 휨 (엘프 모자는 산타 모자보다 길고 많이 휩니다)
+        v.co.y += 0.1 * t * t  # 뒤로 휨
+        v.co.z -= 0.26 * t * t  # 끝이 아래로 처짐
+    finish("ElfHat", bm, hat_mat, head)
+    # 흰 털 테두리 + 끝 방울
+    bm = bmesh.new()
+    add_ring(bm, 0.245, base_z + 0.005, 0.034, sy=0.95, seg=28)
+    tip = profile[-1]
+    t = 1 - 0.12 / (tip_z - base_z)
+    add_ellipsoid(bm, (-0.42 * t * t - 0.012, 0.1 * t * t, tip[1] - 0.26 * t * t - 0.012), (0.045, 0.045, 0.045), seg=12, rings=8)
+    finish("ElfHatFur", bm, white, head)
+
+    # 뾰족 귀: 머리 옆으로 비스듬히 솟은 길쭉한 잎 모양 (머리카락 밖으로 끝이 나옴)
+    bm = bmesh.new()
+    for sgn in (-1, 1):
+        verts = add_ellipsoid(bm, (0, 0, 0), (0.022, 0.03, 0.085), seg=12, rings=10)
+        tilt = Matrix.Rotation(sgn * math.radians(48), 4, "Y")
+        move = Matrix.Translation((sgn * (RX * 1.08 + 0.035), 0.03, HEAD_Z + 0.02))
+        bmesh.ops.transform(bm, matrix=move @ tilt, verts=verts)
+    finish("ElfEars", bm, elf_mat("ElfSkin", SKIN), head)
+
+    # 목둘레의 뾰족뾰족 잎 깃
+    torso = by_name["Torso"]
+    bm = bmesh.new()
+    add_lathe(bm, [(0.128, 0.418), (0.1, 0.44), (0.062, 0.458)], seg=48, sy=0.86,
+              mod=lambda a, i: 1 + (0.22 * max(0.0, tri(a / (2 * math.pi) * 8)) if i == 0 else 0.0), cap_bottom=False, cap_top=False)
+    collar = finish("ElfCollar", bm, elf_mat("ElfCollar", colors["collar"]), torso)
+    collar.modifiers.new("Thickness", "SOLIDIFY").thickness = 0.008
+    # 윗옷 아래쪽 흰 줄무늬 한 줄 더 (스웨터 가슴 띠와 함께 줄무늬 옷처럼)
+    bm = bmesh.new()
+    band = [(profile_radius(TOP_PROFILE, z) + 0.004, z) for z in (0.258, 0.264, 0.282, 0.288)]
+    add_lathe(bm, band, seg=40, sy=TORSO_DEPTH, cap_bottom=False, cap_top=False)
+    finish("ElfTopBand", bm, white, torso)
+    if kind == "girl":
+        # 원피스 밑단의 흰 테두리
+        bm = bmesh.new()
+        add_ring(bm, 0.18, 0.152, 0.012, sy=0.84, seg=48)
+        finish("ElfHem", bm, white, torso)
+    else:
+        # 멜빵: 반바지 허리에서 어깨로 올라가는 두 줄 (작은 알을 줄지어 이어 붙임) + 단추
+        bm = bmesh.new()
+        strap = elf_mat("ElfStrap", COLORS[colors["bottom"]])
+        for sgn in (-1, 1):
+            for z in np.linspace(0.25, 0.41, 9):
+                y = -(profile_radius(TOP_PROFILE, z) * TORSO_DEPTH + 0.004)
+                add_ellipsoid(bm, (sgn * 0.058, y, z), (0.016, 0.006, 0.014), seg=8, rings=6)
+        finish("ElfStrap", bm, strap, torso)
+        bm = bmesh.new()
+        for sgn in (-1, 1):
+            add_ellipsoid(bm, (sgn * 0.058, -(profile_radius(TOP_PROFILE, 0.262) * TORSO_DEPTH + 0.01), 0.262), (0.011, 0.007, 0.011), seg=8, rings=6)
+        finish("ElfStrapButton", bm, elf_mat("ElfBell", ELF_BELL, rough=0.4), torso)
+
+    # 다리: 줄무늬 타이츠 + 끝이 말린 신발(기본 신발은 지움)
+    stocking = elf_mat("ElfStocking", colors["stocking"])
+    shoe_mat = elf_mat("ElfShoe", colors["shoe"], rough=0.6)
+    bell = elf_mat("ElfBell", ELF_BELL, rough=0.4)
+    for side in ("L", "R"):
+        sgn = 1 if side == "L" else -1
+        x = sgn * HIP[0]
+        pivot = by_name[f"Leg{side}"]
+        bpy.data.objects.remove(by_name[f"Leg{side}_Shoe"], do_unlink=True)
+        bm = bmesh.new()
+        top = 0.2 if kind == "girl" else 0.11
+        for z in np.arange(0.05, top, 0.05):
+            add_lathe(bm, [(0.055, z), (0.06, z + 0.004), (0.06, z + 0.02), (0.055, z + 0.024)], seg=18, cx=x, cap_bottom=False, cap_top=False)
+        finish(f"Leg{side}_Stripe", bm, stocking, pivot)
+        bm = bmesh.new()
+        add_ellipsoid(bm, (x, -0.035, 0.03), (0.056, 0.095, 0.04), seg=16, rings=10, min_z=0.0)
+        add_ellipsoid(bm, (x, -0.13, 0.055), (0.026, 0.03, 0.03), seg=10, rings=8)  # 위로 말린 앞코
+        finish(f"Leg{side}_ElfShoe", bm, shoe_mat, pivot)
+        bm = bmesh.new()
+        add_ellipsoid(bm, (x, -0.135, 0.09), (0.017, 0.017, 0.017), seg=8, rings=6)
+        finish(f"Leg{side}_Bell", bm, bell, pivot)
+    return root, by_name
+
+
+def pose_elf(by_name, side_x, wave):
+    """앉은 자세: 다리를 앞으로 굽히고, 팔은 무릎 쪽으로. wave면 바깥쪽 팔을 들어 손을 흔들 준비"""
+    for side in ("L", "R"):
+        by_name[f"Leg{side}"].rotation_euler.x = -ELF_LEG_BEND
+        arm = by_name[f"Arm{side}"]
+        arm.rotation_euler.x = -math.radians(28)  # 손을 무릎 쪽으로
+    outer = "L" if side_x > 0 else "R"  # 캐릭터의 왼쪽이 +X
+    if wave:
+        sgn = 1 if outer == "L" else -1
+        arm = by_name[f"Arm{outer}"]
+        # 바깥으로 벌린 팔을 어깨보다 조금 위까지만 들고(기본 48° + 52° = 약 100°) 살짝 앞으로 내밉니다.
+        # 💡 더 높이 들면 머리가 커서 위에서 보는 카메라에서 손이 머리 뒤로 숨습니다 (12.2 감정표현·12.4 엘프 피드백 —
+        #    lib/village/emotes.ts의 "안녕"과 같은 까닭. 앱에서 좌우로 흔드는 폭을 더해도 125°를 넘지 않게)
+        arm.rotation_euler = (-0.4, -sgn * math.radians(52), 0)
+    by_name["Chibi"].location = (side_x, 0, -ELF_SEAT)
+    return outer if wave else None
+
+
+def build_elf_pair(folder, preview_dir=None):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    elves = []
+    for kind, side_x in (("girl", -ELF_GAP), ("boy", ELF_GAP)):
+        before = set(bpy.data.objects)
+        _, by_name = build_elf(kind)
+        waving = pose_elf(by_name, side_x, kind == "boy")
+        mine = set(bpy.data.objects) - before
+        for o in mine:
+            o.name = f"{kind}:{o.name}"
+        elves.append((mine, waving))
+    bpy.context.view_layer.update()
+    if preview_dir:
+        os.makedirs(preview_dir, exist_ok=True)
+        render_previews(os.path.join(preview_dir, "elf"), views=("front", "quarter", "side"),
+                        target=Vector((0, -0.05, 0.3)), ortho=1.75)
+
+    # 앱용으로 굳히기: 모양 줄이기(Decimate) → 자리·자세를 모양에 구움 → 꼬리표
+    kit_material = make_material("Elf", image=make_face_atlas())
+    pieces = []
+    for mine, waving in elves:
+        for obj in mine:
+            if obj.type != "MESH":
+                continue
+            short = obj.name.split(":", 1)[1].split(".")[0]
+            # 지붕 위에서는 작게 보이므로 점을 줄여 가볍게 (모양은 그대로, 머리카락이 가장 촘촘해서 가장 많이 줄임)
+            dec = obj.modifiers.new("Decimate", "DECIMATE")
+            dec.ratio = {"Hair": 0.2, "HeadSkin": 0.5}.get(short, 0.5)
+        bpy.context.view_layer.update()
+        graph = bpy.context.evaluated_depsgraph_get()
+        for obj in mine:
+            if obj.type != "MESH":
+                continue
+            short = obj.name.split(":", 1)[1].split(".")[0]
+            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+            mesh.transform(obj.matrix_world)
+            if short != "HeadSkin":
+                layer = mesh.uv_layers[0] if mesh.uv_layers else mesh.uv_layers.new(name="UVMap")
+                for item in layer.data:
+                    item.uv = UV_WHITE
+            # 움직이는 부위: 부모를 따라 올라가 다리(LegL/R)·흔드는 팔을 찾습니다
+            move, pivot = "", (0.0, 0.0, 0.0)
+            node = obj.parent
+            while node is not None:
+                name = node.name.split(":", 1)[1] if ":" in node.name else node.name
+                if name in ("LegL", "LegR") or (waving and name == f"Arm{waving}"):
+                    move = "leg" if name.startswith("Leg") else "wave"
+                    p = node.matrix_world.translation
+                    pivot = (p.x, p.z, -p.y)  # Blender(Z 위) → 앱(Y 위, 앞이 +Z)
+                    break
+                node = node.parent
+            color = "#ffffff" if short == "HeadSkin" else mat_hex(obj.data.materials[0])
+            mesh.materials.clear()
+            mesh.materials.append(kit_material)
+            piece = bpy.data.objects.new(f"Elf_{short}", mesh)
+            piece["color"] = color
+            piece["move"] = move
+            piece["pivot"] = [round(v, 4) for v in pivot]
+            pieces.append(piece)
+    keep = set(pieces)
+    for obj in [o for o in bpy.data.objects if o not in keep]:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for piece in pieces:
+        bpy.context.collection.objects.link(piece)
+    path = os.path.abspath(os.path.join(folder, "elf_pair.glb"))
+    # 얼굴 그림은 JPEG로 (PNG보다 훨씬 작고, 작게 보여서 차이가 없음)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_extras=True, export_image_format="JPEG")
+    tris = sum(sum(len(f.vertices) - 2 for f in p.data.polygons) for p in pieces)
+    print(f"저장: {path} ({os.path.getsize(path) / 1024:.0f} KB, 조각 {len(pieces)}개, 세모 {tris}개)")
+
+
 # ---- 실행 --------------------------------------------------------------------
-if "--blend" in ARGS:
+if "--elf" in ARGS:
+    # 지붕 위 엘프 한 쌍 (12.4) → <폴더>/elf_pair.glb
+    build_elf_pair(ARGS[ARGS.index("--elf") + 1], os.path.abspath(PREVIEW_DIR) if PREVIEW_DIR else None)
+elif "--blend" in ARGS:
     # 확인용 Blender 파일: 여자·남자를 나란히 세워 저장합니다 (Blender에서 직접 돌려 보는 용도, 앱 파일은 안 건드림)
     # --lineup bun,bob,long/crop,part,curly 처럼 주면 "여자 모양들/남자 모양들"을 한 줄로 모두 세웁니다
     blend_path = os.path.abspath(ARGS[ARGS.index("--blend") + 1])
