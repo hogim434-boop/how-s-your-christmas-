@@ -24,9 +24,9 @@ export async function fetchMyStoryCode(villageId: string): Promise<string | null
   return error || !data ? null : data;
 }
 
-/** 공유 버튼을 누른 기록. 실패해도 화면 흐름은 막지 않습니다 */
-export async function recordStoryShare(villageId: string): Promise<void> {
-  await createClient().rpc("record_story_share", { p_village: villageId });
+/** 공유 버튼을 누른 기록. kind = 어느 버튼인지 (share: 공유 버튼, copy: 링크 복사). 실패해도 화면 흐름은 막지 않습니다 */
+export async function recordStoryShare(villageId: string, kind: "share" | "copy"): Promise<void> {
+  await createClient().rpc("record_story_share", { p_village: villageId, p_kind: kind });
 }
 
 export type GuestLetter = {

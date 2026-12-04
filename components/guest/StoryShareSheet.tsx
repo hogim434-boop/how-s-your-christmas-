@@ -159,8 +159,9 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
   const link = ready ? storyUrl(window.location.origin, ready.code, locale) : "";
   const pasteHint = PASTE_HINT[locale];
 
-  function record() {
-    if (!isDemo) void recordStoryShare(villageId).catch(() => {});
+  // kind: 어느 버튼을 눌렀는지 (share = 공유 버튼, copy = 링크 복사) → 관리용 표에서 따로 셉니다
+  function record(kind: "share" | "copy") {
+    if (!isDemo) void recordStoryShare(villageId, kind).catch(() => {});
   }
 
   function saveImage() {
@@ -173,7 +174,7 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
 
   async function copyLink() {
     if (!ready) return;
-    record();
+    record("copy");
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -185,7 +186,7 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
 
   async function share() {
     if (!ready) return;
-    record();
+    record("share");
     // ⚠️ 공유 창은 "버튼을 누른 그 순간"에만 열 수 있어서, 복사를 기다리지 않고 복사·공유를 동시에 시작합니다
     // copying: 복사에 성공하면 true
     const copying = navigator.clipboard?.writeText(link).then(
