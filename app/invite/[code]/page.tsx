@@ -3,6 +3,7 @@
 //  - 그런 마을이 없으면 "사용할 수 없는 초대 링크" 안내
 //  - 로그인 안 한 사람 → 버튼을 누르면 로그인 화면 → 로그인이 끝나면 다시 이 화면으로
 //  - 로그인한 사람 → 이 마을에서 쓸 닉네임을 적고 들어가기 (11.27) / 이미 주민이면 바로 그 마을로
+//  - 로그인한 사람에게는 "○○ 계정으로 들어가요"와 "다른 계정으로 들어가기"를 보여 줍니다 (12.4)
 //
 // Next.js 16: params(주소의 [code] 부분)와 searchParams(? 뒤 값)는 Promise라서 await로 꺼내고,
 // cacheComponents 모드라서 그 부분을 <Suspense>로 감쌉니다. (마을 화면과 같은 방식)
@@ -14,7 +15,8 @@ import { InviteLanding } from "@/components/invite/InviteLanding";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { localeFromQuery, shareMetadata } from "@/i18n/shareMetadata";
 import { safeInviteCode } from "@/lib/auth/next";
-import { findMyVillageByInvite, getCurrentUserId, getMyLoginName } from "@/lib/auth/session";
+import { findMyVillageByInvite, getCurrentUserId, getMyLoginName, getMyLoginProvider } from "@/lib/auth/session";
+import type { AuthProvider } from "@/types/domain";
 import { findInvitedVillage } from "@/lib/village/invited";
 import { parseInviteError } from "@/lib/village/join";
 import { VILLAGE_COLORS } from "@/lib/village/theme";
@@ -26,10 +28,12 @@ async function InviteContent({ params, searchParams }: PageProps<"/invite/[code]
   const [village, userId] = await Promise.all([findInvitedVillage(code), getCurrentUserId()]);
   // 로그인한 사람: 이미 이 마을 주민이면 닉네임을 다시 묻지 않고 바로 마을로 보냅니다
   let loginName = "";
+  // 지금 로그인한 수단 (12.4: LINE·카카오 계정이 둘 다 있는 사람이 어느 계정으로 들어갈지 확인하고 바꿀 수 있게)
+  let provider: AuthProvider | null = null;
   if (userId && code && village) {
     const myVillageId = await findMyVillageByInvite(code);
     if (myVillageId) redirect(`/village/${myVillageId}`);
-    loginName = await getMyLoginName(userId);
+    [loginName, provider] = await Promise.all([getMyLoginName(userId), getMyLoginProvider(userId)]);
   }
 
   return (
@@ -41,6 +45,7 @@ async function InviteContent({ params, searchParams }: PageProps<"/invite/[code]
         villageName={village?.name}
         loggedIn={userId !== null}
         defaultNickname={loginName}
+        provider={provider}
         error={parseInviteError(query.error)}
       />
     </LocaleProvider>
