@@ -46,6 +46,8 @@ export type VillageData = {
   residents: VillageResident[];
   /** 정원(목표 인원). 진행률의 기준 인원 = 정원과 주민 수 중 큰 쪽 (lib/decor/progress.ts) */
   capacity: number;
+  /** 내가 이 마을을 만든 사람인지. 정원을 바꿀 수 있는지 정할 때 씁니다 (진짜 권한 검사는 데이터베이스 함수가 다시 함) */
+  isCreator: boolean;
   /** 장식 단계 (0~10). 처음 읽었을 때의 값이고, 화면은 편지를 쓸 때마다 doneCount로 다시 계산합니다 */
   level: number;
   /** 마을에서 지금까지 한 일의 개수 (삭제되지 않은 편지 수 등). 진행률(%)의 분자 */
@@ -66,7 +68,8 @@ export type VillageData = {
 
 /** 데이터베이스에서 읽어 온 그대로의 값들 */
 export type VillageRows = {
-  village: { id: string; name: string; kind: string; invite_code: string; capacity: number; couple_questions?: number[] | null };
+  /** created_by: 만든 사람. 연습용 마을처럼 없으면 "내가 만든 마을 아님"으로 봅니다 */
+  village: { id: string; name: string; kind: string; invite_code: string; capacity: number; couple_questions?: number[] | null; created_by?: string };
   residents: { user_id: string; character_parts: unknown; joined_at: string }[];
   /** 사용자 번호 → 이름 */
   names: Record<string, string | undefined>;
@@ -126,6 +129,7 @@ export function toVillageData(rows: VillageRows): VillageData {
       characterParts: r.character_parts == null ? null : parseCharacterParts(r.character_parts),
     })),
     capacity: village.capacity,
+    isCreator: village.created_by === userId,
     // 장식 단계는 저장해 두지 않고, 읽을 때마다 "정원과 지금 주민 수 중 큰 쪽"으로 다시 계산합니다
     // (정원보다 많은 친구가 들어오면 써야 할 편지가 늘어 단계가 내려갈 수 있음 — PRD 핵심 규칙)
     level: computeDecorLevel(doneCount, requiredCount(kind, ordered.length, village.capacity)),
