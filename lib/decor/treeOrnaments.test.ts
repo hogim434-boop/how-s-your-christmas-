@@ -1,7 +1,7 @@
 // 트리 장식 목록 만들기의 테스트입니다. (Task 027)
 
 import { describe, expect, it } from "vitest";
-import { getMessages } from "@/i18n/messages";
+import { getMessages, LOCALES } from "@/i18n/messages";
 import { ORNAMENT_COLORS, isOrnamentColor } from "./ornamentColors";
 import { ORNAMENT_KINDS, PICK_COUNTS, isOrnamentKind } from "./ornamentKinds";
 import { TREE_TOTAL, addedLevel, defaultDesign, sameDesigns, stageAt, toDesigns, treeOrnaments, visibleCount } from "./treeOrnaments";
@@ -77,8 +77,8 @@ describe("데이터베이스의 줄 옮기기", () => {
 });
 
 describe("장식 문구", () => {
-  it("종류 이름이 두 언어 모두 빠짐없이 있다", () => {
-    for (const locale of ["ja", "ko"] as const) {
+  it("종류 이름이 모든 언어에 빠짐없이 있다", () => {
+    for (const locale of LOCALES) {
       const t = getMessages(locale);
       expect(t.ornamentPickTitles).toHaveLength(3);
       for (const kind of ORNAMENT_KINDS) {

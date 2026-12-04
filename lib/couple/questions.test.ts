@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMessages } from "@/i18n/messages";
+import { getMessages, LOCALES } from "@/i18n/messages";
 import {
   allAnswered,
   answeredCount,
@@ -23,8 +23,8 @@ describe("질문 모음", () => {
     expect(questionOf(21)).toBeNull();
   });
 
-  it("일본어·한국어 문구가 20개 모두 있고, 🎲는 선택지 두 개가 있음", () => {
-    for (const locale of ["ja", "ko"] as const) {
+  it("모든 언어의 문구가 20개 모두 있고, 🎲는 선택지 두 개가 있음", () => {
+    for (const locale of LOCALES) {
       const texts = getMessages(locale).coupleQuestions;
       expect(texts).toHaveLength(20);
       for (const q of QUESTIONS) {

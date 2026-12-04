@@ -1,0 +1,55 @@
+// 문구 사전 검사: 숫자 문구 도우미(countText)와, 세 언어의 자리표시자({name} 등)가 서로 맞는지 확인합니다.
+import { describe, expect, it } from "vitest";
+import { countText, getMessages, getPlainMessages, LOCALES, parseLocale } from "./messages";
+
+describe("countText (숫자 문구)", () => {
+  it("영어는 1개일 때와 여러 개일 때 다른 말을 고른다", () => {
+    expect(countText("{n} day|{n} days", 1)).toBe("1 day");
+    expect(countText("{n} day|{n} days", 24)).toBe("24 days");
+    expect(countText("{n} day|{n} days", 0)).toBe("0 days");
+  });
+
+  it("| 가 없는 일본어·한국어 문구는 숫자만 바꾼다", () => {
+    expect(countText("D-{n}", 1)).toBe("D-1");
+    expect(countText("{n}통", 3)).toBe("3통");
+  });
+});
+
+describe("언어 목록", () => {
+  it("영어 주소(?lang=en)도 알아듣고, 모르는 언어는 null", () => {
+    expect(parseLocale("en")).toBe("en");
+    expect(parseLocale("fr")).toBeNull();
+  });
+});
+
+/** 문구 묶음을 "키 → 글자" 한 줄 목록으로 펼칩니다 (배열·안쪽 묶음까지) */
+function flatten(value: unknown, path = ""): Record<string, string> {
+  if (typeof value === "string") return { [path]: value };
+  const out: Record<string, string> = {};
+  for (const [key, child] of Object.entries(value as object)) Object.assign(out, flatten(child, path ? `${path}.${key}` : key));
+  return out;
+}
+
+/** 글자 안의 자리표시자 이름들. 예: "{name}님의 집 Lv.{lv}" → "lv,name" */
+const placeholders = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(",");
+
+describe("세 언어 문구 맞추기", () => {
+  const ja = flatten(getPlainMessages("ja"));
+
+  for (const locale of LOCALES) {
+    it(`${locale}: 키가 일본어와 같고, 비어 있는 문구가 없다`, () => {
+      const other = flatten(getPlainMessages(locale));
+      expect(Object.keys(other).sort()).toEqual(Object.keys(ja).sort());
+      for (const [key, text] of Object.entries(other)) expect(text.trim(), key).not.toBe("");
+    });
+
+    it(`${locale}: {name} 같은 자리표시자가 일본어와 같다`, () => {
+      const other = flatten(getPlainMessages(locale));
+      for (const key of Object.keys(ja)) expect(placeholders(other[key]), key).toBe(placeholders(ja[key]));
+    });
+  }
+
+  it("영어 문구에는 일본어용 보이지 않는 줄바꿈 표시가 섞이지 않는다", () => {
+    expect(JSON.stringify(getMessages("en"))).not.toContain("​");
+  });
+});

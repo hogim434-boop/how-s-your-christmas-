@@ -31,7 +31,7 @@ export function shareMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
       title: t.appName,
       description: t.tagline,
       // 미리보기를 읽는 쪽에 "이 문구는 몇 나라 말"인지 알려 줍니다 (예: ko_KR)
-      locale: locale === "ko" ? "ko_KR" : "ja_JP",
+      locale: { ja: "ja_JP", ko: "ko_KR", en: "en_US" }[locale],
       images: [SHARE_IMAGE],
     },
     // 큰 그림으로 보여 달라는 표시 (X·일부 메신저가 참고합니다)

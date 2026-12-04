@@ -1,11 +1,16 @@
-// 화면에 보이는 문구를 일본어·한국어로 한곳에 모아 두는 "문구 사전"입니다.
+// 화면에 보이는 문구를 일본어·한국어·영어로 한곳에 모아 두는 "문구 사전"입니다.
+// (영어 문구는 길어서 messagesEn.ts에 따로 두고, 여기서 불러와 합칩니다)
 // 화면 코드에는 글자를 직접 쓰지 않고, 여기서 꺼내 씁니다.
 // 그래야 문구를 고칠 때 이 파일 하나만 보면 되고, 두 언어가 어긋나지 않습니다.
 
 import { withJaBreaks } from "./jaLineBreak";
+import { en } from "./messagesEn";
 
-/** 지원하는 언어: ja(일본어), ko(한국어) */
-export type Locale = "ja" | "ko";
+/** 지원하는 언어: ja(일본어), ko(한국어), en(영어, 12.4 추가) */
+export type Locale = "ja" | "ko" | "en";
+
+/** 지원하는 언어 목록. 언어 고르기 버튼이 이 순서대로 보여 줍니다 */
+export const LOCALES: readonly Locale[] = ["ja", "ko", "en"];
 
 /** 문구 사전의 모양(키 목록). 두 언어 모두 이 모양을 똑같이 지켜야 합니다. */
 export type Messages = {
@@ -1101,7 +1106,8 @@ const messages = {
     coupleHowToStep4Title: "장식을 우리 마음대로 꾸미기",
     coupleHowToStep4Desc: "트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요. 마을이 50·80·100%가 되면 무늬·꾸미기·마무리도 열려요",
   },
-} satisfies Record<Locale, Messages>;
+} satisfies Record<"ja" | "ko", Messages>;
+// 영어(en)는 messagesEn.ts에서 따로 Messages 모양 검사를 받습니다 (satisfies Messages)
 
 /**
  * 기본 언어. 언어를 고르는 방식은 아직 정해지지 않았습니다(로드맵 D-17).
@@ -1110,14 +1116,14 @@ const messages = {
 export const DEFAULT_LOCALE: Locale = "ja";
 
 /** 언어 고르기 버튼에 쓰는 이름 (각 언어를 그 언어로 표기) */
-export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어" };
+export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어", en: "English" };
 
 /**
  * 화면에 보여 줄 문구 묶음 (12.3)
  * 일본어는 말마디 경계에 보이지 않는 줄바꿈 자리(\u200B)를 넣어 둡니다. → 아이폰에서도 "グルー/プ"처럼 낱말 중간이 잘리지 않습니다.
  * (자세한 이유는 i18n/jaLineBreak.ts. 한국어는 띄어쓰기 + CSS keep-all로 이미 해결되어 그대로 씁니다)
  */
-const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko };
+const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko, en };
 
 /** 원하는 언어의 문구 묶음을 꺼냅니다. 예: getMessages("ko").tagline */
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
@@ -1129,13 +1135,29 @@ export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
  * 화면 밖으로 나가는 글자(링크 미리보기 제목·설명 등)에 씁니다. 보이지 않는 글자가 섞이면 검색·복사에서 엉뚱해질 수 있기 때문입니다.
  */
 export function getPlainMessages(locale: Locale = DEFAULT_LOCALE): Messages {
-  return messages[locale];
+  return locale === "en" ? en : messages[locale];
 }
 
 /**
  * 주소의 ?lang= 값처럼 "밖에서 들어온 글자"를 언어로 바꿉니다. 지원하는 언어가 아니면 null.
- * 예: parseLocale("ko") → "ko", parseLocale("en") → null
+ * 예: parseLocale("ko") → "ko", parseLocale("fr") → null
  */
 export function parseLocale(value: unknown): Locale | null {
-  return value === "ja" || value === "ko" ? value : null;
+  return LOCALES.includes(value as Locale) ? (value as Locale) : null;
+}
+
+/**
+ * 숫자가 들어가는 문구를 완성합니다: {n}을 숫자로 바꾸고, 단수·복수 표시가 있으면 하나를 고릅니다.
+ *
+ * 💡 영어는 1개일 때와 여러 개일 때 낱말이 달라요 (1 day / 2 days).
+ *    그래서 영어 문구 일부는 "1개일 때|여러 개일 때"처럼 | 로 두 가지를 적어 둡니다.
+ *    일본어·한국어 문구에는 | 가 없으므로 {n}만 바뀌고 그대로 나옵니다.
+ *
+ * 예: countText("{n} day|{n} days", 1) → "1 day"
+ *     countText("{n} day|{n} days", 24) → "24 days"
+ *     countText("D-{n}", 24) → "D-24"
+ */
+export function countText(text: string, n: number): string {
+  const [one, many = one] = text.split("|");
+  return (n === 1 ? one : many).replaceAll("{n}", String(n));
 }
