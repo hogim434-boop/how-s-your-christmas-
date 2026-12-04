@@ -11,7 +11,7 @@
 //    이 기능이 없는 브라우저(대부분의 컴퓨터)는 이미지 저장 + 링크 복사로 대신합니다.
 
 import { useContext, useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Copy, Download, Link2, Loader2 } from "lucide-react";
+import { Copy, Download, Link2, Loader2, Star } from "lucide-react";
 import Overlay from "@/components/overlay/Overlay";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
@@ -80,6 +80,23 @@ const PASTE_HINT: Record<Locale, { title: string; body: string }> = {
 
 /** 막대 끝 = 마지막 단계 통수 (10통) */
 const LAST_THRESHOLD = GUEST_LEVEL_THRESHOLDS[GUEST_LEVEL_THRESHOLDS.length - 1];
+
+/** 마지막 10통 별 색 / 그 아래 글자 색 (흰 바탕에서 읽히게 조금 진하게) */
+const GOAL_GOLD = "#e8aa28";
+const GOAL_GOLD_TEXT = "#c98a12";
+
+/**
+ * 받은 통수 → 막대 위 자리(0~100). 단계 사이를 같은 간격으로 나누고, 단계 안에서는 고르게 채웁니다.
+ * 예) 0통 0, 3통 20, 4통 30, 5통 40, 9통 80, 10통 100
+ */
+function barSpot(count: number): number {
+  const stops = [0, ...GUEST_LEVEL_THRESHOLDS];
+  const step = 100 / GUEST_LEVEL_THRESHOLDS.length;
+  for (let i = 1; i < stops.length; i++) {
+    if (count <= stops[i]) return (i - 1 + (count - stops[i - 1]) / (stops[i] - stops[i - 1])) * step;
+  }
+  return 100;
+}
 
 export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count, couple = false, captureRef, onToast }: StoryShareSheetProps) {
   const t = useMessages();
@@ -204,7 +221,11 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
   // ⚠️ 스토리 편지는 "이 마을의 스토리 링크"로 받은 것만 셉니다. 여러 마을에 사는 사람이 다른 마을 링크로 받은 편지는 마을 편지 쪽에 들어갑니다 (드문 경우라 그대로 둠)
   const storyPart = Math.min(storyCount ?? 0, shownCount);
   const villagePart = shownCount - storyPart;
-  const percent = (n: number) => `${(Math.min(n, LAST_THRESHOLD) / LAST_THRESHOLD) * 100}%`;
+  // 막대 위 자리(0~100): 통수 그대로가 아니라 "단계마다 같은 간격"(3통 20%, 5통 40% … 10통 100%).
+  //   통수 그대로 그리면 9통(90%)과 10통(100%)이 붙어 마지막 10통 자리가 좁아서 (12.4 사용자 요청: 10통도 보이게)
+  const spot = (n: number) => barSpot(Math.min(Math.max(n, 0), LAST_THRESHOLD));
+  const percent = (n: number) => `${spot(n)}%`;
+  const reachedAll = shownCount >= LAST_THRESHOLD;
 
   return (
     <Overlay open={open} onClose={onClose} title={t.storyShare}>
@@ -228,7 +249,7 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
           <div className="relative mt-3 h-1.5 overflow-visible rounded-full bg-[#dfe2ec]">
             {/* 한 막대 안에 이어 칠하기: 왼쪽 남색 = 마을(연인) 편지, 그 뒤 분홍 = 스토리 편지 */}
             <div className="absolute inset-y-0 left-0 flex overflow-hidden rounded-full" style={{ width: percent(shownCount) }}>
-              <div className="h-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: shownCount ? `${(villagePart / shownCount) * 100}%` : 0, backgroundColor: UI_COLORS.navy }} />
+              <div className="h-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: shownCount ? `${(spot(villagePart) / spot(shownCount)) * 100}%` : 0, backgroundColor: UI_COLORS.navy }} />
               <div className="h-full flex-1" style={{ background: STORY_BAR }} />
             </div>
             {GUEST_LEVEL_THRESHOLDS.slice(0, -1).map((need) => (
@@ -239,15 +260,28 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
                 style={{ left: percent(need), backgroundColor: shownCount >= need ? UI_COLORS.navy : "#c3c8d6" }}
               />
             ))}
+            {/* 마지막 10통 = 금색 별 (살짝만 화려하게: 다 모으면 빛이 번짐) */}
+            <Star
+              aria-hidden="true"
+              className="absolute left-full top-1/2 size-[18px] -translate-x-1/2 -translate-y-1/2"
+              strokeWidth={1.5}
+              style={{
+                color: GOAL_GOLD,
+                fill: reachedAll ? GOAL_GOLD : "#f6e3ad",
+                filter: reachedAll ? "drop-shadow(0 0 4px rgba(232,170,40,0.85))" : "drop-shadow(0 0 1px rgba(255,255,255,1))",
+              }}
+            />
           </div>
-          {/* 단계마다 필요한 편지 통수 (12.4 사용자 요청): 점 바로 아래 3통·5통·7통·9통
-              (마지막 10통은 위의 "/ 10"이 보여 주고, 9통과 붙어 읽기 어려워서 뺌) */}
+          {/* 단계마다 필요한 편지 통수 (12.4 사용자 요청): 점 아래 3통·5통·7통·9통, 별 아래 금색 10통 */}
           <div aria-hidden="true" className="relative mt-1.5 h-3.5 text-[10px] font-semibold tabular-nums">
-            {GUEST_LEVEL_THRESHOLDS.slice(0, -1).map((need) => (
+            {GUEST_LEVEL_THRESHOLDS.map((need) => (
               <span
                 key={need}
-                className="absolute top-0 -translate-x-1/2"
-                style={{ left: percent(need), color: shownCount >= need ? UI_COLORS.navy : "#a3a9bb" }}
+                className={"absolute top-0 -translate-x-1/2" + (need === LAST_THRESHOLD ? " font-extrabold" : "")}
+                style={{
+                  left: percent(need),
+                  color: need === LAST_THRESHOLD ? GOAL_GOLD_TEXT : shownCount >= need ? UI_COLORS.navy : "#a3a9bb",
+                }}
               >
                 {progress.unit.replace("{n}", String(need))}
               </span>
