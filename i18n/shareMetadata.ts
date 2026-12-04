@@ -38,3 +38,22 @@ export function shareMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
     twitter: { card: "summary_large_image", title: t.appName, description: t.tagline, images: [SHARE_IMAGE] },
   };
 }
+
+/**
+ * 스토리 편지 링크(/to/코드)의 미리보기: "○○님에게 편지를 써 주세요" (안 B, 12.3)
+ * 받는 사람을 못 찾으면 기본 미리보기를 씁니다.
+ */
+export function guestShareMetadata(locale: Locale = DEFAULT_LOCALE, recipientName: string | null): Metadata {
+  const base = shareMetadata(locale);
+  if (!recipientName) return base;
+  const t = getPlainMessages(locale);
+  const title = t.guestShareTitle.replace("{name}", recipientName);
+  const description = t.guestShareDesc.replace("{name}", recipientName);
+  return {
+    ...base,
+    title,
+    description,
+    openGraph: { ...base.openGraph, title, description },
+    twitter: { ...base.twitter, title, description },
+  };
+}
