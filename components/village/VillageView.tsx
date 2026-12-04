@@ -45,7 +45,7 @@ import { MenuSheet } from "./hud/MenuSheet";
 import { StoryShareSheet } from "@/components/guest/StoryShareSheet";
 import { GuestLettersSection, markGuestLetterOpened, readOpenedGuestLetters } from "@/components/guest/GuestLettersSection";
 import { fetchGuestHouseLevels, fetchMyHouseLetterCount, type GuestLetter } from "@/lib/guest/store";
-import { MAX_GUEST_LEVEL, countForLevel, guestProgress, raisedGuestLevels, sameGuestLevels, type GuestLevels } from "@/lib/guest/levels";
+import { MAX_GUEST_LEVEL, countForLevel, guestLevel, guestProgress, raisedGuestLevels, sameGuestLevels, type GuestLevels } from "@/lib/guest/levels";
 import { GUEST_LOOK_LEVEL, UPPER_FLOOR_LIFT, isTwoStory } from "@/lib/guest/houseLooks";
 import { VillageListPanel } from "@/components/villages/VillageListPanel";
 import { dummyVillageRows } from "@/lib/dummy/villages";
@@ -591,15 +591,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const storyCaptureRef = useRef<StoryCaptureFn | null>(null);
   const shownGuestCount = Math.max(readsGuestCount ? (myHouseLetterCount ?? 0) : 0, countForLevel(myGuestLevel));
   const tagsWithProgress: NameTagData[] = useMemo(() => {
-    if (!locked) return nameTags;
+    // 내 집 단계 "Lv.n"은 언제나 이름표에 붙입니다 (12.4 사용자 요청, 영어 표기 그대로)
+    const lv = `Lv.${guestLevel(shownGuestCount)}`;
+    if (!locked) return nameTags.map((tag) => (tag.isMe ? { ...tag, progress: lv } : tag));
     const p = guestProgress(shownGuestCount);
     return nameTags.map((tag) => {
       if (!tag.isMe) return tag;
-      // 마지막 단계는 금색 이름표가 대신 보여 주므로 칩 없이, 눌러서 자랑하기만
-      if (p.next === null) return { ...tag, actionLabel: t.myHouseDoneLabel };
+      // 마지막 단계는 금색 이름표 + Lv만, 눌러서 자랑하기
+      if (p.next === null) return { ...tag, progress: lv, actionLabel: t.myHouseDoneLabel };
       return {
         ...tag,
-        progress: `💌 ${p.count}/${p.next}`,
+        progress: `${lv} · 💌 ${p.count}/${p.next}`,
         actionLabel: t.myHouseProgressLabel.replace("{n}", String(p.count)).replace("{next}", String(p.next)),
       };
     });

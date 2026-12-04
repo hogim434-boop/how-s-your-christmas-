@@ -103,16 +103,7 @@ export function NameTagLayer({ tags, onlineStore, onSelectMine }: NameTagLayerPr
               {/* 보이는 이름표: 자기 가운데를 기준으로 제자리에서 살짝 작아집니다 */}
               <span className={TAG_INNER + tagColor(tag) + " block transition-[scale] group-active:scale-95"}>
                 {content}
-                {tag.progress && (
-                  <span
-                    className={
-                      "ml-1.5 inline-block rounded-full px-1.5 text-[11px] font-semibold tabular-nums " +
-                      (tag.gold ? "bg-black/10" : "bg-white/20")
-                    }
-                  >
-                    {tag.progress}
-                  </span>
-                )}
+                <ProgressChip tag={tag} />
               </span>
             </button>
           );
@@ -127,10 +118,22 @@ export function NameTagLayer({ tags, onlineStore, onSelectMine }: NameTagLayerPr
             style={{ visibility: "hidden" }}
           >
             {content}
+            {/* 12.25 이후(버튼이 아닐 때)에도 내 집 "Lv.n"은 보여 줍니다 */}
+            <ProgressChip tag={tag} />
           </span>
         );
       })}
     </div>
+  );
+}
+
+/** 이름표 옆 작은 칩: 내 집 단계와 받은 편지 진행률 (예: "Lv.2 · 💌 5/7") */
+function ProgressChip({ tag }: { tag: NameTagData }) {
+  if (!tag.progress) return null;
+  return (
+    <span className={"ml-1.5 inline-block rounded-full px-1.5 text-[11px] font-semibold tabular-nums " + (tag.gold ? "bg-black/10" : "bg-white/20")}>
+      {tag.progress}
+    </span>
   );
 }
 
