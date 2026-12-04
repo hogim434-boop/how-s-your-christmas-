@@ -35,6 +35,7 @@ import {
   lineShareUrl,
   nativeShare,
 } from "@/lib/village/invite";
+import { recordInviteShare, type InviteShareKind } from "@/lib/village/inviteLog";
 import { UI_COLORS } from "@/lib/village/theme";
 
 /** 메신저 공식 색 (로그인 화면 버튼과 같은 색) */
@@ -59,9 +60,11 @@ interface InviteSharePanelProps {
   link: string;
   /** 초대 문구에 넣을 마을 이름 */
   villageName: string;
+  /** 버튼 기록에 쓰는 마을 id. 없으면(체험 마을 등) 기록하지 않습니다 */
+  villageId?: string;
 }
 
-export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
+export function InviteSharePanel({ link, villageName, villageId }: InviteSharePanelProps) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
   const showMore = useSyncExternalStore(subscribeNothing, canNativeShare, serverFalse);
@@ -73,12 +76,19 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
   // 밖으로 보내는 글이라, 화면용 보이지 않는 줄바꿈 글자(\u200B)가 없는 "원래 글자" 문구를 씁니다
   const message = getPlainMessages(locale).inviteMessage.replace("{name}", villageName);
 
+  // 어느 버튼을 눌렀는지 기록 (관리용 sign up log에서 봄). 기다리지 않으므로 "누른 그 순간" 동작을 막지 않습니다
+  function record(kind: InviteShareKind) {
+    if (villageId) recordInviteShare(villageId, kind);
+  }
+
   async function copyLink() {
+    record("copy");
     const ok = await copyText(link);
     setStatus(ok ? { text: t.inviteCopied, failed: false } : { text: t.inviteCopyFailed, failed: true });
   }
 
   function shareKakao() {
+    record("kakao");
     // ⚠️ 휴대폰은 "누른 그 순간"에만 다른 앱(카카오톡)을 열어 줍니다. 그래서 기다리는 일 없이 바로 부릅니다
     const sdk = readyKakaoSdk();
     if (sdk) {
@@ -122,6 +132,7 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
   }
 
   async function shareInstagram() {
+    record("instagram");
     // ⚠️ 앱 열기·공유 창·복사는 "누른 그 순간"에만 허락되므로, 기다리는 일 없이 바로 부릅니다
     if (!instagramAppFailed.current && isIOS(navigator.userAgent, navigator.maxTouchPoints)) {
       tryInstagramApp();
@@ -140,6 +151,7 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
   }
 
   async function shareMore() {
+    record("more");
     const ok = await nativeShare(message, link);
     setStatus(ok ? null : { text: t.inviteShareFailed, failed: true });
   }
@@ -157,7 +169,10 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
       href={lineShareUrl(message, link)}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => setStatus(null)}
+      onClick={() => {
+        record("line");
+        setStatus(null);
+      }}
       className={PRIMARY_BUTTON}
       style={LINE_STYLE}
     >

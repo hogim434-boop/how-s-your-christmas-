@@ -1764,7 +1764,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       <Overlay open={overlay?.kind === "invite"} onClose={closeOverlay} title={t.invite}>
         {overlay?.kind === "invite" && (
           <div style={{ color: UI_COLORS.navy }}>
-            <InviteSharePanel link={inviteLink} villageName={villageName} />
+            <InviteSharePanel link={inviteLink} villageName={villageName} villageId={village.isDemo ? undefined : village.id} />
           </div>
         )}
       </Overlay>
