@@ -11,7 +11,7 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { buildObstacles, type Circle } from "@/lib/village/collision";
 import type { HouseSlot } from "@/lib/village/layout";
-import { hashText } from "@/lib/village/liveProtocol";
+import { MAX_REMOTE_AVATARS, hashText } from "@/lib/village/liveProtocol";
 import { useRemoteIds, type RemoteStore } from "@/lib/village/remoteStore";
 import { ARRIVE_DISTANCE, createWalker, planRoute, stepWalker, type WalkerState } from "@/lib/village/walker";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
@@ -43,6 +43,15 @@ const MAX_ROUTE_PLANS_PER_FRAME = 2;
  *    멈춘 자리에서 이어 걷게 하면 한참 전의 걸음을 뒤늦게 보게 됩니다.
  */
 const SNAP_AFTER_PAUSE_MS = 1000;
+/**
+ * 밤: 발밑 둥근 그림자 (내 캐릭터와 같은 모양). 바닥에서 띄우는 높이와 한 변 길이
+ * ⚡ 12.4 성능: 예전에는 주민마다 그림자 판을 따로 그려 30명이면 그리기 명령이 30번 더 나갔습니다.
+ *    이제 모두의 그림자를 "한 번에 그리기(InstancedMesh)"로 묶어 1번에 그립니다. 보이는 모습은 같습니다.
+ */
+const FOOT_SHADOW_Y = 0.07;
+const FOOT_SHADOW_SIZE = 1.3;
+/** 한 번에 그릴 수 있는 그림자 수. 화면에 그리는 주민 상한(30) + 사진 촬영용 친구 등 여유분 */
+const FOOT_SHADOW_CAPACITY = MAX_REMOTE_AVATARS + 10;
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 type Avatar = {
@@ -71,6 +80,15 @@ export interface RemotePlayersProps {
 export function RemoteChibis({ store, slots, boundsRadius, heightAt, partsById, emoteStore }: RemotePlayersProps) {
   // 주민이 들어오거나 나갈 때만 바뀌는 id 목록
   const ids = useRemoteIds(store);
+  const night = useNight();
+  // 밤에만 쓰는 "모두의 발밑 그림자" 묶음 (낮에는 그리지 않아 null)
+  const shadows = useRef<THREE.InstancedMesh>(null);
+  // 그림자 판 모양: 바닥에 눕힌 정사각형 (처음 한 번만 만들고, 사라질 때 놓아 줍니다)
+  const shadowGeometry = useMemo(
+    () => new THREE.PlaneGeometry(FOOT_SHADOW_SIZE, FOOT_SHADOW_SIZE).rotateX(-Math.PI / 2),
+    [],
+  );
+  useEffect(() => () => shadowGeometry.dispose(), [shadowGeometry]);
   // 화면에 만들어 둔 주민 id. 접속 목록(ids)을 한 장면에 한 명씩 따라갑니다 (한꺼번에 만들면 멈칫하므로)
   const [shown, setShown] = useState(EMPTY_IDS);
   const obstacles = useMemo(() => buildObstacles(slots), [slots]);
@@ -88,7 +106,7 @@ export function RemoteChibis({ store, slots, boundsRadius, heightAt, partsById, 
     const now = performance.now();
     const resumed = lastFrameAt.current > 0 && now - lastFrameAt.current > SNAP_AFTER_PAUSE_MS;
     lastFrameAt.current = now;
-    updateAvatars(avatars.current, store, delta, obstacles, boundsRadius, heightAt, camera, size, resumed, emoteStore, now);
+    updateAvatars(avatars.current, store, delta, obstacles, boundsRadius, heightAt, camera, size, resumed, emoteStore, now, shadows.current);
     // 아직 만들지 않은 주민이 있으면 이번 장면에 한 명만 추가합니다. 나간 주민은 목록에서 지웁니다
     const next = ids.find((id) => !shown.has(id));
     if (next !== undefined || shown.size > ids.length) {
@@ -103,6 +121,19 @@ export function RemoteChibis({ store, slots, boundsRadius, heightAt, partsById, 
 
   return (
     <>
+      {/* 밤: 모든 주민의 발밑 둥근 그림자를 한 번에 그립니다. 자리는 매 장면 updateAvatars가 적습니다
+          💡 frustumCulled={false}: 주민들이 계속 움직여서, 처음 계산한 "묶음 둘레"로 화면 밖 판정을 하면 잘못 사라질 수 있습니다 */}
+      {night && (
+        <instancedMesh
+          ref={shadows}
+          args={[shadowGeometry, undefined, FOOT_SHADOW_CAPACITY]}
+          count={0}
+          renderOrder={2}
+          frustumCulled={false}
+        >
+          <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.55} depthWrite={false} />
+        </instancedMesh>
+      )}
       {ids.map((id) =>
         shown.has(id) ? (
           <RemoteAvatar
@@ -124,6 +155,7 @@ const FRUSTUM = new THREE.Frustum();
 const VIEW_MATRIX = new THREE.Matrix4();
 const VIEW_SPHERE = new THREE.Sphere();
 const TAG_POINT = new THREE.Vector3();
+const SHADOW_MATRIX = new THREE.Matrix4();
 
 /**
  * 한 장면만큼 모든 캐릭터를 움직입니다.
@@ -144,14 +176,21 @@ function updateAvatars(
   emoteStore: EmoteStore | undefined,
   /** 지금 시각(performance.now). 감정표현이 시작된 지 얼마나 지났는지 잴 때 씁니다 */
   now: number,
+  /** 밤의 발밑 그림자 묶음 (낮이면 null) */
+  shadows: THREE.InstancedMesh | null,
 ) {
-  if (avatars.size === 0) return;
+  if (avatars.size === 0) {
+    if (shadows) shadows.count = 0;
+    return;
+  }
   // 카메라에 보이는 범위(시야)를 구합니다. 다른 부품이 이번 장면에 카메라를 옮겼을 수 있어 먼저 맞춰 둡니다
   camera.updateMatrixWorld();
   VIEW_MATRIX.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   FRUSTUM.setFromProjectionMatrix(VIEW_MATRIX);
 
   let plansLeft = MAX_ROUTE_PLANS_PER_FRAME;
+  /** 이번 장면에 그림자를 적은 수 */
+  let shadowCount = 0;
   for (const [id, a] of avatars) {
     const entry = store.read(id);
     if (!entry) continue;
@@ -201,6 +240,16 @@ function updateAvatars(
       animateChibi(a.chibi, delta, a.walking, emote);
     }
 
+    // 밤: 발밑 그림자를 캐릭터 발밑(옮긴 뒤의 자리)에 둡니다 (둥근 그림이라 캐릭터가 보는 방향은 상관없습니다)
+    if (shadows && shadowCount < FOOT_SHADOW_CAPACITY) {
+      SHADOW_MATRIX.makeScale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE).setPosition(
+        w.x,
+        a.group.position.y + FOOT_SHADOW_Y * PLAYER_SCALE,
+        w.z,
+      );
+      shadows.setMatrixAt(shadowCount++, SHADOW_MATRIX);
+    }
+
     // 머리 위 이름표를 캐릭터를 옮긴 "뒤"에 맞춥니다 (먼저 하면 한 장면씩 늦게 따라옵니다)
     TAG_POINT.set(w.x, a.group.position.y + CHIBI_NAME_TAG_HEIGHT, w.z);
     placeRemoteNameTag(id, TAG_POINT, camera, size);
@@ -209,6 +258,10 @@ function updateAvatars(
       TAG_POINT.set(w.x, a.group.position.y + EMOTE_EFFECT_HEIGHT, w.z);
       placeEmoteEffect(emoteStore, id, TAG_POINT, camera, size);
     }
+  }
+  if (shadows) {
+    shadows.count = shadowCount;
+    shadows.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -252,13 +305,7 @@ function RemoteAvatar({ id, parts, store, heightAt, register }: RemoteAvatarProp
     // 💡 이름을 "player"로 두면 안 됩니다. 카메라·우체통 안내가 그 이름으로 "내 캐릭터"를 찾기 때문입니다
     <group ref={group} scale={PLAYER_SCALE} userData={NO_SHADOW_CAST}>
       <primitive object={chibi.mesh} />
-      {/* 밤: 발밑의 둥근 그림자 (내 캐릭터와 같은 방식) */}
-      {night && (
-        <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-          <planeGeometry args={[1.3, 1.3]} />
-          <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.55} depthWrite={false} />
-        </mesh>
-      )}
+      {/* 밤의 발밑 그림자는 위(RemoteChibis)에서 모두 한 번에 그립니다 */}
     </group>
   );
 }
