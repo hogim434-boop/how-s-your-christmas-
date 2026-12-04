@@ -51,6 +51,8 @@ export function HowToPlay({ open, onClose, kind = "friends" }: HowToPlayProps) {
 function HowToSteps({ onClose, kind }: { onClose: () => void; kind: "friends" | "couple" }) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
+  // 그림 언어: 영어 그림은 아직 찍지 않아서, 영어 화면에서는 일본어 그림을 씁니다 (12.4)
+  const imageLocale = locale === "en" ? "ja" : locale;
   // 지금 보고 있는 단계 (0부터 시작)
   const [step, setStep] = useState(0);
 
@@ -81,7 +83,7 @@ function HowToSteps({ onClose, kind }: { onClose: () => void; kind: "friends" | 
         {STEP_IMAGES[kind].map((name, i) => (
           <Image
             key={name}
-            src={`/howto/${name}-${locale}.jpg`}
+            src={`/howto/${name}-${imageLocale}.jpg`}
             alt={i === step ? steps[i].title : ""}
             aria-hidden={i !== step}
             width={960}
