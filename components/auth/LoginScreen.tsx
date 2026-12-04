@@ -12,6 +12,7 @@ import { DM_Serif_Display } from "next/font/google";
 import { MessageCircle } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { INSTAGRAM_URL } from "@/lib/links";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { KakaoLoginButton } from "./KakaoLoginButton";
@@ -195,6 +196,8 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         >
           <InstagramIcon className="size-[18px]" aria-hidden="true" />
         </a>
+        {/* 이용약관·개인정보처리방침 (12.4): 구석 글자처럼 작고 흐리게 */}
+        <LegalLinks style={delay(960)} className={`${RISE} -mt-2 text-white/55`} />
       </div>
 
     </div>
