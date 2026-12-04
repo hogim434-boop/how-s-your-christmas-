@@ -4,12 +4,12 @@
 // 11.26 사용자 요청: 화면 위에 흩어져 있던 버튼(편지함·꾸미기·초대)을 여기로 옮겼습니다.
 //   1) 맨 위: 자주 쓰는 기능 3개 (아이콘 타일). 트리 전체 보기는 화면 왼쪽 아래 버튼으로 따로 있습니다
 //   1-2) 마을 목록: 내가 들어간 다른 마을로 이동 (F017, Task 017)
-//   2) 가운데: 설정 (하늘 아침/밤, 언어, 마을 이름·닉네임 바꾸기)
+//   2) 가운데: 설정 (하늘 아침/밤, 언어, 마을 이름·닉네임 바꾸기, 정원(12.4: 친구 마을, "3 / 10명"))
 //   2-1) 약관·문의하기 (12.4): 다른 주소의 페이지로 넘어가고, 그 페이지의 뒤로 가기로 마을에 돌아옵니다
 //   3) 아래: 로그아웃(지금은 안내 메시지만), "앱 출시 coming soon" 안내, 공식 인스타그램 아이콘 (12.3: 로그인 화면처럼 작은 아이콘)
 // 겹쳐 뜨는 창 뼈대는 components/overlay/Overlay.tsx를 그대로 씁니다.
 
-import { ChevronRight, CircleHelp, CircleUserRound, FileText, Languages, Link2, LogOut, Mail, MapPinned, MessageCircle, Moon, PenLine, Shirt, Sun, SunMoon, type LucideIcon } from "lucide-react";
+import { ChevronRight, CircleHelp, CircleUserRound, FileText, Languages, Link2, LogOut, Mail, MapPinned, MessageCircle, Moon, PenLine, Shirt, Sun, SunMoon, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import Overlay from "@/components/overlay/Overlay";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -29,6 +29,9 @@ interface MenuSheetProps {
     nickname: string;
     /** 마을 이름 바꾸기 줄의 이름 (Task 032) */
     villageName: string;
+    /** 정원 줄의 이름과 오른쪽 값 (12.4, 예: "정원" · "3 / 10명") */
+    capacity?: string;
+    capacityValue?: string;
     invite: string;
     villages: string;
     skyMode: string;
@@ -51,6 +54,8 @@ interface MenuSheetProps {
   onOpenNickname?: () => void;
   /** 마을 이름 바꾸기 창 열기 (주민이면 누구나, Task 032). 없으면 줄을 숨깁니다 (연습용 마을) */
   onOpenVillageName?: () => void;
+  /** 정원 조절 창 열기 (12.4). 친구 마을이면 넘깁니다 (만든 사람이 아니면 창에서 숫자만 봄). 없으면 줄을 숨깁니다 */
+  onOpenCapacity?: () => void;
   /** 지금 하늘 (아침 / 밤) */
   sky: SkyMode;
   onSkyChange: (sky: SkyMode) => void;
@@ -89,6 +94,7 @@ export function MenuSheet({
   onOpenHowTo,
   onOpenNickname,
   onOpenVillageName,
+  onOpenCapacity,
   sky,
   onSkyChange,
   locale,
@@ -163,6 +169,24 @@ export function MenuSheet({
               >
                 <PenLine className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.villageName}</span>
+                <ChevronRight className="size-4 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
+              </button>
+            </>
+          )}
+          {onOpenCapacity && labels.capacity && (
+            <>
+              <span className="mx-4 h-px bg-[#e2e4ec]" aria-hidden="true" />
+              {/* 정원 (12.4): 오른쪽에 "모인 사람 / 정원"을 보여 주고, 누르면 정원 조절 창이 열립니다 */}
+              <button
+                type="button"
+                onClick={onOpenCapacity}
+                className="flex min-h-14 items-center gap-3 px-4 text-left transition active:bg-black/5"
+              >
+                <Users className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.capacity}</span>
+                <span className="shrink-0 text-sm font-semibold tabular-nums" style={{ color: UI_COLORS.muted }}>
+                  {labels.capacityValue}
+                </span>
                 <ChevronRight className="size-4 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
               </button>
             </>
