@@ -260,6 +260,21 @@ export type Messages = {
   villageRenamed: string;
   /** 다른 주민이 이름을 바꿨을 때 안내. {name} = 바꾼 사람, {village} = 새 마을 이름 */
   villageRenamedBy: string;
+  /** 마을 삭제 (12.4): 주민이면 누구나. 메뉴 줄 이름·창 제목·경고·설명({village}=마을 이름)·허락 확인·버튼·실패 */
+  villageDelete: string;
+  villageDeleteTitle: string;
+  villageDeleteWarning: string;
+  villageDeleteDesc: string;
+  villageDeleteAgree: string;
+  villageDeleteConfirm: string;
+  villageDeleteFailed: string;
+  /** 다른 마을을 지운 뒤 안내 */
+  villageDeleted: string;
+  /** 초대 화면 (12.4): 지금 어느 계정으로 들어가는지 ({provider}=LINE·카카오·Google) + 다른 계정으로 바꾸기 */
+  inviteSignedInAs: string;
+  inviteSwitchAccount: string;
+  /** 로그인 수단 이름 */
+  providerKakao: string;
   /** 편지를 저장하지 못했을 때 / 그 사람에게 이미 보낸 편지가 있을 때 */
   letterSaveFailed: string;
   /** 편지를 지우지 못했을 때 (네트워크 끊김 등) */
@@ -615,6 +630,17 @@ const messages = {
     nicknameSaved: "ニックネームを保存しました",
     villageRename: "村の名前",
     villageRenameTitle: "村の名前を変える",
+    villageDelete: "村を削除",
+    villageDeleteTitle: "村を削除しますか？",
+    villageDeleteWarning: "ほかの住民の許可はもらいましたか？",
+    villageDeleteDesc: "削除すると「{village}」の手紙・飾り・家が住民全員の画面から消え、元に戻せません。",
+    villageDeleteAgree: "はい、ほかの住民の許可をもらいました",
+    villageDeleteConfirm: "削除する",
+    villageDeleteFailed: "削除できませんでした。もう一度お試しください",
+    villageDeleted: "村を削除しました",
+    inviteSignedInAs: "{provider}アカウントで参加します",
+    inviteSwitchAccount: "別のアカウントで参加する",
+    providerKakao: "カカオ",
     villageRenameConfirm: "この名前にする",
     villageRenamed: "村の名前を変えました",
     villageRenamedBy: "{name}さんが村の名前を「{village}」に変えました",
@@ -955,6 +981,17 @@ const messages = {
     nicknameSaved: "닉네임을 저장했어요",
     villageRename: "마을 이름",
     villageRenameTitle: "마을 이름 바꾸기",
+    villageDelete: "마을 삭제",
+    villageDeleteTitle: "마을을 삭제할까요?",
+    villageDeleteWarning: "다른 주민들에게 허락을 받았나요?",
+    villageDeleteDesc: "삭제하면 「{village}」의 편지·장식·집이 모든 주민의 화면에서 사라지고, 되돌릴 수 없어요.",
+    villageDeleteAgree: "네, 다른 주민들에게 허락을 받았어요",
+    villageDeleteConfirm: "삭제하기",
+    villageDeleteFailed: "삭제하지 못했어요. 다시 시도해 주세요",
+    villageDeleted: "마을을 삭제했어요",
+    inviteSignedInAs: "{provider} 계정으로 들어가요",
+    inviteSwitchAccount: "다른 계정으로 들어가기",
+    providerKakao: "카카오",
     villageRenameConfirm: "이 이름으로 할게요",
     villageRenamed: "마을 이름을 바꿨어요",
     villageRenamedBy: "{name}님이 마을 이름을 바꿨어요: 「{village}」",
