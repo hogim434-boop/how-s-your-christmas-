@@ -38,6 +38,10 @@ export type Messages = {
   ddayLabel: string;
   /** 12.25 ~ 12.26에 D-day 자리에 보이는 글자 */
   merryChristmas: string;
+  /** 화면에 오류가 나서 다시 불러와야 할 때 보이는 창: 제목·다시 불러오기·뒤로 (app/global-error.tsx) */
+  errorPageTitle: string;
+  errorPageReload: string;
+  errorPageBack: string;
   /** D-day 숫자 아래 작은 글자 */
   untilChristmas: string;
   /** 화면 읽기 도구용: 진행률 */
@@ -520,6 +524,9 @@ const messages = {
     openLetterboxPrompt: "届いた手紙を見る",
     ddayLabel: "D-{n}",
     merryChristmas: "Merry Christmas",
+    errorPageTitle: "うまく表示できませんでした",
+    errorPageReload: "読み込み直す",
+    errorPageBack: "戻る",
     untilChristmas: "クリスマスまで",
     progressAria: "進行度",
     gaugeTitle: "ツリーの飾りつけ",
@@ -939,6 +946,9 @@ const messages = {
     openLetterboxPrompt: "편지함 보기",
     ddayLabel: "D-{n}",
     merryChristmas: "Merry Christmas",
+    errorPageTitle: "화면을 불러오지 못했어요",
+    errorPageReload: "다시 불러오기",
+    errorPageBack: "뒤로",
     untilChristmas: "크리스마스까지",
     progressAria: "진행률",
     gaugeTitle: "장식 모으기",
