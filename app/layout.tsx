@@ -8,6 +8,8 @@ import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 // X 광고 픽셀: X 광고를 보고 온 사람의 방문·마을 만들기를 X 광고 관리자에 알립니다 (운영 주소에서만)
 import { XPixel } from "@/components/analytics/XPixel";
+// 라인·카카오톡 안의 브라우저로 열리면 바깥 브라우저(Safari·Chrome)로 넘깁니다 (12.4)
+import { InAppEscape } from "@/components/InAppEscape";
 import "./globals.css";
 import { DEFAULT_LOCALE } from "@/i18n/messages";
 import { shareMetadata } from "@/i18n/shareMetadata";
@@ -74,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Analytics />
         <XPixel />
+        <InAppEscape />
       </body>
     </html>
   );

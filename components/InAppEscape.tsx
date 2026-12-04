@@ -1,0 +1,35 @@
+"use client";
+
+// 라인·카카오톡 안의 브라우저에서 우리 사이트가 열리면, 바로 바깥 브라우저(Safari·Chrome)로 넘겨 주는 부품입니다. (12.4)
+// 화면에는 아무것도 그리지 않고, 모든 페이지를 감싸는 app/layout.tsx에 한 번만 둡니다.
+//
+// 💡 왜? 앱 안의 브라우저는 Safari·Chrome과 로그인 기록(쿠키)을 따로 씁니다.
+//    그래서 로그인 도중 Safari로 넘어가면 초대 정보를 잃거나, 다른 계정·다른 마을로 들어가는 일이 생겼습니다.
+// 💡 넘기지 못한 경우(앱이 막는 등)에는 그대로 앱 안에서 보입니다. 초대 화면에는 "브라우저로 열기" 버튼도 있습니다.
+
+import { useEffect } from "react";
+import { detectInApp, externalBrowserUrl, shouldEscape } from "@/lib/browser/inApp";
+
+/** 이번 방문(탭)에서 이미 넘기기를 시도했는지 기억하는 이름. sessionStorage는 탭을 닫으면 사라집니다 */
+const TRIED_KEY = "hyc.inAppEscapeTried";
+
+export function InAppEscape() {
+  useEffect(() => {
+    const kind = detectInApp(navigator.userAgent);
+    if (!kind) return;
+
+    let tried = false;
+    try {
+      tried = sessionStorage.getItem(TRIED_KEY) === "1";
+      sessionStorage.setItem(TRIED_KEY, "1");
+    } catch {
+      // 저장소를 막아 둔 브라우저: 기억 없이 진행합니다 (라인은 주소 표시로 맴돌기를 막아 줌)
+    }
+    if (!shouldEscape(kind, window.location.href, tried)) return;
+
+    // replace: 방문 기록을 늘리지 않고 이동합니다 (뒤로 가기를 눌러도 다시 이 자리로 오지 않게)
+    window.location.replace(externalBrowserUrl(kind, window.location.href));
+  }, []);
+
+  return null;
+}
