@@ -58,8 +58,12 @@ export type Messages = {
   capacityMenuValue: string;
   /** 정원 조절 창의 질문 (숫자 위) */
   capacityTitle: string;
-  /** 트리 완성까지 필요한 편지 수 ({n}). 숫자를 바꾸면 바로 바뀝니다 */
+  /** 정보 카드: "트리 완성에 필요한 편지" 이름 (값은 capacityLettersValue). 숫자를 바꾸면 바로 바뀝니다 */
   capacityLetters: string;
+  /** 편지 수 값 ({n}) */
+  capacityLettersValue: string;
+  /** 사람 수 값 ({n}) */
+  capacityPeopleValue: string;
   /** 지금 모인 사람 수 ({n}) */
   capacityResidents: string;
   /** 정원이 무엇인지 한 줄 설명 */
@@ -463,12 +467,14 @@ const messages = {
     capacityMenu: "村の定員",
     capacityMenuValue: "{c}人中{n}人",
     capacityTitle: "何人で集まりますか？",
-    capacityLetters: "ツリー完成に必要な手紙：{n}通",
-    capacityResidents: "今いる人：{n}人",
+    capacityLetters: "ツリー完成に必要な手紙",
+    capacityLettersValue: "{n}通",
+    capacityPeopleValue: "{n}人",
+    capacityResidents: "今いる人",
     capacityExplain: "定員の全員がおたがいに1通ずつ手紙を送ると、ツリーが完成します",
     capacityWhenDown: "ツリーが早く完成します",
     capacityWhenUp: "完成が遠くなり、飾りが少し外れることがあります",
-    capacityMinHint: "{n}人より少なくはできません",
+    capacityMinHint: "{n}〜30人から選べます",
     capacityCreatorOnly: "定員は村を作った人だけが変えられます",
     capacitySave: "保存する",
     capacityNextInvite: "次へ：友達を招待する",
@@ -832,12 +838,14 @@ const messages = {
     capacityMenu: "마을 정원",
     capacityMenuValue: "{c}명 중 {n}명",
     capacityTitle: "몇 명이 함께하나요?",
-    capacityLetters: "트리 완성까지 필요한 편지: {n}통",
-    capacityResidents: "지금 들어온 사람: {n}명",
+    capacityLetters: "트리 완성에 필요한 편지",
+    capacityLettersValue: "{n}통",
+    capacityPeopleValue: "{n}명",
+    capacityResidents: "지금 들어온 사람",
     capacityExplain: "정원 모두가 서로에게 편지를 한 통씩 보내면 트리가 완성돼요",
     capacityWhenDown: "트리가 더 빨리 완성돼요",
     capacityWhenUp: "완성이 멀어지고, 달린 장식이 조금 빠질 수 있어요",
-    capacityMinHint: "{n}명보다 적게는 정할 수 없어요",
+    capacityMinHint: "{n}~30명 중에서 고를 수 있어요",
     capacityCreatorOnly: "정원은 마을을 만든 사람만 바꿀 수 있어요",
     capacitySave: "저장하기",
     capacityNextInvite: "다음: 친구 초대하기",

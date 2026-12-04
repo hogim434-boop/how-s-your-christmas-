@@ -40,6 +40,10 @@ interface CapacityEditorProps {
     title: string;
     /** 필요한 편지 수 ({n}) */
     letters: string;
+    /** 편지 수 값 ({n}, 예: "30통") */
+    lettersValue: string;
+    /** 사람 수 값 ({n}, 예: "6명") */
+    peopleValue: string;
     unit: string;
     minus: string;
     plus: string;
@@ -137,6 +141,13 @@ export function CapacityEditor({
         )}
       </div>
 
+      {/* 고를 수 있는 범위: 숫자 바로 아래에 작게 (만든 사람만) */}
+      {canEdit && !next && (
+        <p className="-mt-1 text-xs" style={{ color: UI_COLORS.muted }}>
+          {labels.minHint.replace("{n}", String(range.min))}
+        </p>
+      )}
+
       {/* 첫 초대 모드에서는 여기까지만: 짧은 안심 문구 + 다음 버튼 */}
       {canEdit && next ? (
         <>
@@ -157,25 +168,35 @@ export function CapacityEditor({
         </>
       ) : (
         <>
-          {/* 고른 정원으로 트리를 완성하려면 편지가 몇 통 필요한지 (정원 × (정원 - 1), lib/decor/progress.ts) */}
-          <p
-            className="rounded-xl px-3 py-1.5 text-sm font-bold"
+          {/* 정보 카드: 이름은 왼쪽, 숫자는 오른쪽 (12.4 사용자 요청 "가독성") */}
+          <dl
+            className="mt-1 flex w-full flex-col gap-2.5 rounded-2xl px-4 py-3.5 text-left"
             style={{ backgroundColor: UI_COLORS.surface }}
           >
-            {labels.letters.replace(
-              "{n}",
-              String(requiredCount("friends", residentCount, value)),
-            )}
-          </p>
-          <p
-            className="text-sm font-semibold"
-            style={{ color: UI_COLORS.muted }}
-          >
-            {labels.residents.replace("{n}", String(residentCount))}
-          </p>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-sm" style={{ color: UI_COLORS.muted }}>
+                {labels.residents}
+              </dt>
+              <dd className="text-sm font-bold tabular-nums">
+                {labels.peopleValue.replace("{n}", String(residentCount))}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-sm" style={{ color: UI_COLORS.muted }}>
+                {labels.letters}
+              </dt>
+              {/* 고른 정원으로 트리를 완성하려면 편지가 몇 통 필요한지 (정원 × (정원 - 1), lib/decor/progress.ts) */}
+              <dd className="text-lg font-black tabular-nums">
+                {labels.lettersValue.replace(
+                  "{n}",
+                  String(requiredCount("friends", residentCount, value)),
+                )}
+              </dd>
+            </div>
+          </dl>
           {/* 💡 break-keep: 한국어는 낱말 중간에서 줄이 바뀌지 않게 (일본어는 띄어쓰기가 없어 한국어 화면에만) */}
           <p
-            className="text-pretty text-xs leading-relaxed [&:lang(ko)]:break-keep"
+            className="w-full text-pretty text-left text-xs leading-relaxed [&:lang(ko)]:break-keep"
             style={{ color: UI_COLORS.muted }}
           >
             {labels.explain}
@@ -183,43 +204,36 @@ export function CapacityEditor({
 
           {canEdit ? (
             <>
-              {/* 바꾸면 진행률이 어떻게 되는지 미리 알려 줍니다. 더 못 내리는 곳에 닿으면 그 이유를 알려 줍니다 */}
-              <p
-                className="flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold"
-                style={{
-                  backgroundColor:
-                    change === "same"
-                      ? "transparent"
-                      : change === "down"
-                        ? "#3f9d6314"
-                        : `${UI_COLORS.accent}14`,
-                  color:
-                    change === "down"
-                      ? "#2f7d4c"
-                      : change === "up"
-                        ? UI_COLORS.accent
-                        : UI_COLORS.muted,
-                }}
-              >
-                {change === "down" && (
-                  <TrendingUp className="size-4 shrink-0" aria-hidden="true" />
+              {/* 바꿨을 때만: 트리가 어떻게 되는지 미리 알려 줍니다 (자리는 늘 비워 두어 버튼이 들썩이지 않게) */}
+              <div className="flex min-h-9 items-center">
+                {change !== "same" && (
+                  <p
+                    className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
+                    style={{
+                      backgroundColor:
+                        change === "down"
+                          ? "#3f9d6314"
+                          : `${UI_COLORS.accent}14`,
+                      color: change === "down" ? "#2f7d4c" : UI_COLORS.accent,
+                    }}
+                  >
+                    {change === "down" ? (
+                      <TrendingUp
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <TrendingDown
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="text-pretty [&:lang(ko)]:break-keep">
+                      {change === "down" ? labels.whenDown : labels.whenUp}
+                    </span>
+                  </p>
                 )}
-                {change === "up" && (
-                  <TrendingDown
-                    className="size-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="text-pretty [&:lang(ko)]:break-keep">
-                  {change === "down"
-                    ? labels.whenDown
-                    : change === "up"
-                      ? labels.whenUp
-                      : value <= range.min
-                        ? labels.minHint.replace("{n}", String(range.min))
-                        : ""}
-                </span>
-              </p>
+              </div>
               {/* 메뉴에서 열었을 때: 숫자를 바꿔야 누를 수 있습니다 */}
               <button
                 type="button"

@@ -1540,6 +1540,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
             labels={{
               title: t.capacityTitle,
               letters: t.capacityLetters,
+              lettersValue: t.capacityLettersValue,
+              peopleValue: t.capacityPeopleValue,
               unit: t.villageCapacityUnit,
               minus: t.villageCapacityMinus,
               plus: t.villageCapacityPlus,
