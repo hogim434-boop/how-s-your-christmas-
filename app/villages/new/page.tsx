@@ -1,5 +1,5 @@
 // 마을 만들기 화면입니다. 주소: /villages/new
-// (로드맵 Task 005·008. "만들기"를 누르면 마을이 데이터베이스에 저장됩니다 → components/villages/CreateVillageForm.tsx)
+// (로드맵 Task 005·008. 12.4부터 종류 카드를 한 번 누르면 바로 마을이 생깁니다 → components/villages/CreateVillageForm.tsx)
 //
 // 로그인한 사람만 볼 수 있습니다. 로그인하지 않았으면 문지기(proxy.ts)가 로그인 화면으로 보냅니다. (Task 007)
 // 💡 저장할 때는 데이터베이스 함수(create_village)가 로그인 여부를 한 번 더 확인합니다.
@@ -25,7 +25,7 @@ async function NoticeContent({ searchParams }: Pick<PageProps<"/villages/new">, 
   );
 }
 
-// 만들기 양식. 닉네임 입력칸에 로그인 닉네임을 미리 채워 두려고 내 이름을 읽습니다.
+// 만들기 카드. 자동 마을 이름(「○○さんの村」)과 닉네임에 로그인 이름을 쓰려고 내 이름을 읽습니다.
 // (쿠키를 읽는 "요청마다 달라지는 값"이라 이 부분도 <Suspense> 안에 둡니다)
 async function FormContent() {
   const userId = await getCurrentUserId();

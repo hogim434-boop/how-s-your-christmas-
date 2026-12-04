@@ -340,6 +340,17 @@ export type Messages = {
   inviteEnter: string;
   /** 마을 만들기 화면 (F011·F012) */
   createVillageTitle: string;
+  /** 마을 만들기 카드 화면 (12.4): 위쪽 질문 */
+  createVillageQuestion: string;
+  /** 카드 이름: 친구와 / 연인과 */
+  kindFriendsCard: string;
+  kindCoupleCard: string;
+  /** 카드 아래 안심 문구: 이름·닉네임은 나중에 바꿀 수 있음 */
+  createVillageLaterHint: string;
+  /** 자동 마을 이름 ({name} = 닉네임) */
+  autoVillageName: string;
+  /** 닉네임이 없을 때의 마을 이름 */
+  autoVillageNameFallback: string;
   villageNameLabel: string;
   villageNamePlaceholder: string;
   villageNameTooLong: string;
@@ -722,12 +733,18 @@ const messages = {
     inviteLandingTitle: "村への招待が届きました",
     inviteEnter: "この村に参加する",
     createVillageTitle: "村を作る",
+    createVillageQuestion: "誰と村を作りますか？",
+    kindFriendsCard: "友達と",
+    kindCoupleCard: "恋人と",
+    createVillageLaterHint: "村の名前やニックネームは、あとからメニューで変えられます",
+    autoVillageName: "{name}さんの村",
+    autoVillageNameFallback: "みんなの村",
     villageNameLabel: "村の名前",
     villageNamePlaceholder: "例：大学の同期",
     villageNameTooLong: "{max}文字以内で入力してください",
     villageKindLabel: "村の種類",
     kindFriends: "友達の村",
-    kindFriendsDesc: "定員を決めて、皆で手紙を送り合います",
+    kindFriendsDesc: "みんなで手紙を送り合って、ツリーを飾ります",
     kindCouple: "カップルの村",
     kindCoupleDesc: "ふたりだけの村です。質問と手紙でツリーを飾ります",
     villageCapacityLabel: "定員",
@@ -1093,12 +1110,18 @@ const messages = {
     inviteLandingTitle: "마을 초대장이 도착했어요",
     inviteEnter: "이 마을에 들어가기",
     createVillageTitle: "마을 만들기",
+    createVillageQuestion: "누구와 마을을 만들까요?",
+    kindFriendsCard: "친구와",
+    kindCoupleCard: "연인과",
+    createVillageLaterHint: "마을 이름과 닉네임은 나중에 메뉴에서 바꿀 수 있어요",
+    autoVillageName: "{name}의 마을",
+    autoVillageNameFallback: "우리 마을",
     villageNameLabel: "마을 이름",
     villageNamePlaceholder: "예: 대학 동기 모임",
     villageNameTooLong: "{max}자 이내로 입력해 주세요",
     villageKindLabel: "마을 종류",
     kindFriends: "친구 마을",
-    kindFriendsDesc: "정원을 정하고 서로 편지를 주고받아요",
+    kindFriendsDesc: "다 같이 편지를 주고받으며 트리를 꾸며요",
     kindCouple: "커플 마을",
     kindCoupleDesc: "둘만의 마을. 질문과 편지로 트리를 꾸며요",
     villageCapacityLabel: "정원",
