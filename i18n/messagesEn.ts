@@ -435,7 +435,7 @@ export const en = {
   storyDemo: "Practice villages don't create real links",
   storyImageHeadline: "Christmas letters",
   storyImageSub: "No login needed. Takes about a minute",
-  storyImageSticker: "Link sticker here",
+  storyImageSticker: "Tap to write a letter",
   guestLettersTitle: "Letters from outside the village",
   guestLettersCount: "{n} letter|{n} letters",
   guestLettersNext: "{n} more to level up",

@@ -36,7 +36,10 @@ const SHOT = {
 } as const;
 
 /** 찍기 전에 기다리는 장면 수 (내 집이 0단계 모습으로 다시 그려지는 시간) */
-const WAIT_FRAMES = 4;
+const WAIT_FRAMES = 6;
+
+/** 스토리 이미지 크기(1080×1920)만큼 선명하게 찍으려고, 찍는 동안만 올리는 해상도 배율의 최대값 (휴대폰 메모리 보호) */
+const MAX_CAPTURE_DPR = 3;
 
 /** 스토리 비율 (가로 ÷ 세로) */
 const STORY_ASPECT = 9 / 16;
@@ -80,6 +83,23 @@ export function StoryCapture({ captureRef, slot, onActiveChange, manualRender }:
   useEffect(() => {
     onActiveChange(job !== null);
   }, [job, onActiveChange]);
+
+  // 🖼️ 화질 (12.4 "스토리 배경 화질이 너무 별로" → 고침):
+  //    평소 화면은 해상도 배율이 최대 2배라, 9:16으로 잘라 1080×1920으로 키우면 흐려집니다.
+  //    찍는 몇 장면 동안만 배율을 "잘라 낸 부분이 1080×1920 이상"이 되도록 올렸다가 되돌립니다 (최대 3배).
+  const setDpr = useThree((s) => s.setDpr);
+  const size = useThree((s) => s.size);
+  const normalDpr = useThree((s) => s.viewport.initialDpr);
+  useEffect(() => {
+    if (!job) return;
+    // 잘라 낼 9:16 부분의 화면 크기(CSS 픽셀)
+    const cropW = size.width / size.height > STORY_ASPECT ? size.height * STORY_ASPECT : size.width;
+    const need = Math.min(MAX_CAPTURE_DPR, Math.max(normalDpr, 1080 / cropW));
+    if (need > normalDpr) setDpr(need);
+    return () => {
+      if (need > normalDpr) setDpr(normalDpr);
+    };
+  }, [job, size.width, size.height, normalDpr, setDpr]);
 
   if (!job || !slot) return null;
   return (

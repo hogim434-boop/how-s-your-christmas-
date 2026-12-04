@@ -47,11 +47,6 @@ function fillWrapped(ctx: CanvasRenderingContext2D, text: string, x: number, y: 
   return y + lines.length * lineHeight;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
-
 /** 이미지 색 (밤 마을 화면과 어울리는 남색 + 크림색 글자 + 금색 서비스 이름) */
 const STORY = {
   night: "#0d1330",
@@ -142,22 +137,31 @@ export async function buildStoryImage(
   ctx.shadowBlur = 0;
   ctx.shadowColor = "transparent";
 
-  // ④ 링크 스티커 자리 (반투명 점선 알약 모양)
-  const box = { w: 620, h: 132 };
-  const bx = (W - box.w) / 2;
-  const by = H - 400;
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  roundRect(ctx, bx, by, box.w, box.h, box.h / 2);
-  ctx.fill();
-  ctx.setLineDash([16, 12]);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "rgba(255,255,255,0.75)";
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // ④ "여기를 눌러요" 화살표 (12.4 사용자 요청: 점선 상자는 실제 링크 스티커 크기와 안 맞아서 없애고 화살표만)
+  //    보는 사람에게 "아래 링크를 눌러 편지 쓰기"를 알려 주고, 올리는 사람은 화살표 아래에 링크 스티커를 놓으면 됩니다
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `700 40px ${fontFamily}`;
-  ctx.fillText(text.sticker, W / 2, by + box.h / 2);
+  ctx.fillStyle = STORY.cream;
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 18;
+  ctx.font = `700 44px ${fontFamily}`;
+  ctx.fillText(text.sticker, W / 2, H - 480);
+  // 둥근 끝의 아래 화살표 (몸통 + 꺾쇠 머리)
+  const ax = W / 2;
+  const top0 = H - 425;
+  const tip = H - 315;
+  ctx.strokeStyle = STORY.cream;
+  ctx.lineWidth = 14;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(ax, top0);
+  ctx.lineTo(ax, tip);
+  ctx.moveTo(ax - 44, tip - 44);
+  ctx.lineTo(ax, tip);
+  ctx.lineTo(ax + 44, tip - 44);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = "transparent";
 
   // ⑤ 서비스 이름
   ctx.fillStyle = STORY.gold;
