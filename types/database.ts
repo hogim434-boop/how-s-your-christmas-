@@ -25,6 +25,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      contact_messages: {
+        Row: {
+          category: string
+          client_hash: string
+          created_at: string
+          id: string
+          locale: string
+          message: string
+          reply_email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          category: string
+          client_hash: string
+          created_at?: string
+          id?: string
+          locale?: string
+          message: string
+          reply_email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          category?: string
+          client_hash?: string
+          created_at?: string
+          id?: string
+          locale?: string
+          message?: string
+          reply_email?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       couple_answers: {
         Row: {
           author_id: string
@@ -63,6 +104,54 @@ export type Database = {
           },
           {
             foreignKeyName: "couple_answers_village_id_fkey"
+            columns: ["village_id"]
+            isOneToOne: false
+            referencedRelation: "villages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guest_letters: {
+        Row: {
+          client_hash: string
+          content: string
+          created_at: string
+          id: string
+          paper: string
+          recipient_id: string
+          sender_name: string
+          village_id: string
+        }
+        Insert: {
+          client_hash: string
+          content: string
+          created_at?: string
+          id?: string
+          paper?: string
+          recipient_id: string
+          sender_name: string
+          village_id: string
+        }
+        Update: {
+          client_hash?: string
+          content?: string
+          created_at?: string
+          id?: string
+          paper?: string
+          recipient_id?: string
+          sender_name?: string
+          village_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guest_letters_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guest_letters_village_id_fkey"
             columns: ["village_id"]
             isOneToOne: false
             referencedRelation: "villages"
@@ -218,6 +307,78 @@ export type Database = {
           },
         ]
       }
+      story_links: {
+        Row: {
+          code: string
+          created_at: string
+          user_id: string
+          village_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          user_id: string
+          village_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          user_id?: string
+          village_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_links_village_id_fkey"
+            columns: ["village_id"]
+            isOneToOne: false
+            referencedRelation: "villages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_share_events: {
+        Row: {
+          created_at: string
+          id: string
+          user_id: string
+          village_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          user_id: string
+          village_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          user_id?: string
+          village_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_share_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_share_events_village_id_fkey"
+            columns: ["village_id"]
+            isOneToOne: false
+            referencedRelation: "villages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_secrets: {
         Row: {
           kakao_message_token: string | null
@@ -366,9 +527,28 @@ export type Database = {
         }
       }
       delete_letter: { Args: { p_letter: string }; Returns: undefined }
+      guest_house_levels: {
+        Args: { p_village: string }
+        Returns: {
+          level: number
+          user_id: string
+        }[]
+      }
       join_village: { Args: { p_code: string }; Returns: string }
       letter_unlock_time: { Args: never; Returns: string }
       mark_letter_opened: { Args: { p_letter: string }; Returns: undefined }
+      my_guest_letters: {
+        Args: { p_village: string }
+        Returns: {
+          content: string
+          created_at: string
+          id: string
+          paper: string
+          sender_name: string
+        }[]
+      }
+      my_house_letter_count: { Args: { p_village: string }; Returns: number }
+      my_story_code: { Args: { p_village: string }; Returns: string }
       my_villages: {
         Args: never
         Returns: {
@@ -382,6 +562,27 @@ export type Database = {
           resident_count: number
         }[]
       }
+      send_guest_letter: {
+        Args: {
+          p_client_hash: string
+          p_code: string
+          p_content: string
+          p_paper: string
+          p_sender_name: string
+        }
+        Returns: number
+      }
+      submit_contact_message: {
+        Args: {
+          p_category: string
+          p_client_hash: string
+          p_locale: string
+          p_message: string
+          p_reply_email: string | null
+          p_user_id: string | null
+        }
+        Returns: string
+      }
       set_ornament_design: {
         Args: { p_color: string; p_kind: string; p_pick2: number; p_pick3: number; p_pick4: number; p_slot: number; p_village: string }
         Returns: undefined
@@ -391,6 +592,15 @@ export type Database = {
         Returns: {
           created_at: string
           id: string
+        }[]
+      }
+      story_target: {
+        Args: { p_code: string }
+        Returns: {
+          closed: boolean
+          kind: string
+          level: number
+          recipient_name: string
         }[]
       }
       village_name_by_invite: {
@@ -411,6 +621,7 @@ export type Database = {
           slot: number
         }[]
       }
+      record_story_share: { Args: { p_village: string }; Returns: undefined }
       delete_village: { Args: { p_village: string }; Returns: undefined }
       rename_village: {
         Args: { p_name: string; p_village: string }
