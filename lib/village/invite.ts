@@ -6,11 +6,17 @@ import type { Locale } from "@/i18n/messages";
 /**
  * 초대 링크 주소를 만듭니다.
  * 언어를 주면 주소 끝에 ?lang=언어 를 붙여서, 링크 미리보기와 받는 사람의 첫 화면이 그 언어로 나오게 합니다.
- * 예: inviteUrl("https://example.com", "abc", "ko") → "https://example.com/invite/abc?lang=ko"
+ * 주소 끝에는 항상 openExternalBrowser=1 을 붙입니다 (12.4).
+ *  💡 라인 채팅에서 이 링크를 누르면 라인 안의 브라우저가 아니라 Safari·Chrome 같은 기본 브라우저로 열립니다 (라인 공식 기능).
+ *     라인 안의 브라우저는 로그인 기록을 따로 써서, 로그인 도중 Safari로 넘어가며 초대 정보를 잃는 일이 있었습니다.
+ *     라인이 아닌 곳(카카오톡·문자 등)에서는 아무 의미 없는 값이라 무시됩니다.
+ * 예: inviteUrl("https://example.com", "abc", "ko") → "https://example.com/invite/abc?lang=ko&openExternalBrowser=1"
  */
 export function inviteUrl(origin: string, code: string, locale?: Locale): string {
-  const base = `${origin}/invite/${encodeURIComponent(code)}`;
-  return locale ? `${base}?lang=${locale}` : base;
+  const params = new URLSearchParams();
+  if (locale) params.set("lang", locale);
+  params.set("openExternalBrowser", "1");
+  return `${origin}/invite/${encodeURIComponent(code)}?${params.toString()}`;
 }
 
 /**
