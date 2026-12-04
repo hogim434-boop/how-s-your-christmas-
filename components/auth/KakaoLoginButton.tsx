@@ -16,28 +16,14 @@
 // ⚠️ NEXT_PUBLIC_KAKAO_JS_KEY 가 없으면 스크립트를 아예 싣지 않고 예전 방식으로만 동작합니다.
 
 import { useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import Script from "next/script";
+import { KakaoSdkScript } from "@/components/kakao/KakaoSdkScript";
+import { KAKAO_JS_KEY as JS_KEY, readyKakaoSdk } from "@/lib/kakao/sdk";
 
-/** 카카오 JavaScript 키. 브라우저에서 쓰라고 만든 공개 값입니다 (등록한 사이트 주소에서만 동작) */
-const JS_KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY;
-/** 카카오 스크립트 주소와 "내용이 바뀌지 않았는지" 확인하는 값(integrity). 버전을 올릴 때 둘을 함께 바꿉니다 */
-const SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.8.3/kakao.min.js";
-const SDK_INTEGRITY = "sha384-oroumrnFVE0xtgqyDZJARgERibXg2C28380uaUZz2kHDS5CR7tu20eGiOU6GkTpy";
+// 카카오 키·스크립트 주소는 초대 공유 버튼과 함께 쓰려고 lib/kakao/sdk.ts 로 옮겼습니다 (12.4)
 /** 준비한 값을 새로 받는 간격. 서버가 값을 10분 동안만 인정하므로(LINE_STATE_MAX_AGE) 그보다 자주 받습니다 */
 const REFRESH_MS = 4 * 60 * 1000;
 /** 받아 둔 값을 믿고 쓰는 시간. 서버 쿠키 수명(10분)보다 조금 짧게 잡습니다 */
 const STATE_TTL_MS = 8 * 60 * 1000;
-
-/** 카카오 스크립트가 window에 올려 주는 것 중 우리가 쓰는 부분 */
-type KakaoSdk = {
-  init: (key: string) => void;
-  isInitialized: () => boolean;
-  Auth: { authorize: (options: { redirectUri: string; state: string; scope: string }) => void };
-};
-
-function kakaoSdk(): KakaoSdk | undefined {
-  return (window as unknown as { Kakao?: KakaoSdk }).Kakao;
-}
 
 interface KakaoLoginButtonProps {
   /** 주소 뒤에 붙일 값 (?next=...&invite=...). 없으면 빈 글자 */
@@ -95,10 +81,10 @@ export function KakaoLoginButton({ query, className, style, children }: KakaoLog
   }, [query]);
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    const sdk = JS_KEY ? kakaoSdk() : undefined;
+    const sdk = readyKakaoSdk();
     const ready = prepared.current;
     // 스크립트나 준비한 값이 없으면 아무것도 하지 않습니다 → 링크가 예비 길로 이동합니다
-    if (!sdk || !ready || !sdk.isInitialized()) return;
+    if (!sdk || !ready) return;
     // 받은 지 오래된 값은 서버 쿠키가 곧 사라지므로 쓰지 않습니다 → 예비 길이 새 값으로 시작합니다
     if (Date.now() - ready.at > STATE_TTL_MS) return;
     try {
@@ -116,18 +102,7 @@ export function KakaoLoginButton({ query, className, style, children }: KakaoLog
 
   return (
     <>
-      {JS_KEY && (
-        <Script
-          src={SDK_URL}
-          integrity={SDK_INTEGRITY}
-          crossOrigin="anonymous"
-          // onReady: 스크립트가 준비될 때마다 불립니다. 이미 초기화했으면 다시 하지 않습니다
-          onReady={() => {
-            const sdk = kakaoSdk();
-            if (sdk && !sdk.isInitialized()) sdk.init(JS_KEY);
-          }}
-        />
-      )}
+      <KakaoSdkScript />
       {/* 일반 <a> 태그를 씁니다. Next.js의 <Link>는 주소를 미리 불러오는데, 이 주소는 불러오는 순간 로그인이 시작되기 때문입니다 */}
       <a href={href} onClick={handleClick} className={className} style={style}>
         {children}
