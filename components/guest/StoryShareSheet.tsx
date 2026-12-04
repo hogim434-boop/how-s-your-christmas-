@@ -52,9 +52,9 @@ type Ready = { code: string; file: File; previewUrl: string };
  * 💡 messages.ts에 새 이름을 넣으면 다른 작업 중인 영어 문구 파일(messagesEn.ts)의 모양 검사가 깨져서 여기에 둡니다
  */
 const PROGRESS_TEXT: Record<Locale, { received: string; next: string; done: string; village: string; partner: string; story: string; sub: string; unit: string }> = {
-  ja: { received: "届いた手紙", next: "あと{n}通で次の飾り", done: "飾りがすべてそろいました", village: "村から", partner: "恋人から", story: "村の外から", sub: "ストーリーにリンクを貼るだけでOK", unit: "{n}通" },
-  ko: { received: "받은 편지", next: "{n}통 더 받으면 다음 꾸미기", done: "모든 꾸미기를 받았어요", village: "마을 편지", partner: "연인 편지", story: "마을 밖", sub: "스토리에 링크 하나만 올리면 돼요", unit: "{n}통" },
-  en: { received: "Letters received", next: "{n} more to the next upgrade", done: "Your house is fully upgraded", village: "Village", partner: "Partner", story: "Outside", sub: "Just add your link to your Story", unit: "{n}" },
+  ja: { received: "届いた手紙", next: "次のレベルまで あと{n}通", done: "飾りがすべてそろいました", village: "村から", partner: "恋人から", story: "村の外から", sub: "ストーリーにリンクを貼るだけでOK", unit: "{n}通" },
+  ko: { received: "받은 편지", next: "다음 레벨까지 {n}통", done: "모든 꾸미기를 받았어요", village: "마을 편지", partner: "연인 편지", story: "마을 밖", sub: "스토리에 링크 하나만 올리면 돼요", unit: "{n}통" },
+  en: { received: "Letters received", next: "{n} more to the next level", done: "Your house is fully upgraded", village: "Village", partner: "Partner", story: "Outside", sub: "Just add your link to your Story", unit: "{n}" },
 };
 
 /** 진행률 막대 색: 마을(또는 연인) 편지 = 남색, 스토리(마을 밖) 편지 = 인스타 느낌의 분홍→주황 */
