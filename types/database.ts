@@ -411,6 +411,7 @@ export type Database = {
           slot: number
         }[]
       }
+      delete_village: { Args: { p_village: string }; Returns: undefined }
       rename_village: {
         Args: { p_name: string; p_village: string }
         Returns: string
