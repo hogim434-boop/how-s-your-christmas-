@@ -82,9 +82,9 @@ function readKit(scene: THREE.Object3D) {
 // 💡 모델의 살색은 그대로 두고, 마을에서 캐릭터를 만들 때 살 조각(머리·목·손·다리)의 색에만 아래 값을 곱합니다.
 //    머리는 얼굴 그림 × 칠한 색으로 그려지므로, 칠한 색에 곱하면 얼굴과 뒤통수가 똑같이 진해집니다.
 /** 모델에 적힌 살색 (scripts/blender/make_chibi.py의 SKIN) */
-const MODEL_SKIN = "#fde0cb";
+export const MODEL_SKIN = "#fde0cb";
 /** 마을에서 살색에 곱하는 값 (#fde0cb가 #f5c4a1처럼 보이게 하는 비율) */
-const VILLAGE_SKIN = new THREE.Color(0.93, 0.74, 0.6);
+export const VILLAGE_SKIN = new THREE.Color(0.93, 0.74, 0.6);
 
 const TINT = new THREE.Color();
 
