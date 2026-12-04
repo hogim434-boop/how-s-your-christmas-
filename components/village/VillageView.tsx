@@ -102,7 +102,7 @@ import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import { countText, getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
 import { loadCapacityAsked, loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
-import { nextSeen, revisitBanner } from "@/lib/village/revisit";
+import { nextSeen, revisitBanner, type RevisitBanner as RevisitBannerData } from "@/lib/village/revisit";
 import { fetchDesigns, saveDesign } from "@/lib/decor/ornamentStore";
 import { ORNAMENT_LEVELS, sameDesigns, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
 
@@ -173,6 +173,17 @@ type OverlayState =
   // editStep: 편지함에서 내 답 [고치기]로 열면 그 질문 한 장만 (12.4)
   | { kind: "couple"; editStep?: number }
   | { kind: "coupleResults" };
+
+/**
+ * 내 집 레벨 업 알림 문구 (12.4 사용자 요청: 집이 업그레이드돼도 알림이 없음)
+ *  - away: 없는 동안 올랐을 때 다시 들어오면 위쪽 배너
+ *  - live: 마을을 보고 있는 동안 올랐을 때 위쪽 배너 (+ 가운데 작은 폭죽 "Lv.n!")
+ */
+const HOUSE_UP_TEXT: Record<Locale, { away: string; live: string }> = {
+  ja: { away: "留守の間に、家がレベルアップしました", live: "手紙が届いて、家がレベルアップ！" },
+  ko: { away: "없는 동안 내 집이 레벨 업했어요", live: "편지가 와서 내 집이 레벨 업했어요" },
+  en: { away: "Your house leveled up while you were away", live: "New letter! Your house leveled up" },
+};
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk }: VillageViewProps) {
   // 개발용 홍보 영상 촬영 모드 (?shoot=C13&lang=ko). 연습용 마을에서만 켜지고, 클립표(lib/trailer/clips.ts)대로 움직입니다.
@@ -610,7 +621,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
   // 재방문 배너 (Task 020): 없는 동안 새 장식이 달렸거나 편지 잠금이 풀렸으면, 들어온 순간 한 번 알려 줍니다
   // 💡 "들어온 순간"의 값으로 한 번만 정합니다. 들어와 있는 동안 단계가 오르는 것은 LevelUpEffect가 맡습니다
-  const [revisit, setRevisit] = useState(() => revisitBanner({ seen: loadSeen(id), level: decorLevel, unlocked: !locked }));
+  // live: 마을을 보고 있는 동안 내 집 레벨이 올라 띄운 배너 (문구만 다름, 12.4)
+  const [revisit, setRevisit] = useState<(NonNullable<RevisitBannerData> & { live?: boolean }) | null>(() =>
+    revisitBanner({ seen: loadSeen(id), level: decorLevel, unlocked: !locked, house: myGuestLevel }),
+  );
+  // 내 집 레벨이 오른 순간의 작은 폭죽 "Lv.n!" (트리 단계의 LevelUpEffect를 그대로 씀)
+  const [houseUp, setHouseUp] = useState<{ id: number; level: number } | null>(null);
+  const clearHouseUp = useCallback(() => setHouseUp(null), []);
   const closeRevisit = useCallback(() => setRevisit(null), []);
   // 처음 로딩 화면이 걷혔는지. 걷힌 뒤에야 배너를 보여 줍니다 (로딩 화면 뒤에서 8초가 지나 버리지 않게)
   // 💡 한 번 true가 되면 그대로입니다. 밤으로 바꾸거나 단계가 올라 모델을 더 받는 동안에도 배너가 깜빡이지 않습니다
@@ -619,9 +636,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 들어와 있는 동안 단계가 또 오르면 그쪽이 더 새 소식이므로 배너는 접습니다 (그리는 도중에 상태를 맞추는 방식)
   if (revisit && levelUp) setRevisit(null);
   // 지금 본 단계를 이 브라우저에 기억해 둡니다. 다음에 들어왔을 때 이 값보다 높으면 "새 장식"입니다
+  // 내 집 레벨도 함께 기억합니다 (다음에 들어왔을 때 더 높으면 "없는 동안 레벨 업", 12.4)
   useEffect(() => {
-    saveSeen(id, nextSeen(loadSeen(id), decorLevel, !locked));
-  }, [id, decorLevel, locked]);
+    saveSeen(id, nextSeen(loadSeen(id), decorLevel, !locked, myGuestLevel));
+  }, [id, decorLevel, locked, myGuestLevel]);
   const [sentLetters, setSentLetters] = useState<SentLetter[]>(() =>
     // 연습용 커플 마을은 답처럼 편지도 이 화면에서만 기억합니다 (답은 비었는데 편지만 남아 있는 일이 없게)
     // 촬영 모드는 아직 아무에게도 보내지 않은 상태로 시작합니다 (우체통의 "넣었음" 불이 켜지는 순간을 찍기 위해)
@@ -650,12 +668,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
       setGuestLevels(next);
       // 오른 집이 있으면 한 줄 안내: 내 집이 먼저, 아니면 처음 찾은 주민의 집
       const raised = raisedGuestLevels(prev, next);
-      const mine = raised.find((r) => r.userId === myId);
+      // 💡 myId는 진짜 마을에서만 있어서, 연습용 마을에서도 되도록 "isMe 주민"으로 찾습니다
+      const mine = raised.find((r) => r.userId === me?.id);
       const other = raised.map((r) => ({ ...r, name: village.residents.find((v) => v.id === r.userId)?.name })).find((r) => r.name);
-      if (mine) showToast(t.guestLevelUpMine.replace("{lv}", String(mine.level)));
-      else if (other?.name) showToast(t.guestLevelUpOther.replace("{name}", other.name).replace("{lv}", String(other.level)));
+      // 내 집: 작은 토스트 대신 위쪽 배너 + 가운데 폭죽 (12.4 사용자 요청: 놓치기 쉬움)
+      if (mine) {
+        setRevisit({ kind: "house", to: mine.level, live: true });
+        setHouseUp((prevUp) => ({ id: (prevUp?.id ?? 0) + 1, level: mine.level }));
+      } else if (other?.name) showToast(t.guestLevelUpOther.replace("{name}", other.name).replace("{lv}", String(other.level)));
     },
-    [myId, village.residents, showToast, t.guestLevelUpMine, t.guestLevelUpOther],
+    [me?.id, village.residents, showToast, t.guestLevelUpOther],
   );
   const refreshProgress = useCallback(async () => {
     const call = ++progressCall.current;
@@ -1417,10 +1439,19 @@ export default function VillageView({ id, options, village: realVillage, level, 
             {/* 다시 들어왔을 때의 배너: 처음 로딩 화면이 걷히고, 다른 창(첫 방문 안내 등)이 닫혀 있을 때만 보입니다 */}
             {revisit && entered && !overlayOpen && (
               <RevisitBanner
-                icon={revisit.kind === "unlock" ? "letter" : "ornament"}
-                text={revisit.kind === "unlock" ? t.revisitUnlock : t.revisitOrnament}
+                icon={revisit.kind === "unlock" ? "letter" : revisit.kind === "house" ? "house" : "ornament"}
+                text={
+                  revisit.kind === "unlock"
+                    ? t.revisitUnlock
+                    : revisit.kind === "house"
+                      ? HOUSE_UP_TEXT[locale][revisit.live ? "live" : "away"]
+                      : t.revisitOrnament
+                }
                 detail={
-                  revisit.kind === "ornament"
+                  revisit.kind === "house"
+                    ? // 예: "Lv.2 전구가 반짝이는 집"
+                      `Lv.${revisit.to} ${t.guestLevelNames[revisit.to] ?? ""}`.trim()
+                    : revisit.kind === "ornament"
                     ? // 가장 새 단계의 장식 이름. 여러 단계가 올랐으면 "외 n단계"를 붙입니다
                       [
                         t.decorNames[revisit.to - 1] ?? "",
@@ -1432,8 +1463,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
                 }
                 closeLabel={t.close}
                 onOpen={() => {
-                  // 장식 배너 → 진행률 게이지 창 / 편지 배너 → 편지함
-                  setOverlay({ kind: revisit.kind === "unlock" ? "letterbox" : "gauge" });
+                  // 장식 배너 → 진행률 게이지 창 / 편지 배너 → 편지함 / 내 집 배너 → 내 집 업그레이드 창
+                  setOverlay({ kind: revisit.kind === "unlock" ? "letterbox" : revisit.kind === "house" ? "storyShare" : "gauge" });
                   setRevisit(null);
                 }}
                 onClose={closeRevisit}
@@ -1453,6 +1484,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
               }
               onDone={clearLevelUp}
             />
+            {/* 내 집 레벨이 오른 순간: 같은 작은 폭죽 + "Lv.n!" + 집 이름 (트리 단계가 동시에 오르면 그쪽을 먼저) */}
+            {!levelUp && (
+              <LevelUpEffect
+                data={houseUp && { id: houseUp.id, title: `Lv.${houseUp.level}!`, label: "", names: t.guestLevelNames[houseUp.level] ?? "" }}
+                onDone={clearHouseUp}
+              />
+            )}
             {/* 개발용: ?fps=1 이면 초당 장면 수 표시 */}
             {options.fps && <FpsMeter note={options.ghosts > 0 ? `ghosts ${options.ghosts}` : undefined} />}
           </div>
