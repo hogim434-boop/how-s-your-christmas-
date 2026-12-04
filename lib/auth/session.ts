@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import type { AuthProvider } from "@/types/domain";
 import { createClient } from "@/lib/supabase/server";
 import { LAST_VILLAGE_COOKIE, loginUrl } from "./next";
 
@@ -39,7 +40,6 @@ export async function getMyVillageIds(userId: string, client?: SupabaseClient<Da
   return data.map((row) => row.village_id);
 }
 
-/** 쿠키에 기억해 둔 "마지막으로 들어간 마을" 번호 (없으면 null) */
 /**
  * 내 로그인 닉네임(LINE·카카오에서 받아 온 이름). 닉네임 입력칸에 미리 채워 두는 데 씁니다.
  * 읽지 못하면 빈 글자 (입력칸이 빈 채로 시작할 뿐, 화면은 그대로 동작합니다)
@@ -55,12 +55,26 @@ export async function getMyLoginName(userId: string): Promise<string> {
  * 💡 마을 표는 "그 마을 주민만 읽기" 규칙이라, 주민이 아니면 데이터베이스가 한 줄도 돌려주지 않습니다.
  *    그래서 "읽혔다 = 이미 주민이다"로 알 수 있습니다.
  */
+/**
+ * 내가 어느 로그인 수단(LINE·카카오·구글)으로 로그인했는지. 읽지 못하면 null (12.4)
+ * 초대 화면에서 "○○ 계정으로 들어가요"를 보여 주는 데 씁니다.
+ * 💡 LINE과 카카오로 각각 로그인하면 우리 서비스에서는 "서로 다른 두 사람"으로 따로 만들어집니다.
+ *    그래서 어느 계정으로 마을에 들어갈지 본인이 확인하고 고를 수 있게 보여 줍니다.
+ */
+export async function getMyLoginProvider(userId: string): Promise<AuthProvider | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("users").select("auth_provider").eq("id", userId).maybeSingle();
+  const provider = data?.auth_provider;
+  return provider === "line" || provider === "kakao" || provider === "google" ? provider : null;
+}
+
 export async function findMyVillageByInvite(code: string): Promise<string | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("villages").select("id").eq("invite_code", code).maybeSingle();
   return data?.id ?? null;
 }
 
+/** 쿠키에 기억해 둔 "마지막으로 들어간 마을" 번호 (없으면 null) */
 export async function getLastVillageId(): Promise<string | null> {
   return (await cookies()).get(LAST_VILLAGE_COOKIE)?.value ?? null;
 }
