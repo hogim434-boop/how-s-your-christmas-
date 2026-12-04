@@ -426,8 +426,12 @@ export default function VillageView({ id, options, village: realVillage, level, 
   //   (입주 직후에는 꾸미기 창이 먼저 열려 있으므로, 그 창을 닫은 뒤에 뜹니다)
   // - 닫을 때 "봤음"을 기억해 두어 다시는 자동으로 뜨지 않습니다 (메뉴의 "이용 방법"으로 다시 볼 수 있습니다)
   const noOverlay = overlay === null;
+  // 이 마을에 막 입주했는지(?customize=1). 그러면 다른 마을에서 이미 봤더라도 이용 방법을 한 번 더 보여 줍니다 (12.4)
+  // 💡 "봤음" 기억은 브라우저 하나에 하나뿐이라, 마을이 이미 있는 사람은 새 마을에 초대받아도 안내가 뜨지 않았습니다.
+  // 💡 ref: 값이 바뀌어도 화면을 다시 그리지 않는 상자. 이용 방법을 닫으면 false로 바꿔 다시 뜨지 않게 합니다
+  const introOnJoin = useRef(options.customize);
   useEffect(() => {
-    if (clip || active || !noOverlay || loadIntroSeen(village.kind)) return;
+    if (clip || active || !noOverlay || (!introOnJoin.current && loadIntroSeen(village.kind))) return;
     const timer = setTimeout(() => setOverlay((prev) => prev ?? { kind: "howto" }), INTRO_DELAY_MS);
     return () => clearTimeout(timer);
   }, [clip, active, noOverlay, village.kind]);
@@ -441,6 +445,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const closeHowTo = useCallback(() => {
     // 커플 마을의 이용 방법은 따로 기억합니다 (lib/village/preferences.ts)
     saveIntroSeen(village.kind);
+    introOnJoin.current = false;
     setOverlay(null);
   }, [village.kind]);
 
