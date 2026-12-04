@@ -1,12 +1,14 @@
 "use client";
 
-// 초대 링크를 보여 주고, 카카오톡·LINE으로 바로 보내거나 복사하는 부품입니다. (12.4)
+// 초대 링크를 보여 주고, 카카오톡·LINE·인스타그램 DM으로 바로 보내거나 복사하는 부품입니다. (12.4)
 // 마을을 만든 직후 화면(CreateVillageForm)과 마을 안 메뉴의 "초대" 창(VillageView)이 함께 씁니다.
 //
 // 버튼이 하는 일
 //  - 카카오톡: 카카오 스크립트의 sendScrap으로 공유 창을 엽니다. 카카오가 초대 페이지의 미리보기(제목·그림)를 읽어 카드로 보내 줍니다.
 //              스크립트를 못 쓰면(키 없음·불러오기 실패) 링크를 복사하고 "카카오톡에 붙여 넣어 주세요"라고 안내합니다.
 //  - LINE:     LINE 공식 공유 주소(line.me/R/share)를 엽니다. 키가 필요 없습니다.
+//  - 인스타 DM: 인스타에는 공식 공유 주소가 없어서, 링크를 복사해 두고 인스타 DM 목록을 엽니다.
+//              받은 사람이 DM에서 링크를 누르면 InAppEscape가 Safari·Chrome으로 넘겨 줍니다.
 //  - 링크 복사: 지금까지처럼 복사만 합니다.
 //  - 다른 앱:   휴대폰의 기본 "공유하기" 창 (그 기능이 없는 브라우저에서는 버튼을 숨깁니다)
 //
@@ -15,16 +17,22 @@
 import { useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Copy, MessageCircle, Share2 } from "lucide-react";
 import { KakaoSdkScript } from "@/components/kakao/KakaoSdkScript";
+import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { getPlainMessages } from "@/i18n/messages";
 import { readyKakaoSdk } from "@/lib/kakao/sdk";
-import { canNativeShare, copyText, lineShareUrl, nativeShare } from "@/lib/village/invite";
+import { INSTAGRAM_DM_URL, canNativeShare, copyText, lineShareUrl, nativeShare } from "@/lib/village/invite";
 import { UI_COLORS } from "@/lib/village/theme";
 
 /** 메신저 공식 색 (로그인 화면 버튼과 같은 색) */
 const KAKAO_STYLE = { backgroundColor: "#FEE500", color: "#191600" };
 const LINE_STYLE = { backgroundColor: "#06C755", color: "#ffffff" };
+/** 인스타그램 로고처럼 주황→분홍→보라로 번지는 색 */
+const INSTAGRAM_STYLE = {
+  backgroundImage: "linear-gradient(45deg, #F58529, #DD2A7B 50%, #8134AF 80%, #515BD4)",
+  color: "#ffffff",
+};
 
 // "기본 공유하기 창을 쓸 수 있나"는 브라우저에서만 알 수 있습니다.
 // useSyncExternalStore: 서버에서 그릴 때는 false로, 브라우저에서는 실제 값으로 읽게 해 줍니다 (화면이 어긋나는 오류 방지)
@@ -71,6 +79,13 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
     );
   }
 
+  function shareInstagram() {
+    // 💡 링크(<a>)가 DM 목록을 여는 동안, 누른 그 순간에 복사를 시작해 둡니다 (휴대폰은 누른 순간에만 복사를 허락해서)
+    void copyText(link).then((ok) =>
+      setStatus(ok ? { text: t.inviteInstagramCopied, failed: false } : { text: t.inviteCopyFailed, failed: true }),
+    );
+  }
+
   async function shareMore() {
     const ok = await nativeShare(message, link);
     setStatus(ok ? null : { text: t.inviteShareFailed, failed: true });
@@ -97,7 +112,23 @@ export function InviteSharePanel({ link, villageName }: InviteSharePanelProps) {
       {t.inviteShareLine}
     </a>
   );
-  const messengers = locale === "ko" ? [kakaoButton, lineButton] : [lineButton, kakaoButton];
+  // 인스타 DM 목록을 여는 링크. 누르면 복사도 같이 합니다
+  const instagramButton: ReactNode = (
+    <a
+      key="instagram"
+      href={INSTAGRAM_DM_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={shareInstagram}
+      className={PRIMARY_BUTTON}
+      style={INSTAGRAM_STYLE}
+    >
+      <InstagramIcon className="size-5" aria-hidden="true" />
+      {t.inviteShareInstagram}
+    </a>
+  );
+  const messengers =
+    locale === "ko" ? [kakaoButton, lineButton, instagramButton] : [lineButton, instagramButton, kakaoButton];
 
   return (
     <div className="flex flex-col gap-2">

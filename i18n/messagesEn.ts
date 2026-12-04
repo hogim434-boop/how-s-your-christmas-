@@ -59,6 +59,8 @@ export const en = {
   inviteCopyButton: "Copy link",
   inviteShareKakao: "Send via KakaoTalk",
   inviteShareLine: "Send via LINE",
+  inviteShareInstagram: "Send via Instagram DM",
+  inviteInstagramCopied: "Link copied. Paste it in your Instagram DM to send it",
   inviteShareMore: "More",
   inviteMessage: "🎄 You're invited to “{name}”! Let's spend Christmas together",
   inviteKakaoFallback: "Link copied. Paste it in KakaoTalk to send it",

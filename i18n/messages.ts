@@ -90,6 +90,9 @@ export type Messages = {
   /** 초대 링크를 메신저로 바로 보내기 (12.4). inviteMessage의 {name} 자리에 마을 이름 */
   inviteShareKakao: string;
   inviteShareLine: string;
+  /** 인스타그램 DM으로 보내기 (12.4): 링크를 복사해 두고 인스타 DM 목록을 엽니다 */
+  inviteShareInstagram: string;
+  inviteInstagramCopied: string;
   inviteShareMore: string;
   inviteMessage: string;
   /** 카카오 스크립트를 못 쓸 때: 링크를 복사하고 카카오톡에 붙여 넣으라고 안내 */
@@ -449,6 +452,8 @@ const messages = {
     inviteCopyButton: "リンクをコピー",
     inviteShareKakao: "カカオトークで送る",
     inviteShareLine: "LINEで送る",
+    inviteShareInstagram: "インスタのDMで送る",
+    inviteInstagramCopied: "リンクをコピーしました。インスタのDMに貼り付けて送ってください",
     inviteShareMore: "その他",
     inviteMessage: "🎄「{name}」に招待します！一緒にクリスマスを過ごそう",
     inviteKakaoFallback: "リンクをコピーしました。カカオトークに貼り付けて送ってください",
@@ -800,6 +805,8 @@ const messages = {
     inviteCopyButton: "링크 복사",
     inviteShareKakao: "카카오톡으로 보내기",
     inviteShareLine: "LINE으로 보내기",
+    inviteShareInstagram: "인스타 DM으로 보내기",
+    inviteInstagramCopied: "링크를 복사했어요. 인스타 DM에 붙여 넣어 보내 주세요",
     inviteShareMore: "다른 앱",
     inviteMessage: "🎄 '{name}' 마을에 초대할게요! 같이 크리스마스 보내요",
     inviteKakaoFallback: "링크를 복사했어요. 카카오톡에 붙여 넣어 보내 주세요",

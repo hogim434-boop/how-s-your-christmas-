@@ -44,6 +44,14 @@ export function lineShareUrl(message: string, link: string): string {
 }
 
 /**
+ * 인스타그램 DM 목록 주소입니다. (12.4)
+ * 💡 인스타그램에는 라인처럼 "이 글을 DM으로 보내기" 공식 주소가 없습니다.
+ *    그래서 링크를 먼저 복사해 두고, 이 주소로 DM 목록을 열어 사용자가 붙여 넣게 합니다.
+ *    휴대폰에 인스타 앱이 있으면 앱의 DM 목록이, 없으면 인스타 웹사이트가 열립니다.
+ */
+export const INSTAGRAM_DM_URL = "https://www.instagram.com/direct/inbox/";
+
+/**
  * 휴대폰의 기본 "공유하기" 창을 쓸 수 있는 브라우저인지 확인합니다.
  * (아이폰·안드로이드는 대부분 되고, 컴퓨터 브라우저는 대부분 안 됩니다)
  */
