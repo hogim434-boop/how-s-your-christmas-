@@ -45,6 +45,8 @@ interface PlayerProps {
   store: WalkStore;
   /** 집 자리 (충돌 계산용) */
   slots: HouseSlot[];
+  /** 집마다의 마을 밖 편지 단계 (4단계 이상이면 집 옆 과자 탑도 지나가지 못함) */
+  houseLevels?: readonly number[];
   /** 마을 경계 반지름 (이 안에서만 걸을 수 있음) */
   boundsRadius: number;
   /** 땅 높이. 눈 둔덕을 오르내리며 걷도록 발 높이를 맞춥니다 */
@@ -57,7 +59,7 @@ interface PlayerProps {
   screen?: CharacterScreen;
 }
 
-export function Player({ parts, store, slots, boundsRadius, heightAt, start, emoteStore, screen }: PlayerProps) {
+export function Player({ parts, store, slots, houseLevels, boundsRadius, heightAt, start, emoteStore, screen }: PlayerProps) {
   // 걸어갈 목표. 땅을 누를 때마다 id가 바뀝니다. 없으면 제자리
   const target = useWalkTarget(store);
   const night = useNight();
@@ -70,7 +72,7 @@ export function Player({ parts, store, slots, boundsRadius, heightAt, start, emo
   useEffect(() => () => disposeChibi(chibi), [chibi]);
   // 밤에는 캐릭터가 자기 색을 스스로 조금 밝혀, 어두운 눈밭에서도 잘 보이게 합니다
   useEffect(() => setChibiNight(chibi, night), [chibi, night]);
-  const obstacles = useMemo(() => buildObstacles(slots), [slots]);
+  const obstacles = useMemo(() => buildObstacles(slots, houseLevels), [slots, houseLevels]);
 
   // 처음 서 있을 자리 (처음 한 번만 정합니다. 나중에 값이 바뀌어도 캐릭터가 갑자기 옮겨 가지 않게)
   const [spawn] = useState(() => {
