@@ -52,6 +52,24 @@ export function lineShareUrl(message: string, link: string): string {
 export const INSTAGRAM_DM_URL = "https://www.instagram.com/direct/inbox/";
 
 /**
+ * 인스타 앱 안의 "보내기" 창(친구를 골라 DM으로 보내는 창)을 바로 여는 앱 주소입니다. (12.4)
+ * 💡 instagram:// 로 시작하는 주소는 웹 주소가 아니라, 휴대폰에 깔린 인스타 앱을 직접 부르는 "앱 주소"입니다.
+ * ⚠️ 인스타 공식 문서에는 없는 주소라, 인스타가 업데이트하면 예고 없이 안 될 수 있습니다.
+ *    그래서 화면에서는 이걸 먼저 시도하고, 안 열리면 휴대폰 공유 창으로 넘어가게 해 두었습니다.
+ */
+export function instagramShareUrl(message: string, link: string): string {
+  return `instagram://sharesheet?text=${encodeURIComponent(`${message}\n${link}`)}`;
+}
+
+/**
+ * 아이폰·아이패드인지 확인합니다. (instagram://sharesheet 는 아이폰에서만 된다는 보고가 있어서)
+ * 💡 요즘 아이패드는 자기를 맥(Macintosh)이라고 소개하므로, 맥인데 화면을 손가락으로 누를 수 있으면 아이패드로 봅니다.
+ */
+export function isIOS(userAgent: string, maxTouchPoints = 0): boolean {
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
+/**
  * 휴대폰의 기본 "공유하기" 창을 쓸 수 있는 브라우저인지 확인합니다.
  * (아이폰·안드로이드는 대부분 되고, 컴퓨터 브라우저는 대부분 안 됩니다)
  */

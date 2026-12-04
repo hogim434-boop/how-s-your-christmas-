@@ -93,6 +93,8 @@ export type Messages = {
   /** 인스타그램 DM으로 보내기 (12.4): 링크를 복사해 두고 인스타 DM 목록을 엽니다 */
   inviteShareInstagram: string;
   inviteInstagramCopied: string;
+  /** 인스타 앱 주소로 바로 열기에 실패했을 때: 한 번 더 누르면 공유 창이 열린다고 안내 */
+  inviteInstagramRetry: string;
   inviteShareMore: string;
   inviteMessage: string;
   /** 카카오 스크립트를 못 쓸 때: 링크를 복사하고 카카오톡에 붙여 넣으라고 안내 */
@@ -454,6 +456,7 @@ const messages = {
     inviteShareLine: "LINEで送る",
     inviteShareInstagram: "インスタのDMで送る",
     inviteInstagramCopied: "リンクをコピーしました。インスタのDMに貼り付けて送ってください",
+    inviteInstagramRetry: "インスタを開けませんでした。もう一度押すと共有メニューが開きます",
     inviteShareMore: "その他",
     inviteMessage: "🎄「{name}」に招待します！一緒にクリスマスを過ごそう",
     inviteKakaoFallback: "リンクをコピーしました。カカオトークに貼り付けて送ってください",
@@ -807,6 +810,7 @@ const messages = {
     inviteShareLine: "LINE으로 보내기",
     inviteShareInstagram: "인스타 DM으로 보내기",
     inviteInstagramCopied: "링크를 복사했어요. 인스타 DM에 붙여 넣어 보내 주세요",
+    inviteInstagramRetry: "인스타를 열지 못했어요. 한 번 더 누르면 공유 창이 열려요",
     inviteShareMore: "다른 앱",
     inviteMessage: "🎄 '{name}' 마을에 초대할게요! 같이 크리스마스 보내요",
     inviteKakaoFallback: "링크를 복사했어요. 카카오톡에 붙여 넣어 보내 주세요",
