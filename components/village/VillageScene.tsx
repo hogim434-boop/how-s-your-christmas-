@@ -3,12 +3,12 @@
 // 마을의 3D 장면 전체(하늘·빛·카메라·땅·집·숲·캐릭터·장식)를 조립하는 파일입니다.
 
 import type { TreeOrnament } from "@/lib/decor/treeOrnaments";
-import { memo, Suspense, useMemo, type ReactNode } from "react";
+import { memo, Suspense, useMemo, useState, type MutableRefObject, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Ground } from "./Ground";
 import { GiantTree } from "./GiantTree";
 import { House } from "./House";
-import { Mailbox, MailboxWreaths } from "./Mailbox";
+import { Mailboxes, MailboxWreaths } from "./Mailbox";
 import { Lamps } from "./Lamps";
 import { Forest } from "./Forest";
 import { Fence } from "./Fence";
@@ -19,6 +19,7 @@ import { Decorations } from "./Decorations";
 import { CAMERA_FOV, FollowCamera } from "./FollowCamera";
 import { NameTagProjector, type NameTagData } from "./NameTag";
 import { MailboxPromptProjector } from "./MailboxPrompt";
+import { StoryCapture, type StoryCaptureFn } from "./StoryCapture";
 import type { Spot } from "@/lib/village/proximity";
 import { FENCE_INNER_GAP, FENCE_MARGIN, type HouseSlot } from "@/lib/village/layout";
 import { createTerrain } from "@/lib/village/terrain";
@@ -34,6 +35,9 @@ import { NightAtmosphere } from "./NightAtmosphere";
 import { MerryFireworks } from "./MerryFirework";
 import { VillageSnow } from "./VillageSnow";
 import { ChimneySmoke } from "./ChimneySmoke";
+import { GuestHouseDecor } from "./GuestHouseDecor";
+import { deckBaseY, deckSurfaceAt } from "@/lib/guest/houseLooks";
+import type { GuestLevels } from "@/lib/guest/levels";
 import { SkyEffects } from "./SkyEffects";
 import type { DummyResident } from "@/lib/dummy/village";
 import type { CharacterParts } from "@/types/domain";
@@ -41,6 +45,8 @@ import { hasDecor } from "@/lib/decor/decorTable";
 
 interface VillageSceneProps {
   residents: DummyResident[];
+  /** 마을 밖 편지로 바뀐 주민별 집 단계 { 사용자 번호: 1~5 } (안 B, 12.3). 없으면 모두 0단계 */
+  guestLevels?: GuestLevels;
   /** 집 자리 (houseSlots 결과). residents와 같은 순서·같은 개수 */
   slots: HouseSlot[];
   /** 집이 놓인 원의 반지름 (경계·숲 위치 계산용) */
@@ -49,8 +55,6 @@ interface VillageSceneProps {
   nameTags: NameTagData[];
   /** 내가 편지를 보낸 주민 id 목록 */
   sentTo: string[];
-  /** 우체통 접근성 이름 만들기 (주민 이름 → 문장) */
-  mailboxLabel: (name: string) => string;
   /** 장식 단계 (0~10) */
   level: number;
   /** 대왕 트리에 달린 장식 */
@@ -96,15 +100,17 @@ interface VillageSceneProps {
    * 촬영 모드에서는 땅을 누른 자리 표시도 그리지 않습니다. 없으면 평소와 똑같습니다
    */
   trailer?: { camera: ReactNode; extra?: ReactNode };
+  /** 스토리 이미지용 "내 집 3D 사진" 찍기 함수를 넣어 둘 곳 (12.4 스토리 이미지 A안, StoryCapture.tsx) */
+  storyCaptureRef?: MutableRefObject<StoryCaptureFn | null>;
 }
 
 function VillageScene({
   residents,
+  guestLevels,
   slots,
   villageRadius,
   nameTags,
   sentTo,
-  mailboxLabel,
   level,
   ornaments,
   onOrnamentPick,
@@ -124,13 +130,37 @@ function VillageScene({
   onNearMailboxChange,
   onGroundPointerDown,
   trailer,
+  storyCaptureRef,
 }: VillageSceneProps) {
   const theme = SKY_THEMES[sky];
+  // 집 순서대로의 단계 목록 (마을 밖 편지, 안 B). 사탕 지붕 집(2단계+)은 연기도 분홍색
+  const houseLevels = useMemo(() => residents.map((r) => guestLevels?.[r.id] ?? 0), [residents, guestLevels]);
+  // 내 집 순서 (스토리 사진 찍기용)
+  const myIndex = residents.findIndex((r) => r.isMe);
+  // 스토리 사진을 찍는 동안만 true: 내 집을 꾸밈 없는 0단계 모습으로 그립니다 (12.4 사용자 요청: 스토리 이미지에 꾸민 모습이 보이면 스포)
+  const [capturing, setCapturing] = useState(false);
+  // 화면에 그릴 집 단계 (걷기 높이 계산은 houseLevels 그대로 → 찍는 순간 캐릭터가 데크에서 떨어지지 않음)
+  const drawnLevels = useMemo(
+    () => (capturing && myIndex >= 0 ? houseLevels.map((lv, i) => (i === myIndex ? 0 : lv)) : houseLevels),
+    [capturing, myIndex, houseLevels],
+  );
   // 울퉁불퉁한 눈밭: 숲 끝(울타리 + 30)까지. 그 바깥은 평평한 먼 눈밭
   const fence = villageRadius + FENCE_MARGIN;
   const detailRadius = fence + 30;
   // 지형은 집 자리·마을 크기가 바뀔 때만 다시 만듭니다
   const terrain = useMemo(() => createTerrain(slots, fence, detailRadius), [slots, fence, detailRadius]);
+  // 캐릭터가 서는 높이 = 땅 높이, 대문 앞 데크 위에서는 데크 바닥 높이 (1단계 이상인 집, 12.4)
+  const residentSlots = useMemo(() => slots.slice(0, residents.length), [slots, residents.length]);
+  const residentIds = useMemo(() => residents.map((r) => r.id), [residents]);
+  const deckBases = useMemo(() => residentSlots.map((s) => deckBaseY(s, terrain.heightAt)), [residentSlots, terrain]);
+  const walkHeightAt = useMemo(
+    () => (x: number, z: number) => {
+      const ground = terrain.heightAt(x, z);
+      const deck = deckSurfaceAt(x, z, residentSlots, houseLevels, deckBases);
+      return deck === null ? ground : Math.max(ground, deck);
+    },
+    [terrain, residentSlots, houseLevels, deckBases],
+  );
   return (
     <Canvas
       // frameloop: "always"는 매 장면 계속 그리기, "demand"는 꼭 필요할 때(화면 크기가 바뀔 때 등)만 그리기
@@ -174,6 +204,14 @@ function VillageScene({
 
       {trailer ? trailer.camera : <FollowCamera treeView={treeView} />}
       <NameTagProjector tags={nameTags} />
+      {storyCaptureRef && (
+        <StoryCapture
+          captureRef={storyCaptureRef}
+          slot={myIndex >= 0 ? slots[myIndex] : undefined}
+          onActiveChange={setCapturing}
+          manualRender={sky === "day"}
+        />
+      )}
       <MailboxPromptProjector spots={mailboxSpots} onNearChange={onNearMailboxChange} />
 
       {/* 모델 파일을 받는 동안은 하늘색 배경만 보입니다 (불러오는 중 문구는 VillageView가 HTML로 띄움) */}
@@ -198,19 +236,14 @@ function VillageScene({
                 position={[slot.x, 0, slot.z]}
                 rotation={slot.rotation}
                 wallColor={VILLAGE_COLORS.walls[i % VILLAGE_COLORS.walls.length]}
-              />
-              <Mailbox
-                residentId={resident.id}
-                label={mailboxLabel(resident.name)}
-                position={[slot.mailbox.x, 0, slot.mailbox.z]}
-                rotation={slot.rotation}
-                sent={sentTo.includes(resident.id)}
-                onSelect={onMailboxSelect}
+                guestLevel={drawnLevels[i]}
               />
             </group>
           );
         })}
 
+        {/* 모든 우체통을 한 번에 그립니다 (12.4 집 경량화 ②: 몸통·보냄 불·빛 번짐 각 1번) */}
+        <Mailboxes slots={slots} residentIds={residentIds} sentTo={sentTo} onSelect={onMailboxSelect} />
         {/* 우체통 리스는 모든 우체통 것을 한 번에 그립니다 */}
         <MailboxWreaths slots={slots} />
 
@@ -219,14 +252,17 @@ function VillageScene({
         {/* 12.25 ~ 12.26: 트리 위 하늘에 "Merry Christmas" 글자 폭죽 (모든 마을) */}
         {christmas && <MerryFireworks />}
         {/* 집집마다 굴뚝 연기 (아침·밤 모두) */}
-        <ChimneySmoke slots={slots.slice(0, residents.length)} sky={sky} />
-        {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지 */}
+        <ChimneySmoke slots={slots.slice(0, residents.length)} levels={drawnLevels} sky={sky} />
+        {/* 마을 밖 편지로 꾸며진 집들 (안 B): 창문 불빛·리스·랜턴·지붕 전구… */}
+        <GuestHouseDecor slots={slots.slice(0, residents.length)} levels={drawnLevels} heightAt={terrain.heightAt} />
+        {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지. 캐릭터 높이는 땅 + 대문 앞 데크 (walkHeightAt) */}
         <Player
           parts={playerParts}
           store={walkStore}
           slots={slots}
+          houseLevels={houseLevels}
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
-          heightAt={terrain.heightAt}
+          heightAt={walkHeightAt}
           start={playerStart}
           emoteStore={emoteStore}
           screen={characterScreen}
@@ -238,9 +274,9 @@ function VillageScene({
           emoteStore={emoteStore}
           slots={slots}
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
-          heightAt={terrain.heightAt}
+          heightAt={walkHeightAt}
         />
-        {!trailer && <TapMarker store={walkStore} heightAt={terrain.heightAt} />}
+        {!trailer && <TapMarker store={walkStore} heightAt={walkHeightAt} />}
         {trailer?.extra}
       </Suspense>
       </NightContext.Provider>
