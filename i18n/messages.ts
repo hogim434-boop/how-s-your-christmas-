@@ -1311,7 +1311,7 @@ const messages = {
     guestStart: "편지 쓰기",
     guestSentTitle: "{name}님 우체통에 편지가 들어갔어요!",
     guestHouseLevel: "{name}님의 집 Lv.{lv}",
-    guestLevelNames: ["평범한 집", "데크가 생긴 집", "전구가 반짝이는 집", "엘프가 놀러 온 집", "2층으로 커진 집", "황금 별 오두막"],
+    guestLevelNames: ["평범한 집", "현관 마루가 생긴 집", "전구가 반짝이는 집", "엘프가 놀러 온 집", "2층으로 커진 집", "황금 별 오두막"],
     guestMakeOwn: "나도 마을 만들기",
     guestInvalidTitle: "사용할 수 없는 링크예요",
     guestInvalidDesc: "링크가 잘못되었거나, 받는 사람이 마을을 떠났어요",

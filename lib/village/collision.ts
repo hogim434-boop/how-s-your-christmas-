@@ -21,8 +21,8 @@ const LAMP_COLLISION_RADIUS = 0.45;
 
 /**
  * 마을의 모든 장애물(트리·집·우체통·가로등)을 동그라미 목록으로 만듭니다.
- * houseLevels: 집 순서대로의 받은 편지 단계. 1단계 이상은 대문 앞 데크 양옆 난간도 장애물이 됩니다
- * (데크 앞면은 열려 있어 어디서든 올라섭니다. 올라선 높이는 houseLooks.ts의 deckLiftAt)
+ * houseLevels: 집 순서대로의 받은 편지 단계. 1단계 이상은 대문 앞 마루 양옆 난간도 장애물이 됩니다
+ * (마루 앞면은 열려 있어 어디서든 올라섭니다. 올라선 높이는 houseLooks.ts의 deckLiftAt)
  */
 export function buildObstacles(slots: HouseSlot[], houseLevels?: readonly number[]): Circle[] {
   const circles: Circle[] = [{ x: PLAZA_CENTER.x, z: PLAZA_CENTER.z, r: TREE_COLLISION_RADIUS }];

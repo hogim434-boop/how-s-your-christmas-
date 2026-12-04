@@ -139,7 +139,7 @@ function VillageScene({
   const myIndex = residents.findIndex((r) => r.isMe);
   // 스토리 사진을 찍는 동안만 true: 내 집을 꾸밈 없는 0단계 모습으로 그립니다 (12.4 사용자 요청: 스토리 이미지에 꾸민 모습이 보이면 스포)
   const [capturing, setCapturing] = useState(false);
-  // 화면에 그릴 집 단계 (걷기 높이 계산은 houseLevels 그대로 → 찍는 순간 캐릭터가 데크에서 떨어지지 않음)
+  // 화면에 그릴 집 단계 (걷기 높이 계산은 houseLevels 그대로 → 찍는 순간 캐릭터가 마루에서 떨어지지 않음)
   const drawnLevels = useMemo(
     () => (capturing && myIndex >= 0 ? houseLevels.map((lv, i) => (i === myIndex ? 0 : lv)) : houseLevels),
     [capturing, myIndex, houseLevels],
@@ -149,7 +149,7 @@ function VillageScene({
   const detailRadius = fence + 30;
   // 지형은 집 자리·마을 크기가 바뀔 때만 다시 만듭니다
   const terrain = useMemo(() => createTerrain(slots, fence, detailRadius), [slots, fence, detailRadius]);
-  // 캐릭터가 서는 높이 = 땅 높이, 대문 앞 데크 위에서는 데크 바닥 높이 (1단계 이상인 집, 12.4)
+  // 캐릭터가 서는 높이 = 땅 높이, 대문 앞 마루 위에서는 마루 바닥 높이 (1단계 이상인 집, 12.4)
   const residentSlots = useMemo(() => slots.slice(0, residents.length), [slots, residents.length]);
   const residentIds = useMemo(() => residents.map((r) => r.id), [residents]);
   const deckBases = useMemo(() => residentSlots.map((s) => deckBaseY(s, terrain.heightAt)), [residentSlots, terrain]);
@@ -255,7 +255,7 @@ function VillageScene({
         <ChimneySmoke slots={slots.slice(0, residents.length)} levels={drawnLevels} sky={sky} />
         {/* 마을 밖 편지로 꾸며진 집들 (안 B): 창문 불빛·리스·랜턴·지붕 전구… */}
         <GuestHouseDecor slots={slots.slice(0, residents.length)} levels={drawnLevels} heightAt={terrain.heightAt} />
-        {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지. 캐릭터 높이는 땅 + 대문 앞 데크 (walkHeightAt) */}
+        {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지. 캐릭터 높이는 땅 + 대문 앞 마루 (walkHeightAt) */}
         <Player
           parts={playerParts}
           store={walkStore}

@@ -3,7 +3,7 @@
 // 마을 밖 편지로 바뀌는 "내 집" 꾸미기입니다. (12.4 사용자 지정 4차 디자인: 최대한 크리스마스 분위기로)
 // 받은 편지 수(마을 밖 편지 + 마을 사람 편지, 12.4 미팅) 3·5·7·9·10통에서 집이 한 단계씩 화려해집니다 (단계 계산: lib/guest/levels.ts).
 // 앞 단계의 꾸밈은 다음 단계에도 남습니다.
-//  - Lv1: 대문 앞 나무 데크 마당 (올라서는 높이·난간 충돌은 lib/guest/houseLooks.ts) · 창문 불빛(밝힌 색 + 빛 번짐, 진짜 조명 없음)
+//  - Lv1: 대문 앞 나무 마루 마당 (올라서는 높이·난간 충돌은 lib/guest/houseLooks.ts) · 창문 불빛(밝힌 색 + 빛 번짐, 진짜 조명 없음)
 //  - Lv2: 처마·박공을 따라 처진 큼직한 알록달록 파티 전구 줄
 //  - Lv3: 지붕 처마에 걸터앉아 다리를 흔드는 엘프 한 쌍 (직접 만든 모델, elfPair.ts) / Lv4: 통나무 2층집(House.tsx·houseGeometry.ts, 고급 원목)
 //  - Lv5: 지붕 끝 각진 입체 오각 별(밤엔 둘레 빛) + 금색 이름표(NameTag.tsx)
@@ -14,7 +14,7 @@
 //
 // ⚡ 대왕 트리 장식과 같은 방법으로 가볍게 그립니다 (자세한 설명은 guestHouseShapes.ts 맨 위)
 //  - 집이 몇 채든, 단계가 어떻게 섞여 있든 그리기 명령은 많아야 3번입니다:
-//      장식 묶음 1 (BatchedMesh: 데크·전선) + 빛나는 것 묶음 1 (BatchedMesh: 창·전구·별)
+//      장식 묶음 1 (BatchedMesh: 마루·전선) + 빛나는 것 묶음 1 (BatchedMesh: 창·전구·별)
 //      + 빛 번짐 1 (창 둘레·별 둘레, InstancedMesh) + 3단계 집이 있으면 엘프 1 (InstancedMesh)
 //  - 묶음에는 "단계 모양"만 넣고, 집마다 "어느 단계 모양을 어디에"만 적습니다. 실제로 쓰인 단계 모양만 만듭니다.
 
@@ -47,7 +47,7 @@ interface GuestHouseDecorProps {
   slots: HouseSlot[];
   /** 집마다의 단계 (slots와 같은 순서, 0~5) */
   levels: readonly number[];
-  /** 땅 높이 (데크를 아래 땅 중 가장 높은 곳에 얹을 때 씀) */
+  /** 땅 높이 (마루를 아래 땅 중 가장 높은 곳에 얹을 때 씀) */
   heightAt: (x: number, z: number) => number;
 }
 
@@ -190,7 +190,7 @@ export function GuestHouseDecor({ slots, levels, heightAt }: GuestHouseDecorProp
       const level = levels[i] ?? 0;
       if (level <= 0) return;
       const house = placement([s.x, 0, s.z], s.rotation);
-      // 대문 앞 데크: 집마다 아래 땅 높이에 맞춰 얹습니다 (같은 묶음이라 그리기 명령은 그대로)
+      // 대문 앞 마루: 집마다 아래 땅 높이에 맞춰 얹습니다 (같은 묶음이라 그리기 명령은 그대로)
       if (level >= GUEST_LOOK_LEVEL.path) {
         const deck = cachedShape("deck", deckShape)!;
         props.push({ house: new THREE.Matrix4().makeTranslation(0, deckBaseY(s, heightAt), 0).multiply(house), shape: deck });

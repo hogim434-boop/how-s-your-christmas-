@@ -1,7 +1,7 @@
 // 마을 밖 편지로 꾸며지는 "내 집"의 꾸밈 모양을 "단계마다 한 덩어리"로 만드는 곳입니다. (12.4 사용자 지정 4차 디자인, 같은 날 5·6차 다듬기)
 // 그리는 곳: GuestHouseDecor.tsx / 단계·자리 값: lib/guest/houseLooks.ts
 //
-//  - Lv1: 대문 앞 나무 데크 마당 (앞면 전체 계단, 양옆 낮은 난간·가랜드·리본) + 창문 불빛
+//  - Lv1: 대문 앞 나무 마루 마당 (앞면 전체 계단, 양옆 낮은 난간·가랜드·리본) + 창문 불빛
 //  - Lv2: 처마·박공을 따라 살짝 처진 전선에 큼직한 알록달록 파티 전구 (가로등 사이 전등줄과 같은 모양·색)
 //  - Lv3: 처마에 걸터앉은 엘프 한 쌍 (모델은 GuestHouseDecor의 ElfPairs·elfPair.ts, 자리는 아래 elfMatrix)
 //  - Lv4: 통나무 2층집 (집 모양 houseGeometry.ts) — 지붕 전구·별·엘프·2층 창문 불빛이 한 층 위로
@@ -346,7 +346,7 @@ function windowPieces(windows: THREE.Matrix4[], night: boolean): THREE.BufferGeo
   return list;
 }
 
-// ───────── Lv1 대문 앞 나무 데크 마당 ─────────
+// ───────── Lv1 대문 앞 나무 마루 마당 ─────────
 
 const WOOD_DARK = new THREE.Color("#5e3b22");
 const WOOD_LIGHT = new THREE.Color("#94643c");
@@ -390,9 +390,9 @@ function garlandPieces(a: THREE.Vector3, b: THREE.Vector3, sag: number): THREE.B
 }
 
 /**
- * 대문 앞 나무 데크 (집 안쪽 좌표, 크기는 lib/guest/houseLooks.ts의 GUEST_DECK):
+ * 대문 앞 나무 마루 (집 안쪽 좌표, 크기는 lib/guest/houseLooks.ts의 GUEST_DECK):
  * 받침 틀 + 판자 바닥 + 앞면 전체에 걸친 계단 한 칸 + 양옆 낮은 난간(눈 얹음·가랜드·리본).
- * 💡 우체통이 데크 위에 있어서 앞쪽에는 난간이 없습니다 (어디서든 올라서서 편지를 쓰러 갈 수 있게, 12.4 사용자 결정)
+ * 💡 우체통이 마루 위에 있어서 앞쪽에는 난간이 없습니다 (어디서든 올라서서 편지를 쓰러 갈 수 있게, 12.4 사용자 결정)
  */
 function deckPieces(): THREE.BufferGeometry[] {
   const list: THREE.BufferGeometry[] = [];
@@ -472,7 +472,7 @@ const lifted = (pieces: THREE.BufferGeometry[], level: number) => {
   return pieces;
 };
 
-/** 그 단계까지의 "빛 받는 꾸밈"을 모두 합친 한 덩어리 (데크·별은 따로 놓음. 없으면 null) */
+/** 그 단계까지의 "빛 받는 꾸밈"을 모두 합친 한 덩어리 (마루·별은 따로 놓음. 없으면 null) */
 export function propsShape(level: number): THREE.BufferGeometry | null {
   const pieces: THREE.BufferGeometry[] = [];
   if (level >= GUEST_LOOK_LEVEL.lights) pieces.push(...lifted(lightWirePieces(), level));
@@ -491,14 +491,14 @@ export function glowShape(level: number, night: boolean): THREE.BufferGeometry |
   return finish(pieces);
 }
 
-/** 창 빛 번짐을 둘 창문 자리 (집 안쪽 좌표). 1단계(데크)부터 창에 불이 켜집니다 */
+/** 창 빛 번짐을 둘 창문 자리 (집 안쪽 좌표). 1단계(마루)부터 창에 불이 켜집니다 */
 export function litWindows(level: number): THREE.Matrix4[] {
   if (level < GUEST_LOOK_LEVEL.path) return [];
   return isTwoStory(level) ? [...WINDOWS, ...UPPER_WINDOWS] : WINDOWS;
 }
 
 /**
- * 대문 앞 데크 모양 (집 안쪽 좌표, 바닥 0). 집마다 얹는 높이가 달라서(deckBaseY) 단계 모양과 따로 놓습니다 (같은 묶음)
+ * 대문 앞 마루 모양 (집 안쪽 좌표, 바닥 0). 집마다 얹는 높이가 달라서(deckBaseY) 단계 모양과 따로 놓습니다 (같은 묶음)
  */
 export function deckShape(): THREE.BufferGeometry {
   return finish(deckPieces())!;
