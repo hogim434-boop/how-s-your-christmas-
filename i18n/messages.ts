@@ -273,6 +273,9 @@ export type Messages = {
   /** 초대 화면 (12.4): 지금 어느 계정으로 들어가는지 ({provider}=LINE·카카오·Google) + 다른 계정으로 바꾸기 */
   inviteSignedInAs: string;
   inviteSwitchAccount: string;
+  /** 라인·카카오톡 안의 브라우저에서 바깥 브라우저로 열기 (12.4) */
+  openInBrowser: string;
+  openInBrowserHint: string;
   /** 로그인 수단 이름 */
   providerKakao: string;
   /** 편지를 저장하지 못했을 때 / 그 사람에게 이미 보낸 편지가 있을 때 */
@@ -640,6 +643,8 @@ const messages = {
     villageDeleted: "村を削除しました",
     inviteSignedInAs: "{provider}アカウントで参加します",
     inviteSwitchAccount: "別のアカウントで参加する",
+    openInBrowser: "ブラウザ（Safari・Chrome）で開く",
+    openInBrowserHint: "アプリの中だとログインが途中で切れることがあります",
     providerKakao: "カカオ",
     villageRenameConfirm: "この名前にする",
     villageRenamed: "村の名前を変えました",
@@ -991,6 +996,8 @@ const messages = {
     villageDeleted: "마을을 삭제했어요",
     inviteSignedInAs: "{provider} 계정으로 들어가요",
     inviteSwitchAccount: "다른 계정으로 들어가기",
+    openInBrowser: "브라우저(Safari·Chrome)로 열기",
+    openInBrowserHint: "앱 안에서는 로그인이 중간에 끊길 수 있어요",
     providerKakao: "카카오",
     villageRenameConfirm: "이 이름으로 할게요",
     villageRenamed: "마을 이름을 바꿨어요",
