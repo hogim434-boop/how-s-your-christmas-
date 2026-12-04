@@ -347,12 +347,14 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          kind: string | null
           user_id: string
           village_id: string
         }
         Insert: {
           created_at?: string
           id?: string
+          kind?: string | null
           user_id: string
           village_id: string
         }
@@ -621,7 +623,10 @@ export type Database = {
           slot: number
         }[]
       }
-      record_story_share: { Args: { p_village: string }; Returns: undefined }
+      record_story_share: {
+        Args: { p_kind?: string; p_village: string }
+        Returns: undefined
+      }
       delete_village: { Args: { p_village: string }; Returns: undefined }
       rename_village: {
         Args: { p_name: string; p_village: string }
