@@ -22,8 +22,14 @@ export type NameTagData = {
   label: string;
   /** "내 집"이면 강조 색 */
   isMe: boolean;
+  /** 마을 밖 편지 5단계(최고 단계) 집이면 금색 이름표 + 별 (멀리서도 최고 단계 집이 보이게, 12.3) */
+  gold?: boolean;
   /** 이름표가 떠 있을 3D 좌표 */
   position: [number, number, number];
+  /** 내 집 이름표 옆 작은 칩 글자 (예: "💌 2/3" = 받은 편지 2통, 3통이면 다음 장식). 공유 유도 ①, 12.4 */
+  progress?: string;
+  /** 내 집 이름표 버튼의 설명 (화면 읽기용) */
+  actionLabel?: string;
 };
 
 /** 글자 상자의 HTML id. Projector가 이 id로 상자를 찾아 위치를 옮깁니다. */
@@ -33,35 +39,97 @@ interface NameTagLayerProps {
   tags: NameTagData[];
   /** 함께 걷기: 접속 중인 주민 목록. 주면 그 주민의 집 이름표에 초록 점을 붙입니다 (Task 025-6) */
   onlineStore?: OnlineStore;
+  /**
+   * 주면 "내 집" 이름표가 버튼이 되어, 누르면 이 함수를 부릅니다 (스토리로 편지 받기 시트 열기, 공유 유도 ① 12.4).
+   * 다른 이름표는 그대로 터치를 통과시킵니다
+   */
+  onSelectMine?: () => void;
 }
 
-/** 이름표 글자 상자 모음 (3D 위에 겹쳐 보이며 터치는 통과시킵니다) */
-export function NameTagLayer({ tags, onlineStore }: NameTagLayerProps) {
+/** 이름표 색 (금색 = 5단계 집, 남색 = 내 집, 크림 = 다른 주민) */
+function tagColor(tag: NameTagData): string {
+  if (tag.gold) return "bg-[#ffcf4a] font-semibold text-[#3a2a08] ring-1 ring-[#c98f12]";
+  return tag.isMe ? "bg-[#232b52] text-[#fff6e5]" : "bg-[#fff6e5]/90 text-[#232b52]";
+}
+
+/** 이름표 모양 (크기·둥근 모서리·그림자) */
+const TAG_INNER = "rounded-full px-2.5 py-0.5 text-xs shadow-sm ";
+const TAG_BASE = "absolute left-0 top-0 select-none whitespace-nowrap " + TAG_INNER;
+
+/** 이름표 글자 상자 모음 (3D 위에 겹쳐 보이며 터치는 통과시킵니다. 내 이름표 버튼만 예외) */
+export function NameTagLayer({ tags, onlineStore, onSelectMine }: NameTagLayerProps) {
   // 누가 들어오거나 나갈 때만 바뀌는 목록 (걸어 다니는 것으로는 다시 그려지지 않습니다)
   const onlineIds = useOnlineIds(onlineStore);
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true">
-      {tags.map((tag) => (
-        <span
-          key={tag.id}
-          id={tagElementId(tag.id)}
-          // 처음엔 숨겨 두고, 위치가 계산되면 보이게 합니다
-          className={
-            "absolute left-0 top-0 select-none whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs shadow-sm " +
-            (tag.isMe ? "bg-[#232b52] text-[#fff6e5]" : "bg-[#fff6e5]/90 text-[#232b52]")
-          }
-          style={{ visibility: "hidden" }}
-        >
-          {/* 접속 중 표시: 지금 이 마을에 들어와 있는 주민의 집에 작은 초록 점 (3D가 아니라 글자 상자 안의 CSS 동그라미) */}
-          {!tag.isMe && onlineIds.includes(tag.id) && (
-            <span
-              data-online-dot
-              className="mr-1 inline-block size-1.5 rounded-full bg-emerald-500 align-middle ring-1 ring-white/80"
-            />
-          )}
-          {tag.label}
-        </span>
-      ))}
+    // 내 이름표 버튼이 있으면 화면 읽기 도구가 그 버튼은 읽도록, 숨김 표시를 상자마다 따로 붙입니다
+    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden={onSelectMine ? undefined : true}>
+      {tags.map((tag) => {
+        const content = (
+          <>
+            {/* 접속 중 표시: 지금 이 마을에 들어와 있는 주민의 집에 작은 초록 점 (3D가 아니라 글자 상자 안의 CSS 동그라미) */}
+            {!tag.isMe && onlineIds.includes(tag.id) && (
+              <span
+                data-online-dot
+                className="mr-1 inline-block size-1.5 rounded-full bg-emerald-500 align-middle ring-1 ring-white/80"
+              />
+            )}
+            {tag.gold && "★ "}
+            {tag.label}
+          </>
+        );
+        if (tag.isMe && onSelectMine) {
+          return (
+            <button
+              key={tag.id}
+              id={tagElementId(tag.id)}
+              type="button"
+              aria-label={tag.actionLabel}
+              // 이름표를 누를 때 화면 탭(그 자리로 걸어가기)으로 새지 않게 막습니다
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectMine();
+              }}
+              // 바깥 버튼은 자리만 잡습니다 (매 장면 위치 transform). 모양·누를 때 작아지기는 안쪽 상자가 맡습니다
+              // ⚠️ 누를 때 작아지기(scale)를 위치를 옮기는 이 버튼에 걸면, scale이 "옮긴 뒤 화면 왼쪽 위 기준"으로 줄어들어
+              //    이름표가 누르는 순간 왼쪽 위로 끌려갑니다 (12.4 사용자 제보 "그 자리에서 눌리지 않고 위치가 바뀌면서 눌림")
+              // ⚠️ transition-transform도 쓰지 않습니다: 위치까지 늦게 따라가서 걸을 때 이름표가 미끄러집니다 (12.4 사용자 제보)
+              className="group pointer-events-auto absolute left-0 top-0 cursor-pointer select-none whitespace-nowrap"
+              // 처음엔 숨겨 두고, 위치가 계산되면 보이게 합니다 (숨겨진 동안은 눌리지도 않음)
+              style={{ visibility: "hidden" }}
+            >
+              {/* 보이는 크기는 그대로 두고, 손가락으로 누르기 쉽게 누르는 범위만 넓힙니다 (높이 44px 이상) */}
+              <span aria-hidden className="absolute -inset-x-2 -inset-y-3" />
+              {/* 보이는 이름표: 자기 가운데를 기준으로 제자리에서 살짝 작아집니다 */}
+              <span className={TAG_INNER + tagColor(tag) + " block transition-[scale] group-active:scale-95"}>
+                {content}
+                {tag.progress && (
+                  <span
+                    className={
+                      "ml-1.5 inline-block rounded-full px-1.5 text-[11px] font-semibold tabular-nums " +
+                      (tag.gold ? "bg-black/10" : "bg-white/20")
+                    }
+                  >
+                    {tag.progress}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        }
+        return (
+          <span
+            key={tag.id}
+            id={tagElementId(tag.id)}
+            aria-hidden={onSelectMine ? true : undefined}
+            // 처음엔 숨겨 두고, 위치가 계산되면 보이게 합니다
+            className={TAG_BASE + tagColor(tag)}
+            style={{ visibility: "hidden" }}
+          >
+            {content}
+          </span>
+        );
+      })}
     </div>
   );
 }
