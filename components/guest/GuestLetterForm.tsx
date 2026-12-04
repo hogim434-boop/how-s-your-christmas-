@@ -16,7 +16,6 @@ import type { PaperKey } from "@/lib/letters/papers";
 import { UI_COLORS } from "@/lib/village/theme";
 import { sendGuestLetterAction } from "@/app/to/[code]/actions";
 import { HouseLevelPicture } from "./HouseLevelPicture";
-import { LegalLinks } from "@/components/legal/LegalLinks";
 
 interface GuestLetterFormProps {
   code: string;
@@ -180,8 +179,8 @@ export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormP
       <Link href="/" className="text-xs underline-offset-2 hover:underline" style={{ color: UI_COLORS.muted }}>
         {t.appName}
       </Link>
-      {/* 이름을 적기 전에 개인정보처리방침을 볼 수 있게 (12.4) */}
-      <LegalLinks className="-my-2" style={{ color: UI_COLORS.muted }} />
+      {/* ⚠️ 12.4 사용자 결정: 이용약관·개인정보처리방침 링크는 이 화면에서 뺌 (전에는 여기 LegalLinks가 있었음).
+          로그인 없이 이름·편지를 받는 화면이라, 나중에 다시 넣을 수 있음 → components/legal/LegalLinks */}
     </div>
   );
 }
