@@ -91,7 +91,7 @@ import { DEFAULT_PAPER } from "@/lib/letters/papers";
 import { DEFAULT_PARTS, loadCharacterParts, partsFromSeed, saveCharacterParts } from "@/lib/character/parts";
 import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
-import { getMessages, type Locale } from "@/i18n/messages";
+import { countText, getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
 import { loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
 import { nextSeen, revisitBanner } from "@/lib/village/revisit";
@@ -1254,7 +1254,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           <TopBar
             villageName={villageName}
             ddayText={
-              phase === "before" ? t.ddayLabel.replace("{n}", String(dday.days)) : phase === "christmas" ? t.merryChristmas : ""
+              phase === "before" ? countText(t.ddayLabel, dday.days) : phase === "christmas" ? t.merryChristmas : ""
             }
             ddayCaption={phase === "before" ? t.untilChristmas : undefined}
             percent={percent}

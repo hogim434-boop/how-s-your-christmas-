@@ -14,6 +14,7 @@ import { useState } from "react";
 import { ChevronRight, Lock, Mail, MailOpen, Pencil, Trash2 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useMessages } from "@/i18n/LocaleContext";
+import { countText } from "@/i18n/messages";
 import type { ReceivedLetter } from "@/lib/letters/types";
 import type { PaperKey } from "@/lib/letters/papers";
 import { isUnread, unreadCount } from "@/lib/letters/reading";
@@ -100,7 +101,7 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
       <div className="min-w-0 self-center">
         <p className="text-sm font-semibold">{t.letterLocked}</p>
         <p className="text-xs" style={{ color: UI_COLORS.muted }}>
-          {t.letterLockedUntil.replace("{n}", String(daysLeft))}
+          {countText(t.letterLockedUntil, daysLeft)}
         </p>
       </div>
     </li>

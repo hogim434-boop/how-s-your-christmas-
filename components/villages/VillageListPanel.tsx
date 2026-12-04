@@ -23,6 +23,7 @@
 import { useCallback, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Trash2, Users } from "lucide-react";
 import { useMessages } from "@/i18n/LocaleContext";
+import { countText } from "@/i18n/messages";
 import { UI_COLORS } from "@/lib/village/theme";
 import { slideIndexFromScroll } from "@/lib/villages/carousel";
 import type { VillageListItem } from "@/lib/villages/list";
@@ -159,7 +160,7 @@ export function VillageListPanel({ items, status, onSelect, onRetry, onDelete }:
             const residents =
               village.kind === "friends"
                 ? t.villageResidentCapacity.replace("{n}", String(village.residentCount)).replace("{c}", String(village.capacity))
-                : t.villageResidentCount.replace("{n}", String(village.residentCount));
+                : countText(t.villageResidentCount, village.residentCount);
             return (
               <li key={village.id} className={`${SLIDE} ${i === index ? "" : SLIDE_IDLE}`}>
                 <button
