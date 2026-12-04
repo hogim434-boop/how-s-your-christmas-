@@ -1,6 +1,6 @@
 "use client";
 
-// 라인·카카오톡 안의 브라우저에서 우리 사이트가 열리면, 바로 바깥 브라우저(Safari·Chrome)로 넘겨 주는 부품입니다. (12.4)
+// 라인·카카오톡·인스타그램 안의 브라우저에서 우리 사이트가 열리면, 바로 바깥 브라우저(Safari·Chrome)로 넘겨 주는 부품입니다. (12.4)
 // 화면에는 아무것도 그리지 않고, 모든 페이지를 감싸는 app/layout.tsx에 한 번만 둡니다.
 //
 // 💡 왜? 앱 안의 브라우저는 Safari·Chrome과 로그인 기록(쿠키)을 따로 씁니다.
@@ -29,7 +29,7 @@ export function InAppEscape() {
     if (!shouldEscape(kind, window.location.href, tried)) return;
 
     // replace: 방문 기록을 늘리지 않고 이동합니다 (뒤로 가기를 눌러도 다시 이 자리로 오지 않게)
-    window.location.replace(externalBrowserUrl(kind, window.location.href));
+    window.location.replace(externalBrowserUrl(kind, window.location.href, navigator.userAgent));
   }, []);
 
   return null;
