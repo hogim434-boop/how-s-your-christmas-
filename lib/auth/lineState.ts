@@ -11,6 +11,32 @@ export const LINE_STATE_MAX_AGE = 600;
 
 export type LineState = { state: string; nonce: string; next: string | null; invite: string | null };
 
+/** 무작위 글자(state)의 길이. randomBytes(24)를 base64url로 바꾸면 항상 32글자입니다 */
+const STATE_RANDOM_LENGTH = 32;
+
+/**
+ * 위조 방지 글자(state) 뒤에 초대 코드를 붙입니다. (12.4: 라인 앱에서 연 초대 링크가 엉뚱한 마을로 가던 문제)
+ *
+ * 💡 왜 붙이나요? 휴대폰에서는 LINE·카카오 로그인 도중 "다른 브라우저"(예: 라인 안 브라우저 → Safari)로
+ *    넘어가 돌아오는 일이 있습니다. 그러면 처음 브라우저에 맡겨 둔 쿠키가 없어 초대 코드를 잃어버립니다.
+ *    state는 로그인 서비스가 "그대로" 돌려주는 값이라, 여기에 초대 코드를 실어 두면 브라우저가 바뀌어도 남습니다.
+ * 💡 안전한가요? 초대 코드는 링크에 원래 드러나 있는 값이고, 위조 방지 확인(쿠키와 비교)은 그대로 합니다.
+ *    브라우저가 바뀌면 로그인은 여전히 실패하지만, 적어도 "초대 화면"으로 돌아가게 됩니다.
+ * 💡 구분 글자(. 등)를 쓰지 않고 "앞 32글자 = 무작위, 나머지 = 초대 코드"로 나눕니다.
+ *    두 쪽 모두 영문·숫자·-·_ 만 써서 로그인 서비스가 거절할 글자가 섞이지 않습니다.
+ */
+export function stateWithInvite(random: string, invite: string | null): string {
+  return invite ? `${random}${invite}` : random;
+}
+
+/** 로그인 서비스가 돌려준 state에서 초대 코드를 꺼냅니다. 없거나 모양이 이상하면 null */
+export function inviteFromState(state: string | null): string | null {
+  if (!state || state.length <= STATE_RANDOM_LENGTH) return null;
+  const invite = state.slice(STATE_RANDOM_LENGTH);
+  // 초대 코드 규칙(영문·숫자·-·_ 1~64자)에 맞을 때만 씁니다 (lib/auth/next.ts의 safeInviteCode와 같은 규칙)
+  return /^[A-Za-z0-9_-]{1,64}$/.test(invite) ? invite : null;
+}
+
 /** 쿠키에 넣을 글자로 바꾸기 */
 export function encodeLineState(value: LineState): string {
   return JSON.stringify(value);

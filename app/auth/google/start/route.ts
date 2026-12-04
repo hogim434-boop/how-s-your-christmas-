@@ -10,7 +10,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { appOrigin, redirectTo } from "@/lib/auth/finish";
 import { googleClient } from "@/lib/auth/google";
 import { GOOGLE_CALLBACK_PATH, GOOGLE_STATE_COOKIE, buildGoogleAuthorizeUrl } from "@/lib/auth/googleUrls";
-import { LINE_STATE_MAX_AGE, encodeLineState } from "@/lib/auth/lineState";
+import { LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "@/lib/auth/lineState";
 import { loginUrl, safeInviteCode, safeNextPath } from "@/lib/auth/next";
 
 export async function GET(request: NextRequest) {
@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
   if (!client) return redirectTo(request, loginUrl({ next, invite, error: "config" }));
 
   // randomBytes: 예측할 수 없는 무작위 값 (Math.random은 예측될 수 있어 보안용으로 쓰지 않습니다)
-  const state = randomBytes(24).toString("base64url");
+  // state 뒤에 초대 코드를 붙여 둡니다: 로그인 도중 브라우저가 바뀌어도 초대 코드를 잃지 않게 (lib/auth/lineState.ts)
+  const state = stateWithInvite(randomBytes(24).toString("base64url"), invite);
   const nonce = randomBytes(24).toString("base64url");
   const origin = appOrigin(request);
 

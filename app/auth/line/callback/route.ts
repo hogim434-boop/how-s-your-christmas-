@@ -13,7 +13,7 @@ import type { NextRequest } from "next/server";
 import { appOrigin, destinationAfterLogin, redirectTo } from "@/lib/auth/finish";
 import { exchangeLineCode, lineChannel, verifyLineIdToken } from "@/lib/auth/line";
 import { signInLineUser } from "@/lib/auth/lineSession";
-import { LINE_STATE_COOKIE, decodeLineState } from "@/lib/auth/lineState";
+import { LINE_STATE_COOKIE, decodeLineState, inviteFromState } from "@/lib/auth/lineState";
 import { LINE_CALLBACK_PATH } from "@/lib/auth/lineUrls";
 import { loginUrl, type AuthError } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +28,8 @@ function sameText(a: string, b: string): boolean {
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const saved = decodeLineState(request.cookies.get(LINE_STATE_COOKIE)?.value);
-  const from = { next: saved?.next ?? null, invite: saved?.invite ?? null };
+  // 쿠키가 없으면(로그인 도중 다른 브라우저로 넘어온 경우) 돌아온 state에 실어 둔 초대 코드라도 씁니다 (12.4)
+  const from = { next: saved?.next ?? null, invite: saved?.invite ?? inviteFromState(params.get("state")) };
 
   // 어떤 결과든 맡겨 둔 쿠키는 지웁니다 (한 번만 쓰는 값)
   const done = (path: string) => {

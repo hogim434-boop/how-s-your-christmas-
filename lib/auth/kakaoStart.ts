@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import type { NextResponse } from "next/server";
 import { appOrigin } from "@/lib/auth/finish";
 import { KAKAO_CALLBACK_PATH, KAKAO_STATE_COOKIE } from "@/lib/auth/kakaoUrls";
-import { LINE_STATE_MAX_AGE, encodeLineState } from "@/lib/auth/lineState";
+import { LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "@/lib/auth/lineState";
 
 export type KakaoStart = {
   /** 위조 방지용 무작위 글자 */
@@ -22,7 +22,8 @@ export type KakaoStart = {
 
 export function prepareKakaoStart(request: Request, target: { next: string | null; invite: string | null }): KakaoStart {
   // randomBytes: 예측할 수 없는 무작위 값 (Math.random은 예측될 수 있어 보안용으로 쓰지 않습니다)
-  const state = randomBytes(24).toString("base64url");
+  // state 뒤에 초대 코드를 붙여 둡니다: 로그인 도중 브라우저가 바뀌어도 초대 코드를 잃지 않게 (lib/auth/lineState.ts)
+  const state = stateWithInvite(randomBytes(24).toString("base64url"), target.invite);
   // nonce: 카카오에서는 쓰지 않지만, LINE과 같은 쿠키 모양을 쓰기 위해 채워 둡니다
   const nonce = randomBytes(24).toString("base64url");
   const origin = appOrigin(request);
