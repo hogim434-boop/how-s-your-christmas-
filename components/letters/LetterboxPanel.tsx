@@ -10,7 +10,7 @@
 //  - 커플 마을(12.4): 질문지 답도 편지로 칩니다. 보낸 편지 = 내 답 + 마지막 편지,
 //    받은 편지 = 상대 답(12.25 전에는 잠긴 줄) + 상대 편지. 답은 [고치기]만 있고 지우기는 없습니다.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight, Lock, Mail, MailOpen, Pencil, Trash2 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useMessages } from "@/i18n/LocaleContext";
@@ -69,13 +69,15 @@ interface LetterboxPanelProps {
   onRead: (letterId: string) => void;
   onEdit: (recipientId: string) => void;
   onDelete: (recipientId: string) => void;
+  /** 받은 편지 탭 맨 위에 넣을 "마을 밖에서 온 편지" 카드 (안 B, 12.3) */
+  guestSection?: ReactNode;
   /** 커플 마을이면 질문지 답도 편지처럼 함께 보여 줍니다 (12.4) */
   couple?: CoupleLetterbox;
 }
 
 type Tab = "received" | "sent";
 
-export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete, couple }: LetterboxPanelProps) {
+export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete, guestSection, couple }: LetterboxPanelProps) {
   const t = useMessages();
   const [tab, setTab] = useState<Tab>("received");
   // 지금 "정말 지울까요?"를 묻고 있는 편지 (없으면 null)
@@ -140,6 +142,7 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
         ]}
       />
 
+      {tab === "received" && guestSection}
       {tab === "received" && (
         <ul className="flex flex-col gap-2">
           {receivedTotal === 0 && empty(t.letterboxEmptyReceived)}
