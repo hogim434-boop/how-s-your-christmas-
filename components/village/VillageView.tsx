@@ -70,6 +70,8 @@ import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
 import { fetchVillageName, nameChangeNotice, renameVillage } from "@/lib/villages/rename";
+import { capacityRange, setVillageCapacity } from "@/lib/villages/capacity";
+import { CapacityEditor } from "@/components/village/CapacityEditor";
 import { deleteVillage } from "@/lib/villages/remove";
 import {
   initialSentLetters,
@@ -93,7 +95,7 @@ import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import { countText, getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
+import { loadCapacityAsked, loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
 import { nextSeen, revisitBanner } from "@/lib/village/revisit";
 import { fetchDesigns, saveDesign } from "@/lib/decor/ornamentStore";
 import { ORNAMENT_LEVELS, sameDesigns, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
@@ -143,6 +145,8 @@ type OverlayState =
   | { kind: "nickname" }
   // 마을 이름 바꾸기 (Task 032): 주민이면 누구나
   | { kind: "villageName" }
+  // 정원 조절 창 (12.4, 메뉴의 "마을 정원"). next: "invite"면 처음 초대할 때 거치는 길 → 다 하면 초대 창으로
+  | { kind: "capacity"; next?: "invite" }
   // 마을 삭제 확인 (12.4): 마을 목록에서 고른 마을. 주민이면 누구나, "다른 주민들에게 허락을 받았나요?" 경고 뒤에 삭제
   | { kind: "deleteVillage"; id: string; name: string }
   | { kind: "menu" }
@@ -188,8 +192,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
     () =>
       clip
         ? getDummyVillage({ id, n: SHOOT_RESIDENTS, level: clip.level, names: SHOOT_NAMES[shootLang] })
-        : getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple }),
-    [id, options.n, options.level, options.couple, clip, shootLang],
+        : getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple, cap: options.cap }),
+    [id, options.n, options.level, options.couple, options.cap, clip, shootLang],
   );
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
   // 두 쪽의 모양이 같아서(lib/village/data.ts) 아래 코드는 어느 쪽인지 신경 쓰지 않아도 됩니다
@@ -206,8 +210,19 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const [liveResidentCount, setLiveResidentCount] = useState(village.residents.length);
   const residentCount = Math.max(liveResidentCount, village.residents.length);
   // 정원: 주민이 정원을 넘으면 데이터베이스가 정원을 올리므로, 진행 숫자를 다시 읽을 때 함께 맞춥니다
+  // 💡 12.4부터 만든 사람이 정원을 "줄일" 수 있어서, 예전처럼 "처음 값과 다시 읽은 값 중 큰 쪽"을 쓰지 않고
+  //    가장 최근에 알게 된 값(liveCapacity)을 그대로 씁니다.
   const [liveCapacity, setLiveCapacity] = useState(village.capacity);
-  const required = requiredCount(village.kind, residentCount, Math.max(liveCapacity, village.capacity));
+  // 서버에서 마을 정보를 다시 받아(router.refresh) 정원이 바뀌어 오면 그 값으로 맞춥니다.
+  // (React 공식 문서의 "props가 바뀔 때 state 맞추기" 방법: 이전 값을 기억해 두고 다를 때만 바꿉니다)
+  const [capacityFromServer, setCapacityFromServer] = useState(village.capacity);
+  if (capacityFromServer !== village.capacity) {
+    setCapacityFromServer(village.capacity);
+    setLiveCapacity(village.capacity);
+  }
+  const required = requiredCount(village.kind, residentCount, liveCapacity);
+  // 정원을 고를 수 있는 범위 (친구 마을만, 커플 마을은 null → 메뉴에 정원 줄을 보이지 않음)
+  const capRange = capacityRange(village.kind, residentCount);
   // 장식 단계: 진짜 마을은 지금 진행률로 계산, 연습용 마을(과 ?dev 슬라이더)은 화면 안의 값
   // 💡 연습용 커플 마을(?couple=1)도 진짜처럼 "한 개수"로 계산합니다. 질문에 답할 때마다 5%씩 오르는 것을 확인하기 위해서입니다
   const countsProgress = (realVillage !== undefined || village.kind === "couple") && !options.dev;
@@ -596,6 +611,45 @@ export default function VillageView({ id, options, village: realVillage, level, 
     // 새 주민이 들어와 있으면: 서버에서 마을 정보를 다시 받아 새 집을 그립니다 (화면 전체 새로고침 없이)
     if (next.residentCount > shownResidentCount) router.refresh();
   }, [village.id, village.name, village.residents, myId, shownResidentCount, router, showToast, t.villageRenamedBy]);
+  // 처음 「초대」를 누를 때는 정원 창을 먼저 거칩니다 (12.4)
+  // - 마을을 만든 사람 + 친구 마을 + 이 브라우저에서 아직 안 거쳤을 때만
+  // - 연습용 마을은 브라우저에 남기지 않고 이 화면에서만 기억합니다 (새로고침하면 다시 처음처럼 → 확인하기 쉽게)
+  const capacityAskedRef = useRef(false);
+  const openInvite = useCallback(() => {
+    const asked = capacityAskedRef.current || (!village.isDemo && loadCapacityAsked(village.id));
+    if (capRange !== null && village.isCreator && !asked) {
+      setOverlay({ kind: "capacity", next: "invite" });
+    } else {
+      setOverlay({ kind: "invite" });
+    }
+  }, [capRange, village.isCreator, village.isDemo, village.id]);
+  // 정원 창에서 「다음: 친구 초대하기」를 누르면: 거쳤다고 기억하고 초대 창을 엽니다
+  const continueToInvite = useCallback(() => {
+    capacityAskedRef.current = true;
+    if (!village.isDemo) saveCapacityAsked(village.id);
+    setOverlay({ kind: "invite" });
+  }, [village.isDemo, village.id]);
+  // 정원 조절 (12.4): 메뉴의 정원 창에서 저장을 누르면 부릅니다. 줄이면 진행률·장식이 바로 늘어납니다
+  const handleCapacitySave = useCallback(async (capacity: number): Promise<boolean> => {
+    // 연습용 마을(?cap=): 데이터베이스에 없으므로 화면 안에서만 정원을 바꿉니다
+    if (village.isDemo) {
+      setLiveCapacity(capacity);
+      showToast(t.capacitySaved.replace("{n}", String(capacity)));
+      setOverlay(null);
+      return true;
+    }
+    const result = await setVillageCapacity(village.id, capacity);
+    if (result.ok) {
+      setLiveCapacity(result.capacity);
+      showToast(t.capacitySaved.replace("{n}", String(result.capacity)));
+      setOverlay(null);
+    } else {
+      showToast(t.capacityFailed);
+    }
+    // 성공·실패와 상관없이 서버의 최신 숫자로 한 번 더 맞춥니다 (그 사이 친구가 들어왔을 수도 있음)
+    void refreshProgress();
+    return result.ok;
+  }, [village.id, village.isDemo, showToast, t.capacitySaved, t.capacityFailed, refreshProgress]);
   // 함께 걷기의 실시간 연결: 진짜 마을이고 기능이 켜져 있을 때만 엽니다 (lib/village/useLiveWalk.ts)
   // 화면이 모르는 주민(방금 입주한 사람)의 소식이 오면 진행 숫자를 다시 읽어 새 집을 그립니다
   const residentIds = useMemo(() => village.residents.map((r) => r.id), [village.residents]);
@@ -1475,6 +1529,37 @@ export default function VillageView({ id, options, village: realVillage, level, 
         {/* key: 이름이 바뀌면 입력칸을 새 이름으로 다시 시작합니다 */}
         {me && <NicknameForm key={me.name} currentName={me.name} onConfirm={handleNicknameConfirm} />}
       </Overlay>
+      {/* 정원 조절 창 (12.4): 만든 사람만 −/＋·저장, 다른 주민은 숫자만 봅니다 */}
+      <Overlay open={overlay?.kind === "capacity"} onClose={closeOverlay} title={t.capacityMenu}>
+        {overlay?.kind === "capacity" && capRange && (
+          <CapacityEditor
+            capacity={liveCapacity}
+            residentCount={residentCount}
+            range={capRange}
+            canEdit={village.isCreator}
+            labels={{
+              title: t.capacityTitle,
+              letters: t.capacityLetters,
+              unit: t.villageCapacityUnit,
+              minus: t.villageCapacityMinus,
+              plus: t.villageCapacityPlus,
+              residents: t.capacityResidents,
+              explain: t.capacityExplain,
+              whenDown: t.capacityWhenDown,
+              whenUp: t.capacityWhenUp,
+              minHint: t.capacityMinHint,
+              creatorOnly: t.capacityCreatorOnly,
+              save: t.capacitySave,
+            }}
+            onSave={handleCapacitySave}
+            next={
+              overlay.next === "invite"
+                ? { label: t.capacityNextInvite, hint: t.capacityLaterHint, onNext: continueToInvite }
+                : undefined
+            }
+          />
+        )}
+      </Overlay>
       <Overlay open={overlay?.kind === "villageName"} onClose={closeOverlay} title={t.villageRenameTitle}>
         {/* key: 이름이 바뀌면 입력칸을 새 이름으로 다시 시작합니다 */}
         <VillageNameForm key={villageName} currentName={villageName} onConfirm={handleVillageNameConfirm} />
@@ -1518,6 +1603,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
           customize: t.customize,
           nickname: t.nickname,
           villageName: t.villageRename,
+          capacity: t.capacityMenu,
+          capacityValue: t.capacityMenuValue.replace("{n}", String(residentCount)).replace("{c}", String(liveCapacity)),
           invite: t.invite,
           villages: t.villages,
           skyMode: t.skyMode,
@@ -1532,13 +1619,14 @@ export default function VillageView({ id, options, village: realVillage, level, 
         onOpenLetterbox={openLetterbox}
         onOpenCustomize={() => setOverlay({ kind: "customize" })}
         // 12.4: 예전에는 바로 복사만 했는데, 이제 초대 창을 열어 카카오톡·LINE으로 바로 보낼 수 있게 합니다
-        onOpenInvite={() => setOverlay({ kind: "invite" })}
+        onOpenInvite={openInvite}
         onOpenVillages={openVillages}
         onOpenHowTo={() => setOverlay({ kind: "howto" })}
         // 닉네임은 진짜 마을에서만 바꿀 수 있습니다 (연습용 마을은 저장할 곳이 없음)
         onOpenNickname={village.isDemo ? undefined : () => setOverlay({ kind: "nickname" })}
         // 마을 이름도 진짜 마을에서만, 주민이면 누구나 바꿀 수 있습니다 (Task 032)
         onOpenVillageName={village.isDemo ? undefined : () => setOverlay({ kind: "villageName" })}
+        onOpenCapacity={capRange === null ? undefined : () => setOverlay({ kind: "capacity" })}
         sky={sky}
         onSkyChange={changeSky}
         locale={locale}
