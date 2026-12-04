@@ -12,12 +12,12 @@
 //    HTML로만 그려서 3D 장면의 그리기 부담을 늘리지 않습니다.
 
 import { useEffect } from "react";
-import { Mail, Sparkles, X } from "lucide-react";
+import { House, Mail, Sparkles, X } from "lucide-react";
 import { UI_COLORS } from "@/lib/village/theme";
 
 interface RevisitBannerProps {
-  /** 아이콘 종류: 새 장식(반짝임) / 편지(봉투) */
-  icon: "ornament" | "letter";
+  /** 아이콘 종류: 새 장식(반짝임) / 편지(봉투) / 내 집 레벨 업(집, 12.4) */
+  icon: "ornament" | "letter" | "house";
   /** 큰 글자. 예: "새로운 장식이 달렸어요" */
   text: string;
   /** 작은 글자(없어도 됨). 예: 새 장식 이름 */
@@ -40,7 +40,7 @@ export function RevisitBanner({ icon, text, detail, closeLabel, onOpen, onClose 
     return () => clearTimeout(timer);
   }, [onClose]);
 
-  const Icon = icon === "letter" ? Mail : Sparkles;
+  const Icon = icon === "letter" ? Mail : icon === "house" ? House : Sparkles;
   return (
     // role="status": 화면 읽기 도구가 내용을 읽어 줍니다
     // pointer-events-auto: 바깥 HUD 층은 터치를 3D로 흘려보내지만, 이 배너는 직접 누를 수 있어야 합니다
