@@ -470,6 +470,8 @@ export type Messages = {
   guestHouseLevel: string;
   /** 집 단계 이름 (0~5) */
   guestLevelNames: readonly string[];
+  /** 집 업그레이드 창 진행률 막대 아래 짧은 단계 이름 (Lv.1~5, 12.5 B안) */
+  guestLevelShortNames: readonly string[];
   guestMakeOwn: string;
   guestInvalidTitle: string;
   guestInvalidDesc: string;
@@ -482,13 +484,21 @@ export type Messages = {
   guestShareDesc: string;
   // ── 마을 밖 편지: 스토리 공유·밖 편지함·실시간 업그레이드 (안 B, 12.3) ──
   storyShare: string;
+  /** 다음 단계 선물 상자 위 말풍선 ({n} = 남은 통수) */
+  storyLettersLeft: string;
+  /** 공유 아이콘 줄의 이름: 스토리 · 더 보기 */
+  storyIconStory: string;
+  storyIconMore: string;
+  /** 아이콘 줄 아래 분홍 알약: 스토리에는 링크 스티커로 */
+  storyStickerHint: string;
+  /** 링크 칸 오른쪽 버튼 */
+  storyCopy: string;
   storyShareDesc: string;
-  storyStep1: string;
-  storyStep2: string;
-  storyStep3: string;
-  storyShareButton: string;
   storySaveImage: string;
-  storyCopyLink: string;
+  /** 「LINEで送る」 버튼과 그 아래 한 줄, LINE으로 나가는 글, 인스타 쪽 구분선 (12.5 A안) */
+  storyLineButton: string;
+  /** LINE 대화방으로 나가는 글 (바로 다음 줄에 링크가 붙습니다) */
+  storyLineMessage: string;
   storyLinkCopied: string;
   storyShareUnsupported: string;
   storyLoadFailed: string;
@@ -500,10 +510,7 @@ export type Messages = {
   /** 편지함 "밖에서 온 편지" 구역 ({n} = 통수) */
   guestLettersTitle: string;
   guestLettersCount: string;
-  guestLettersNext: string;
-  guestLettersMax: string;
   guestLettersLocked: string;
-  guestLettersEmpty: string;
   /** 실시간 집 업그레이드 안내 ({name} = 주민, {lv} = 단계) */
   guestLevelUpMine: string;
   guestLevelUpOther: string;
@@ -908,7 +915,8 @@ const messages = {
     guestStart: "手紙を書く",
     guestSentTitle: "{name}さんのポストに手紙が届きました！",
     guestHouseLevel: "{name}さんの家 Lv.{lv}",
-    guestLevelNames: ["ふつうの家", "ウッドデッキのある家", "電球がきらめく家", "エルフが遊びに来た家", "2階建てになった家", "金の星の小屋"],
+    guestLevelNames: ["ふつうの家", "ウッドデッキのある家", "イルミネーションが輝く家", "小人が遊びに来た家", "2階建てになった家", "金の星の小屋"],
+    guestLevelShortNames: ["ウッドデッキ", "イルミ", "小人", "2階建て", "金の星"],
     guestMakeOwn: "わたしも村をつくる",
     guestInvalidTitle: "このリンクは使えません",
     guestInvalidDesc: "リンクが間違っているか、相手が村を出たようです",
@@ -919,13 +927,15 @@ const messages = {
     guestShareTitle: "{name}さんに手紙を書いてください",
     guestShareDesc: "手紙が届くたびに{name}さんの家がクリスマスの飾りでにぎやかになります",
     storyShare: "家をアップグレード",
+    storyLettersLeft: "あと{n}通！",
+    storyIconStory: "ストーリー",
+    storyIconMore: "その他",
+    storyStickerHint: "ストーリーはリンクスタンプで貼ってください",
+    storyCopy: "コピー",
     storyShareDesc: "村の外の友だちからも、手紙をもらおう",
-    storyStep1: "ボタンでリンクをコピー",
-    storyStep2: "インスタでストーリーを作成",
-    storyStep3: "リンクスタンプで投稿",
-    storyShareButton: "ストーリーでシェア",
     storySaveImage: "画像を保存",
-    storyCopyLink: "リンクをコピー",
+    storyLineButton: "LINEで送る",
+    storyLineMessage: "クリスマスに開ける手紙、書いてくれたらうれしいな🎄\nログインなしで1分で書けるよ👇",
     storyLinkCopied: "リンクをコピーしました",
     storyShareUnsupported: "このブラウザでは直接シェアできません。画像を保存して、リンクをコピーしてください",
     storyLoadFailed: "リンクを作成できませんでした。もう一度お試しください",
@@ -935,10 +945,7 @@ const messages = {
     storyImageSticker: "タップして手紙を書く",
     guestLettersTitle: "村の外から届いた手紙",
     guestLettersCount: "{n}通",
-    guestLettersNext: "あと{n}通で家がアップグレードします",
-    guestLettersMax: "家が最高の段階になりました",
     guestLettersLocked: "12月25日に開けます",
-    guestLettersEmpty: "村の外の友だちにも、リンクを送ってみよう",
     guestLevelUpMine: "手紙が届いて、わたしの家がLv.{lv}になりました！",
     guestLevelUpOther: "{name}さんの家がLv.{lv}になりました！",
   },
@@ -1336,6 +1343,7 @@ const messages = {
     guestSentTitle: "{name}님 우체통에 편지가 들어갔어요!",
     guestHouseLevel: "{name}님의 집 Lv.{lv}",
     guestLevelNames: ["평범한 집", "현관 마루가 생긴 집", "전구가 반짝이는 집", "엘프가 놀러 온 집", "2층으로 커진 집", "황금 별 오두막"],
+    guestLevelShortNames: ["현관 마루", "전구", "엘프", "2층집", "황금 별"],
     guestMakeOwn: "나도 마을 만들기",
     guestInvalidTitle: "사용할 수 없는 링크예요",
     guestInvalidDesc: "링크가 잘못되었거나, 받는 사람이 마을을 떠났어요",
@@ -1346,13 +1354,15 @@ const messages = {
     guestShareTitle: "{name}님에게 편지를 써 주세요",
     guestShareDesc: "편지가 올 때마다 {name}님의 집이 크리스마스 장식으로 화려해져요",
     storyShare: "내 집 업그레이드",
-    storyShareDesc: "마을 밖 친구들한테도 편지 받아 보세요",
-    storyStep1: "아래 버튼으로 링크 복사",
-    storyStep2: "인스타 스토리 고르기",
-    storyStep3: "링크 스티커에 붙여 넣기",
-    storyShareButton: "스토리에 링크 올리기",
+    storyLettersLeft: "{n}통 남았어요!",
+    storyIconStory: "스토리",
+    storyIconMore: "더 보기",
+    storyStickerHint: "스토리에는 링크 스티커로 붙여 주세요",
+    storyCopy: "복사",
+    storyShareDesc: "마을 밖 친구들한테도 편지를 받아 보세요",
     storySaveImage: "이미지 저장",
-    storyCopyLink: "링크만 복사",
+    storyLineButton: "LINE으로 보내기",
+    storyLineMessage: "크리스마스에 열어 볼 편지, 써 주면 좋겠어🎄\n로그인 없이 1분이면 쓸 수 있어👇",
     storyLinkCopied: "편지 링크를 복사했어요",
     storyShareUnsupported: "이 브라우저에서는 바로 공유할 수 없어요. 이미지를 저장하고 링크를 복사해 주세요",
     storyLoadFailed: "링크를 만들지 못했어요. 다시 시도해 주세요",
@@ -1362,10 +1372,7 @@ const messages = {
     storyImageSticker: "눌러서 편지 쓰기",
     guestLettersTitle: "마을 밖에서 온 편지",
     guestLettersCount: "{n}통",
-    guestLettersNext: "{n}통 더 받으면 집이 업그레이드돼요",
-    guestLettersMax: "집이 최고 단계가 되었어요",
     guestLettersLocked: "12월 25일에 열 수 있어요",
-    guestLettersEmpty: "마을 밖 친구들에게도 링크를 보내 보세요",
     guestLevelUpMine: "편지가 모여서 내 집이 Lv.{lv}가 되었어요!",
     guestLevelUpOther: "{name}님의 집이 Lv.{lv}가 되었어요!",
   },
