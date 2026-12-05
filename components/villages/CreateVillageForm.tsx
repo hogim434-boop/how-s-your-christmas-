@@ -12,12 +12,12 @@
 //    ┌───────────────────────┐
 //    │ 💑 恋人と          ›  │
 //    └───────────────────────┘
-//    村の名前やニックネームは、あとからメニューで変えられます
 //
 // - 마을 이름: 「○○さんの村」 자동 (lib/villages/rules.ts autoVillageName). 나중에 메뉴에서 누구나 바꿀 수 있음
 // - 닉네임: 로그인 이름(LINE·카카오·Google)을 그대로. 나중에 메뉴에서 바꿀 수 있음
 // - 정원: 친구 마을은 3명으로 시작. 처음 「초대」를 누를 때 정원 창을 한 번 거치고, 메뉴 「마을 정원」에서 언제든 바꿈.
 //   사람이 정원보다 많이 들어오면 데이터베이스가 자동으로 늘립니다
+// - (12.5) 카드 아래 「이름·닉네임은 나중에 바꿀 수 있어요」 안내는 설명을 줄이려고 뺐습니다
 // - 만들면 바로 그 마을로 가서 캐릭터 꾸미기 창을 엽니다 (예전에 "만든 뒤" 화면의 버튼이 가던 곳)
 //
 // "만들기"는 데이터베이스의 create_village 함수가 처리합니다. 마을 저장 + 만든 사람을 첫 주민으로 + 초대 코드 만들기를 한 번에 합니다.
@@ -137,10 +137,6 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
           );
         })}
       </div>
-
-      <p className="text-pretty text-center text-xs [&:lang(ko)]:break-keep" style={{ color: UI_COLORS.muted }}>
-        {t.createVillageLaterHint}
-      </p>
 
       {/* 저장 실패 안내 (화면 읽기 도구가 바로 읽어 주도록 role="alert") */}
       {failed && (

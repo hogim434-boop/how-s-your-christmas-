@@ -76,12 +76,8 @@ export type Messages = {
   capacityResidents: string;
   /** 정원이 무엇인지 한 줄 설명 */
   capacityExplain: string;
-  /** 정원을 줄였을 때 미리 알려 주는 말 */
-  capacityWhenDown: string;
   /** 정원을 늘렸을 때 미리 알려 주는 말 */
   capacityWhenUp: string;
-  /** 지금 인원보다 적게는 못 내린다는 안내 ({n} = 내릴 수 있는 가장 작은 정원) */
-  capacityMinHint: string;
   /** 만든 사람이 아닐 때 */
   capacityCreatorOnly: string;
   /** 저장 버튼 */
@@ -358,8 +354,6 @@ export type Messages = {
   /** 카드 이름: 친구와 / 연인과 */
   kindFriendsCard: string;
   kindCoupleCard: string;
-  /** 카드 아래 안심 문구: 이름·닉네임은 나중에 바꿀 수 있음 */
-  createVillageLaterHint: string;
   /** 자동 마을 이름 ({name} = 닉네임) */
   autoVillageName: string;
   /** 닉네임이 없을 때의 마을 이름 */
@@ -375,8 +369,6 @@ export type Messages = {
   /** 마을 만들기: 정원(목표 인원) 고르기 */
   villageCapacityLabel: string;
   villageCapacityUnit: string;
-  /** 정원은 줄일 수 없다는 경고 */
-  villageCapacityWarning: string;
   villageCapacityMinus: string;
   villageCapacityPlus: string;
   createVillageButton: string;
@@ -535,7 +527,7 @@ const messages = {
     untilChristmas: "クリスマスまで",
     progressAria: "進行度",
     gaugeTitle: "ツリーの飾りつけ",
-    gaugeHint: "飾りをタップすると、村のどこにあるか光って教えてくれます",
+    gaugeHint: "タップで場所を見る",
     gaugeLocked: "まだ",
     gaugeSecret: "何が飾られるかはお楽しみ",
     gaugeStampCount: "スタンプ {n} / 10",
@@ -550,13 +542,11 @@ const messages = {
     capacityPeopleValue: "{n}人",
     capacityResidents: "今いる人",
     capacityExplain: "定員の全員がおたがいに1通ずつ手紙を送ると、ツリーが完成します",
-    capacityWhenDown: "ツリーが早く完成します",
-    capacityWhenUp: "完成が遠くなり、飾りが少し外れることがあります",
-    capacityMinHint: "{n}〜30人から選べます",
+    capacityWhenUp: "飾りが少し外れることがあります",
     capacityCreatorOnly: "定員は村を作った人だけが変えられます",
     capacitySave: "保存する",
     capacityNextInvite: "次へ：友達を招待する",
-    capacityLaterHint: "迷ったら3人でOK。あとからメニューで変えられます",
+    capacityLaterHint: "迷ったら3人でOK",
     capacitySaved: "定員を{n}人にしました",
     capacityFailed: "定員を変えられませんでした。もう一度お試しください",
     tapHint: "タップした場所まで歩いていきます",
@@ -747,11 +737,11 @@ const messages = {
     howToStep1Title: "友達を村に招待する",
     howToStep1Desc: "メニューの招待リンクを送ると、友達の家が村に建ちます",
     howToStep2Title: "ポストに手紙を入れる",
-    howToStep2Desc: "友達の家の前のポストまで歩いて、手紙を書きます。手紙は12月25日に開けられます",
+    howToStep2Desc: "友達の家の前のポストで手紙を書きます",
     howToStep3Title: "皆でツリーを飾る",
     howToStep3Desc: "手紙が集まるほど、村の大きなツリーに飾りが一つずつ増えます",
     howToStep4Title: "飾りを好きなデザインに変える",
-    howToStep4Desc: "飾りをタップすると形や色を変えられます。村が50・80・100%になると模様・飾り・仕上げも選べます",
+    howToStep4Desc: "飾りをタップすると形や色を変えられます",
     howToStart: "はじめる",
     howToNext: "次へ",
     howToBack: "戻る",
@@ -768,7 +758,7 @@ const messages = {
     nickname: "ニックネーム",
     nicknameTitle: "この村で使う名前",
     nicknameLabel: "この村で使うニックネーム",
-    nicknameDesc: "友達に見える名前です。メニューからいつでも変えられます",
+    nicknameDesc: "友達に見える名前です",
     nicknamePlaceholder: "ニックネームを入力",
     nicknameTooLong: "{max}文字以内で入力してください",
     nicknameConfirm: "決定",
@@ -806,7 +796,6 @@ const messages = {
     createVillageQuestion: "誰と村を作りますか？",
     kindFriendsCard: "友達と",
     kindCoupleCard: "恋人と",
-    createVillageLaterHint: "村の名前やニックネームは、あとからメニューで変えられます",
     autoVillageName: "{name}さんの村",
     autoVillageNameFallback: "みんなの村",
     villageNameLabel: "村の名前",
@@ -819,7 +808,6 @@ const messages = {
     kindCoupleDesc: "ふたりだけの村です。質問と手紙でツリーを飾ります",
     villageCapacityLabel: "定員",
     villageCapacityUnit: "人",
-    villageCapacityWarning: "定員は後から減らせません。定員が揃うとツリーが完成するので、実際に集まる人数で決めてください。それより多く入った場合は、定員が自動で増えます。",
     villageCapacityMinus: "1人減らす",
     villageCapacityPlus: "1人増やす",
     createVillageButton: "村を作る",
@@ -866,7 +854,7 @@ const messages = {
       { q: "「私だけが知っている相手のトリセツ」を書いてください（例：お腹が空くと口数が減ります）" },
     ],
     coupleTitle: "ふたりの質問カード",
-    coupleIntro: "{name}さんのことを思い浮かべて、一つずつ答えてみてください。答えは12月25日に公開されます",
+    coupleIntro: "{name}さんのことを思い浮かべて、一つずつ答えてみてください",
     coupleStep: "質問 {n}",
     coupleLetterLabel: "最後の手紙",
     coupleChoiceMe: "自分の答え",
@@ -899,9 +887,9 @@ const messages = {
     coupleHowToStep3Title: "最後に手紙、そして12月25日",
     coupleHowToStep3Desc: "質問に全部答えたら、最後に手紙を書きます。答えと手紙が増えるほどツリーが飾られ、12月25日にふたりの答えを一緒に開けます",
     coupleHowToStep4Title: "飾りをふたり好みのデザインに",
-    coupleHowToStep4Desc: "飾りをタップすると形や色を変えられます。村が50・80・100%になると模様・飾り・仕上げも選べます",
+    coupleHowToStep4Desc: "飾りをタップすると形や色を変えられます",
     guestPageTitle: "{name}さんに手紙を書いてください",
-    guestPageDesc: "手紙が集まるほど、{name}さんの家が少しずつクリスマスらしく飾られていきます。手紙は12月25日に{name}さんだけが開けます",
+    guestPageDesc: "手紙が集まるほど、{name}さんの家が飾られていきます。手紙は12月25日に開きます",
     guestNameLabel: "あなたの名前",
     guestNamePlaceholder: "相手に表示される名前",
     guestStart: "手紙を書く",
@@ -960,7 +948,7 @@ const messages = {
     untilChristmas: "크리스마스까지",
     progressAria: "진행률",
     gaugeTitle: "장식 모으기",
-    gaugeHint: "장식을 누르면 마을 어디에 달렸는지 보여 줘요",
+    gaugeHint: "눌러서 위치 보기",
     gaugeLocked: "아직",
     gaugeSecret: "무엇이 달릴지는 비밀이에요",
     gaugeStampCount: "도장 {n} / 10",
@@ -975,13 +963,11 @@ const messages = {
     capacityPeopleValue: "{n}명",
     capacityResidents: "지금 들어온 사람",
     capacityExplain: "정원 모두가 서로에게 편지를 한 통씩 보내면 트리가 완성돼요",
-    capacityWhenDown: "트리가 더 빨리 완성돼요",
-    capacityWhenUp: "완성이 멀어지고, 달린 장식이 조금 빠질 수 있어요",
-    capacityMinHint: "{n}~30명 중에서 고를 수 있어요",
+    capacityWhenUp: "달린 장식이 조금 빠질 수 있어요",
     capacityCreatorOnly: "정원은 마을을 만든 사람만 바꿀 수 있어요",
     capacitySave: "저장하기",
     capacityNextInvite: "다음: 친구 초대하기",
-    capacityLaterHint: "잘 모르겠으면 3명이면 충분해요. 나중에 메뉴에서 바꿀 수 있어요",
+    capacityLaterHint: "잘 모르겠으면 3명이면 충분해요",
     capacitySaved: "정원을 {n}명으로 바꿨어요",
     capacityFailed: "정원을 바꾸지 못했어요. 다시 시도해 주세요",
     tapHint: "가고 싶은 곳을 누르면 걸어가요",
@@ -1172,11 +1158,11 @@ const messages = {
     howToStep1Title: "친구를 마을에 초대하기",
     howToStep1Desc: "메뉴에서 초대 링크를 보내면 마을에 친구 집이 생겨요",
     howToStep2Title: "우체통에 편지 넣기",
-    howToStep2Desc: "친구 집 앞 우체통까지 걸어가서 편지를 써요. 편지는 12월 25일에 열어 볼 수 있어요",
+    howToStep2Desc: "친구 집 앞 우체통에서 편지를 써요",
     howToStep3Title: "함께 트리 꾸미기",
     howToStep3Desc: "편지가 모일수록 마을의 대왕 트리에 장식이 하나씩 늘어나요",
     howToStep4Title: "장식을 내 마음대로 꾸미기",
-    howToStep4Desc: "트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요. 마을이 50·80·100%가 되면 무늬·꾸미기·마무리도 열려요",
+    howToStep4Desc: "장식을 누르면 모양과 색을 바꿀 수 있어요",
     howToStart: "시작하기",
     howToNext: "다음",
     howToBack: "이전",
@@ -1193,7 +1179,7 @@ const messages = {
     nickname: "닉네임",
     nicknameTitle: "이 마을에서 쓸 닉네임",
     nicknameLabel: "이 마을에서 쓸 닉네임",
-    nicknameDesc: "친구들에게 보이는 이름이에요. 메뉴에서 언제든 바꿀 수 있어요",
+    nicknameDesc: "친구들에게 보이는 이름이에요",
     nicknamePlaceholder: "닉네임을 입력해 주세요",
     nicknameTooLong: "{max}자 이내로 입력해 주세요",
     nicknameConfirm: "이 이름으로 할게요",
@@ -1231,7 +1217,6 @@ const messages = {
     createVillageQuestion: "누구와 마을을 만들까요?",
     kindFriendsCard: "친구와",
     kindCoupleCard: "연인과",
-    createVillageLaterHint: "마을 이름과 닉네임은 나중에 메뉴에서 바꿀 수 있어요",
     autoVillageName: "{name}의 마을",
     autoVillageNameFallback: "우리 마을",
     villageNameLabel: "마을 이름",
@@ -1244,7 +1229,6 @@ const messages = {
     kindCoupleDesc: "둘만의 마을. 질문과 편지로 트리를 꾸며요",
     villageCapacityLabel: "정원",
     villageCapacityUnit: "명",
-    villageCapacityWarning: "정원은 나중에 줄일 수 없어요. 정원이 다 모여야 트리가 완성되니, 실제로 함께할 인원으로 정해 주세요. 더 많은 친구가 들어오면 정원은 자동으로 늘어나요.",
     villageCapacityMinus: "한 명 줄이기",
     villageCapacityPlus: "한 명 늘리기",
     createVillageButton: "마을 만들기",
@@ -1291,7 +1275,7 @@ const messages = {
       { q: "'나만 아는 상대 사용 설명서'를 한 줄로 적어 주세요. (예: 배고프면 말수가 줄어요)" },
     ],
     coupleTitle: "우리 둘의 질문지",
-    coupleIntro: "{name}님을 떠올리며 하나씩 답해 보세요. 답은 12월 25일에 공개돼요",
+    coupleIntro: "{name}님을 떠올리며 하나씩 답해 보세요",
     coupleStep: "질문 {n}",
     coupleLetterLabel: "마지막 편지",
     coupleChoiceMe: "내 선택",
@@ -1324,9 +1308,9 @@ const messages = {
     coupleHowToStep3Title: "마지막엔 편지, 그리고 12월 25일",
     coupleHowToStep3Desc: "질문에 다 답하면 마지막으로 편지를 써요. 답과 편지가 모일수록 트리가 꾸며지고, 12월 25일에 둘의 답을 함께 열어 봐요",
     coupleHowToStep4Title: "장식을 우리 마음대로 꾸미기",
-    coupleHowToStep4Desc: "트리에 달린 장식을 누르면 모양과 색을 바꿀 수 있어요. 마을이 50·80·100%가 되면 무늬·꾸미기·마무리도 열려요",
+    coupleHowToStep4Desc: "장식을 누르면 모양과 색을 바꿀 수 있어요",
     guestPageTitle: "{name}님에게 편지를 써 주세요",
-    guestPageDesc: "편지가 모일수록 {name}님의 집이 조금씩 크리스마스 풍경으로 꾸며져요. 편지는 12월 25일에 {name}님만 열어 볼 수 있어요",
+    guestPageDesc: "편지가 모일수록 {name}님의 집이 꾸며져요. 편지는 12월 25일에 열려요",
     guestNameLabel: "내 이름",
     guestNamePlaceholder: "받는 사람에게 보일 이름",
     guestStart: "편지 쓰기",
