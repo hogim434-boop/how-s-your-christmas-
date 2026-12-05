@@ -1,6 +1,6 @@
 // 업데이트 소식 계산 테스트: 새 소식인지, 빨간 점을 띄울지, 날짜 표시 (12.5)
 import { describe, expect, it } from "vitest";
-import { filterNews, formatNewsDate, hasUnreadInTab, hasUnreadNews, isNewsNew, latestNewsId, newsImageSrc, sortNews } from "./news";
+import { filterNews, firstVisitSeenId, formatNewsDate, hasUnreadInTab, hasUnreadNews, isNewsNew, latestNewsId, newsImageSrc, sortNews } from "./news";
 import type { NewsCategory, NewsItem } from "./updates";
 
 const item = (id: string, category: NewsCategory = "update"): NewsItem => ({
@@ -90,5 +90,22 @@ describe("filterNews · hasUnreadInTab", () => {
     expect(hasUnreadInTab(list, "event", "2026-12-05")).toBe(true);
     expect(hasUnreadInTab(list, "update", "2026-12-05")).toBe(false);
     expect(hasUnreadInTab(list, "all", "2026-12-05")).toBe(true);
+  });
+});
+
+describe("firstVisitSeenId (처음 온 기기)", () => {
+  it("소식이 하나뿐이면 빈 값 → 그 소식이 새 소식", () => {
+    const list = [item("2026-12-05")];
+    const seen = firstVisitSeenId(list);
+    expect(seen).toBe("");
+    expect(hasUnreadNews(list, seen)).toBe(true);
+  });
+  it("여러 개면 가장 최근 것 하나만 새 소식", () => {
+    const list = sortNews([item("2026-12-05"), item("2026-12-07"), item("2026-12-06")]);
+    const seen = firstVisitSeenId(list);
+    expect(list.filter((n) => isNewsNew(n.id, seen)).map((n) => n.id)).toEqual(["2026-12-07"]);
+  });
+  it("소식이 없으면 null", () => {
+    expect(firstVisitSeenId([])).toBeNull();
   });
 });

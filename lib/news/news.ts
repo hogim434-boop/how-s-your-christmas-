@@ -5,8 +5,9 @@
 //    id가 날짜 모양이라 글자 순서로 비교하면 곧 날짜 순서입니다 ("2026-12-05" < "2026-12-05-2" < "2026-12-06").
 //    그래서 기억한 id보다 "뒤"인 소식이 새 소식입니다.
 //
-// 💡 처음 온 사람은?
-//    기억이 없으면(null) 지난 소식을 전부 "새 소식"으로 띄우지 않고, 지금까지 나온 소식은 본 것으로 칩니다.
+// 💡 처음 온 사람은? (12.5 수정)
+//    기억이 없으면 "가장 최근 소식 하나만" 새 소식으로 봅니다 (firstVisitSeenId).
+//    지난 소식까지 전부 NEW로 띄우면 어수선하고, 하나도 안 띄우면 첫 소식을 아무도 못 알아채서입니다.
 //
 // 여기에는 계산만 있어서(화면·저장 공간을 모름) 테스트하기 쉽습니다.
 
@@ -20,7 +21,16 @@ export function latestNewsId(items: readonly NewsItem[]): string | null {
   return latest;
 }
 
-/** 이 소식이 아직 안 본 새 소식인지. 기억이 없으면(처음 온 사람) 새 소식으로 보지 않습니다 */
+/**
+ * 처음 온 기기(기억 없음)에서 "본 것"으로 칠 id: 최근 소식 바로 앞 소식의 id.
+ * → 가장 최근 소식 하나만 새 소식이 됩니다. 소식이 하나뿐이면 ""(아무것도 안 봄), 없으면 null
+ */
+export function firstVisitSeenId(sorted: readonly NewsItem[]): string | null {
+  if (sorted.length === 0) return null;
+  return sorted[1]?.id ?? "";
+}
+
+/** 이 소식이 아직 안 본 새 소식인지. 기억이 null이면 새 소식으로 보지 않습니다 */
 export function isNewsNew(id: string, seenId: string | null): boolean {
   return seenId !== null && id > seenId;
 }

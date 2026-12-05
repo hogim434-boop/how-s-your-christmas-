@@ -99,7 +99,9 @@ export function saveCapacityAsked(villageId: string) {
 
 // ── 업데이트 소식 (12.5): 마지막으로 본 소식의 id를 기억합니다 (메뉴 버튼의 빨간 점) ──
 // 💡 마을과 상관없이 하나만 기억합니다(소식은 모든 마을에 똑같이 보이므로). 이 브라우저에만 남습니다
-const NEWS_SEEN_KEY = "hyc.newsSeen";
+// 💡 12.5 이름을 바꿨습니다(hyc.newsSeen → hyc.newsRead): 처음 배포 때 "처음 온 기기는 다 본 것으로" 저장해 버린 기록을
+//    버리고, 모두에게 첫 소식의 빨간 점·NEW가 한 번 보이게 하려고
+const NEWS_SEEN_KEY = "hyc.newsRead";
 
 /** 마지막으로 본 소식의 id. 없으면 null (= 이 기기에서는 처음) */
 export function loadNewsSeen(): string | null {

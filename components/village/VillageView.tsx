@@ -107,7 +107,7 @@ import { countText, getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
 import { loadCapacityAsked, loadIntroSeen, loadLocale, loadMenuHintSeen, loadNewsSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveMenuHintSeen, saveNewsSeen, saveSeen, saveSky } from "@/lib/village/preferences";
 import { NEWS } from "@/lib/news/updates";
-import { hasUnreadNews, latestNewsId, sortNews } from "@/lib/news/news";
+import { firstVisitSeenId, hasUnreadNews, latestNewsId, sortNews } from "@/lib/news/news";
 import { nextSeen, revisitBanner, type RevisitBanner as RevisitBannerData } from "@/lib/village/revisit";
 import { fetchDesigns, saveDesign } from "@/lib/decor/ornamentStore";
 import { ORNAMENT_LEVELS, sameDesigns, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
@@ -494,10 +494,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 업데이트 소식 (12.5): 마지막으로 본 소식 id (이 브라우저에 기억). 영상 촬영 화면에서는 빨간 점을 띄우지 않습니다
   const [newsSeen, setNewsSeen] = useState<string | null>(() => {
     if (clip) return LATEST_NEWS_ID;
-    const saved = loadNewsSeen();
-    // 처음 온 기기: 지금까지 나온 소식은 본 것으로 기억합니다 (지난 소식 전부에 빨간 점을 띄우지 않게)
-    if (saved === null && LATEST_NEWS_ID !== null) saveNewsSeen(LATEST_NEWS_ID);
-    return saved ?? LATEST_NEWS_ID;
+    // 처음 온 기기: 가장 최근 소식 하나만 새 소식으로 (메뉴를 열면 그때 본 것으로 저장됩니다)
+    return loadNewsSeen() ?? firstVisitSeenId(NEWS_SORTED);
   });
   // 메뉴를 연 "그 순간"의 기억: 메뉴 안 카드는 이 값으로 NEW를 붙입니다 (열자마자 본 것으로 바꿔도 NEW가 남게)
   const [menuNewsSeen, setMenuNewsSeen] = useState<string | null>(null);
