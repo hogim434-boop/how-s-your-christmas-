@@ -640,6 +640,7 @@ export type Database = {
         Returns: undefined
       }
       delete_village: { Args: { p_village: string }; Returns: undefined }
+      prepare_account_deletion: { Args: { p_user: string }; Returns: undefined }
       rename_village: {
         Args: { p_name: string; p_village: string }
         Returns: string
