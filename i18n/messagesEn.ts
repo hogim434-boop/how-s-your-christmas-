@@ -16,7 +16,7 @@ import type { Messages } from "./messages";
 
 export const en = {
   appName: "How's your Christmas",
-  tagline: "Every letter helps decorate your village tree",
+  tagline: "Every letter decorates your tree and your house",
   close: "Close",
   myHouse: "My house",
   myHouseProgressLabel: "Letters received: {n}. Next upgrade at {next}. Tap to upgrade your house",
@@ -243,8 +243,8 @@ export const en = {
   howToStep1Desc: "Send the invite link from the menu, and your friends' houses will pop up in the village",
   howToStep2Title: "Drop a letter in their mailbox",
   howToStep2Desc: "Write a letter at the mailbox in front of a friend's house",
-  howToStep3Title: "Decorate the tree together",
-  howToStep3Desc: "The more letters your village sends, the more decorations appear on the big village tree",
+  howToStep3Title: "Decorate the tree and houses",
+  howToStep3Desc: "The more letters, the more ornaments on the big tree, and the receiver's house gets decorated too",
   howToStep4Title: "Make the ornaments your own",
   howToStep4Desc: "Tap an ornament to change its shape and color",
   howToStart: "Let's go!",
@@ -308,7 +308,7 @@ export const en = {
   villageNameTooLong: "Please use {max} characters or fewer",
   villageKindLabel: "Village type",
   kindFriends: "Friends' village",
-  kindFriendsDesc: "Letters with everyone",
+  kindFriendsDesc: "Decorate the tree and houses with letters",
   kindCouple: "Couple's village",
   kindCoupleDesc: "Questions & letters for two",
   villageCapacityLabel: "Group size",
@@ -392,7 +392,7 @@ export const en = {
     "Tap the mailbox in front of your partner's house to open a question card. Think of them and answer one at a time. Your own mailbox shows the answers you've sent and the letters you've received",
   coupleHowToStep3Title: "A final letter, then December 25",
   coupleHowToStep3Desc:
-    "Once you've answered every question, write one last letter. The more answers and letters, the more the tree gets decorated. On December 25, you'll open each other's answers together",
+    "Once you've answered every question, write one last letter. The more answers and letters, the more the tree gets decorated, and each letter decorates the receiver's house too. On December 25, you'll open each other's answers together",
   coupleHowToStep4Title: "Decorate the ornaments your way",
   coupleHowToStep4Desc: "Tap an ornament to change its shape and color",
   guestPageTitle: "Write a letter to {name}",
