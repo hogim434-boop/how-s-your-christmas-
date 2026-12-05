@@ -348,7 +348,7 @@ export type Messages = {
   inviteEnter: string;
   /** 마을 만들기 화면 (F011·F012) */
   createVillageTitle: string;
-  /** 마을 만들기 카드 화면 (12.4): 위쪽 질문 */
+  /** 마을 만들기 카드 화면 (12.4): 위쪽 질문. \n 자리에서 줄을 바꿉니다 (12.5, 영어는 한 줄) */
   createVillageQuestion: string;
   /** 카드 이름: 친구와 / 연인과 */
   kindFriendsCard: string;

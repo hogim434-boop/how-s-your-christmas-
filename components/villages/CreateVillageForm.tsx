@@ -5,13 +5,15 @@
 // 12.4 사용자 결정 (X 광고 이탈 대책): 로그인한 뒤 입력 양식(이름·닉네임·종류·정원) 앞에서 떠나는 사람이 많아서,
 // "카드 한 번 누르면 바로 마을"로 바꿨습니다.
 //
-//        誰と村を作りますか？
-//    ┌───────────────────────┐
-//    │ 👫 友達と          ›  │   ← 누르면 바로 마을이 생기고 마을로 이동
-//    └───────────────────────┘
-//    ┌───────────────────────┐
-//    │ 💑 恋人と          ›  │
-//    └───────────────────────┘
+// 12.5 사용자 결정: 시안 C2 「밤 마을 가로 배치」로 바꿨습니다. 밤하늘 배경 위에 그림 카드 두 장을 나란히 둡니다.
+//
+//              誰と
+//          村を作りますか？
+//    ┌──────────┐ ┌──────────┐
+//    │ 🎄 집 4채 │ │ ♥ 집 2채  │   ← 그림 (components/villages/VillageKindArt.tsx)
+//    │ 友達と    │ │ 恋人と    │   ← 누르면 바로 마을이 생기고 마을로 이동
+//    │ 皆で…     │ │ 二人で…   │
+//    └──────────┘ └──────────┘
 //
 // - 마을 이름: 「○○さんの村」 자동 (lib/villages/rules.ts autoVillageName). 나중에 메뉴에서 누구나 바꿀 수 있음
 // - 닉네임: 로그인 이름(LINE·카카오·Google)을 그대로. 나중에 메뉴에서 바꿀 수 있음
@@ -26,7 +28,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Heart, LoaderCircle, Users, type LucideIcon } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { useMessages } from "@/i18n/LocaleContext";
 import { loginUrl } from "@/lib/auth/next";
@@ -37,12 +39,7 @@ import { UI_COLORS } from "@/lib/village/theme";
 import { autoVillageName, availableVillageKinds, VILLAGE_CAPACITY_MIN } from "@/lib/villages/rules";
 import type { VillageKind } from "@/types/domain";
 import { Sentences } from "@/components/ui/Sentences";
-
-/** 카드마다의 아이콘과 색 */
-const KIND_LOOKS: Record<VillageKind, { icon: LucideIcon; tint: string }> = {
-  friends: { icon: Users, tint: "#3b6fd4" },
-  couple: { icon: Heart, tint: UI_COLORS.accent },
-};
+import { VillageKindArt } from "@/components/villages/VillageKindArt";
 
 /**
  * - defaultNickname: 로그인 이름 (LINE·카카오·Google). 마을 이름과 이 마을의 닉네임에 씁니다
@@ -92,21 +89,20 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
   const kindNames: Record<VillageKind, string> = { friends: t.kindFriendsCard, couple: t.kindCoupleCard };
   const kindDescs: Record<VillageKind, string> = { friends: t.kindFriendsDesc, couple: t.kindCoupleDesc };
 
-  return (
-    <div
-      className="flex w-full max-w-sm flex-col gap-3 rounded-[28px] p-5 shadow-[0_12px_48px_rgba(20,26,54,0.14)]"
-      style={{ backgroundColor: "#ffffff", color: UI_COLORS.navy }}
-    >
-      {/* 언어 고르기 (12.1 사용자 요청): 세 개 언어라 제목 옆에 두면 제목이 여러 줄로 깨져서, 제목 위 오른쪽에 따로 둡니다 */}
-      <div className="flex justify-end">
-        <LanguageButton tone="light" />
-      </div>
-      <h1 className="-mt-1 px-1 text-xl font-bold tracking-tight">{t.createVillageQuestion}</h1>
+  const kinds = availableVillageKinds();
 
-      {/* 종류 카드: 누르면 바로 만듭니다 (커플 선택지가 꺼져 있으면 친구 카드 하나만) */}
-      <div className="flex flex-col gap-2.5">
-        {availableVillageKinds().map((kind) => {
-          const { icon: Icon, tint } = KIND_LOOKS[kind];
+  return (
+    <div className="flex w-full max-w-sm flex-col gap-7 px-2 py-3 text-white">
+      {/* 언어 고르기: 밤하늘 위 모양(dark) */}
+      <div className="flex justify-end">
+        <LanguageButton tone="dark" />
+      </div>
+      {/* 💡 whitespace-pre-line: 문구 속 줄바꿈(\n)을 화면에서도 줄바꿈으로 보여 줍니다 (일본어·한국어는 두 줄, 영어는 한 줄) */}
+      <h1 className="whitespace-pre-line text-center text-[26px] font-bold leading-snug tracking-tight">{t.createVillageQuestion}</h1>
+
+      {/* 종류 카드: 누르면 바로 만듭니다. 두 장이면 나란히, 커플 선택지가 꺼져 있으면 친구 카드 하나만 가운데에 */}
+      <div className={kinds.length > 1 ? "grid grid-cols-2 gap-3" : "mx-auto grid w-1/2 grid-cols-1"}>
+        {kinds.map((kind) => {
           const busy = creating === kind;
           return (
             <button
@@ -115,38 +111,35 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
               onClick={() => void handleCreate(kind)}
               disabled={creating !== null}
               aria-busy={busy}
-              className="flex min-h-20 items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left transition active:scale-[0.98] disabled:opacity-60"
-              style={{ backgroundColor: UI_COLORS.surface }}
+              className="flex flex-col overflow-hidden rounded-[22px] bg-white text-left transition active:scale-[0.97] disabled:opacity-60"
+              style={{ color: UI_COLORS.navy }}
             >
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: `${tint}1a`, color: tint }}>
-                <Icon className="size-6" strokeWidth={2.2} aria-hidden="true" />
+              <span className="block h-[150px] w-full">
+                <VillageKindArt kind={kind} />
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-[17px] font-bold">{kindNames[kind]}</span>
-                {/* 💡 break-keep: 한국어는 낱말 중간에서 줄이 바뀌지 않게 (일본어는 띄어쓰기가 없어 한국어 화면에만) */}
-                <span className="text-pretty text-xs leading-relaxed [&:lang(ko)]:break-keep" style={{ color: UI_COLORS.muted }}>
-                  <Sentences text={busy ? t.creatingVillage : kindDescs[kind]} />
+              <span className="flex flex-col gap-1 px-4 pb-4 pt-3">
+                {/* leading-snug: 영어 「With your partner」처럼 두 줄로 넘어갈 때 줄 사이가 벌어지지 않게 */}
+                <span className="text-lg font-bold leading-snug">{kindNames[kind]}</span>
+                {/* 만드는 중에는 설명 자리에 도는 표시 + 「만드는 중」 */}
+                <span className="flex items-center gap-1.5 text-xs leading-normal [&:lang(ko)]:break-keep" style={{ color: UI_COLORS.muted }}>
+                  {busy && <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />}
+                  {busy ? t.creatingVillage : kindDescs[kind]}
                 </span>
               </span>
-              {busy ? (
-                <LoaderCircle className="size-5 shrink-0 animate-spin" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
-              ) : (
-                <ChevronRight className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
-              )}
             </button>
           );
         })}
       </div>
 
-      {/* 저장 실패 안내 (화면 읽기 도구가 바로 읽어 주도록 role="alert") */}
+      {/* 저장 실패 안내 (화면 읽기 도구가 바로 읽어 주도록 role="alert"). 어두운 배경에서도 잘 보이게 흰 띠 위에 */}
       {failed && (
-        <p role="alert" className="text-center text-xs font-semibold" style={{ color: UI_COLORS.accent }}>
+        <p role="alert" className="rounded-2xl bg-white px-4 py-3 text-center text-xs font-semibold" style={{ color: UI_COLORS.accent }}>
           <Sentences text={t.createVillageFailed} />
         </p>
       )}
       {/* 이미 마을이 있는 사람: 만들지 않고 원래 마을로 돌아가기 (마을 목록에서 들어온 경우, Task 017) */}
       {backHref && (
-        <Link href={backHref} className="-my-1 flex min-h-11 items-center justify-center text-sm font-semibold" style={{ color: UI_COLORS.muted }}>
+        <Link href={backHref} className="-my-2 flex min-h-11 items-center justify-center text-sm font-semibold text-white/70 hover:text-white">
           {t.villageBack}
         </Link>
       )}
