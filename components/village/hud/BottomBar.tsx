@@ -99,11 +99,12 @@ export function BottomBar({ treeView, showHint, labels, menuHint, menuBadge = fa
           style={{ backgroundColor: "#ffffff", color: UI_COLORS.navy }}
         >
           <LayoutGrid className="size-6" strokeWidth={2.2} aria-hidden="true" />
-          {/* 빨간 점: 버튼 오른쪽 위 모서리에 살짝 걸치게. 흰 테두리로 3D 그림 위에서도 또렷하게 */}
+          {/* 빨간 점: 버튼 오른쪽 위 둥근 모서리에 반쯤 겹치게 (12.5 사용자 요청: 떨어져 붙은 것처럼 보이지 않게).
+              흰 테두리로 버튼 흰 바탕과 3D 그림 위 모두에서 또렷하게 */}
           {menuBadge && (
             <span
               aria-hidden="true"
-              className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-white"
+              className="absolute -right-px -top-px size-3.5 rounded-full border-2 border-white"
               style={{ backgroundColor: UI_COLORS.accent }}
             />
           )}
