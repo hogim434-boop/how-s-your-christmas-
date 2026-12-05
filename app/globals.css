@@ -567,3 +567,25 @@
     transform: scale(1);
   }
 }
+
+/* 집 업그레이드 창: 다음 단계 선물 상자가 가끔 좌우로 흔들리는 움직임 (components/guest/StoryShareSheet.tsx, 12.5 B안)
+   💡 1.8초 중 앞부분에만 흔들리고 나머지는 멈춰 있어서, "가끔 톡톡 흔들리는" 느낌이 납니다 */
+@keyframes gift-wiggle {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0);
+  }
+  8% {
+    transform: rotate(-14deg);
+  }
+  16% {
+    transform: rotate(12deg);
+  }
+  24% {
+    transform: rotate(-8deg);
+  }
+  32% {
+    transform: rotate(5deg);
+  }
+}
