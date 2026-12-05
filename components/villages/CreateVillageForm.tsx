@@ -36,6 +36,7 @@ import { initialNickname, validateNickname } from "@/lib/village/nickname";
 import { UI_COLORS } from "@/lib/village/theme";
 import { autoVillageName, availableVillageKinds, VILLAGE_CAPACITY_MIN } from "@/lib/villages/rules";
 import type { VillageKind } from "@/types/domain";
+import { Sentences } from "@/components/ui/Sentences";
 
 /** 카드마다의 아이콘과 색 */
 const KIND_LOOKS: Record<VillageKind, { icon: LucideIcon; tint: string }> = {
@@ -124,7 +125,7 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
                 <span className="text-[17px] font-bold">{kindNames[kind]}</span>
                 {/* 💡 break-keep: 한국어는 낱말 중간에서 줄이 바뀌지 않게 (일본어는 띄어쓰기가 없어 한국어 화면에만) */}
                 <span className="text-pretty text-xs leading-relaxed [&:lang(ko)]:break-keep" style={{ color: UI_COLORS.muted }}>
-                  {busy ? t.creatingVillage : kindDescs[kind]}
+                  <Sentences text={busy ? t.creatingVillage : kindDescs[kind]} />
                 </span>
               </span>
               {busy ? (
@@ -144,7 +145,7 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
       {/* 저장 실패 안내 (화면 읽기 도구가 바로 읽어 주도록 role="alert") */}
       {failed && (
         <p role="alert" className="text-center text-xs font-semibold" style={{ color: UI_COLORS.accent }}>
-          {t.createVillageFailed}
+          <Sentences text={t.createVillageFailed} />
         </p>
       )}
       {/* 이미 마을이 있는 사람: 만들지 않고 원래 마을로 돌아가기 (마을 목록에서 들어온 경우, Task 017) */}

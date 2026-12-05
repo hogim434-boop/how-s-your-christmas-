@@ -29,6 +29,7 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import type { Locale } from "@/i18n/messages";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface HowToPlayProps {
   open: boolean;
@@ -169,7 +170,7 @@ function HowToSteps({
         </p>
         <p className="mt-1 text-[17px] font-bold tracking-tight">{current.title}</p>
         <p className="mt-1.5 text-sm leading-relaxed" style={{ color: UI_COLORS.muted }}>
-          {current.desc}
+          <Sentences text={current.desc} />
         </p>
       </div>
 

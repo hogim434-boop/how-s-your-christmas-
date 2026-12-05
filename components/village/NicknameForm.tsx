@@ -11,6 +11,7 @@ import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import { initialNickname, NICKNAME_MAX, validateNickname } from "@/lib/village/nickname";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface NicknameFormProps {
   /** 지금 보이는 내 이름 (입력칸에 미리 채웁니다) */
@@ -46,7 +47,7 @@ export default function NicknameForm({ currentName, onConfirm }: NicknameFormPro
       }}
     >
       <p className="text-sm leading-relaxed" style={{ color: UI_COLORS.muted }}>
-        {t.nicknameDesc}
+        <Sentences text={t.nicknameDesc} />
       </p>
       <div className="flex flex-col gap-2">
         <input

@@ -26,6 +26,7 @@ import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { requiredCount } from "@/lib/decor/progress";
 import { capacityChange } from "@/lib/villages/capacity";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface CapacityEditorProps {
   /** 지금 정원 */
@@ -155,7 +156,7 @@ export function CapacityEditor({
             className="text-pretty text-sm [&:lang(ko)]:break-keep"
             style={{ color: UI_COLORS.muted }}
           >
-            {next.hint}
+            <Sentences text={next.hint} />
           </p>
           <button
             type="button"

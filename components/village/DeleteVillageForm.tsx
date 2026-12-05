@@ -10,6 +10,7 @@ import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useMessages } from "@/i18n/LocaleContext";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface DeleteVillageFormProps {
   /** 지울 마을 이름 (설명 글에 넣어 "어느 마을인지" 한 번 더 보여 줍니다) */
@@ -55,7 +56,7 @@ export default function DeleteVillageForm({ villageName, onConfirm }: DeleteVill
           {t.villageDeleteWarning}
         </p>
         <p className="text-sm" style={{ color: UI_COLORS.muted }}>
-          {t.villageDeleteDesc.replace("{village}", villageName)}
+          <Sentences text={t.villageDeleteDesc.replace("{village}", villageName)} />
         </p>
       </div>
       {/* 확인 칸: 줄 전체를 눌러도 체크됩니다 (💡 <label>로 감싸면 글자를 눌러도 체크 칸이 눌립니다) */}
