@@ -1,0 +1,98 @@
+// 운영자가 올리는 "업데이트 소식(お知らせ)" 목록입니다. (12.5)
+//
+// 💡 어디에 보이나요?
+//    마을 화면의 메뉴를 열면 맨 위에 최근 소식이 사진 배너로 보이고, 누르면 お知らせ 창(목록·상세)이 열립니다.
+//    아직 안 본 소식이 있으면 메뉴 버튼에 빨간 점이 뜹니다. (계산: lib/news/news.ts, 화면: components/village/hud/News*.tsx)
+//
+// 💡 새 소식을 올리는 법
+//    1) 아래 목록의 "맨 위"에 한 덩어리를 추가합니다 (최신이 맨 위)
+//    2) id는 날짜("2026-12-06")로 씁니다. 같은 날 두 번째 소식이면 "2026-12-06-2"처럼 뒤에 번호를 붙입니다
+//       ⚠️ id는 "새 소식인지"를 가리는 데 쓰입니다. 한 번 올린 소식의 id는 바꾸지 마세요
+//    3) category(종류)를 하나 고릅니다: "update"(アップデート) · "event"(イベント) · "fix"(不具合 수정)
+//       お知らせ 창의 탭과 색 라벨이 이 값으로 나뉩니다
+//    4) 일본어(ja)·한국어(ko)·영어(en) 세 가지를 모두 적습니다. body(설명)는 없어도 되고, \n으로 문단을 나눕니다
+//    5) 사진은 꼭 1장 이상 넣습니다 (상세 화면 맨 위를 채움). 아래 "사진 넣는 법"
+//    6) 기능 소개라면 guide에 "어느 메뉴 줄인지"를 적으면, 상세 화면 아래에 메뉴 그림으로 위치를 보여 줍니다
+//    7) 배포하면 그대로 화면에 나옵니다
+//
+// 💡 사진 넣는 법
+//    1) 사진 파일을 public/news/ 폴더에 넣습니다 (예: public/news/2026-12-06-letterbox.jpg)
+//       - 가로 960~1080px, 가로:세로 16:9 정도가 배너·상세 모두에 잘 맞습니다. 큰 원본(수 MB)은 줄여서 넣어 주세요
+//       - 화면에서는 Next.js가 폰 크기에 맞게 줄이고 가벼운 형식으로 바꿔 보내 줍니다(next/image)
+//    2) images에 적습니다. src는 "/news/파일이름" (public은 빼고 씁니다)
+//       width·height는 원본 사진의 가로·세로 픽셀입니다 (macOS: sips -g pixelWidth -g pixelHeight 파일)
+//    3) 언어마다 다른 사진이면 src를 { ja: "...", ko: "...", en: "..." }로 적습니다. 없는 언어는 일본어 사진을 씁니다
+//    4) 여러 장이면 상세 화면에서 옆으로 넘겨 봅니다. 배너·목록에는 첫 장이 쓰입니다
+
+import type { Locale } from "@/i18n/messages";
+
+export type NewsText = {
+  /** 제목 한 줄 */
+  title: string;
+  /** 설명 (없어도 됨). \n으로 문단을 나눕니다 */
+  body?: string;
+};
+
+/** 소식 종류: お知らせ 창의 탭 (アップデート · イベント · 不具合) */
+export const NEWS_CATEGORIES = ["update", "event", "fix"] as const;
+export type NewsCategory = (typeof NEWS_CATEGORIES)[number];
+
+/**
+ * 상세 화면의 "어디서 볼 수 있는지" 메뉴 그림이 가리킬 메뉴 줄.
+ *  - houseUpgrade: 메뉴의 「家をアップグレード」
+ * 💡 다른 기능을 가리켜야 하면 여기와 components/village/hud/NewsMenuGuide.tsx에 하나씩 더합니다
+ */
+export type NewsGuide = "houseUpgrade";
+
+/** 소식에 붙이는 사진 한 장 */
+export type NewsImage = {
+  /** "/news/파일이름". 언어마다 다른 사진이면 { ja, ko, en } (없는 언어는 ja) */
+  src: string | ({ ja: string } & Partial<Record<Locale, string>>);
+  /** 원본 사진의 가로·세로 픽셀 (화면에 뜨기 전 자리 잡기용) */
+  width: number;
+  height: number;
+};
+
+export type NewsItem = {
+  /** 소식 이름표. 날짜 모양("2026-12-06", 같은 날 두 번째면 "2026-12-06-2") */
+  id: string;
+  /** 보여 줄 날짜 ("2026-12-06") */
+  date: string;
+  /** 종류 (탭·색 라벨) */
+  category: NewsCategory;
+  text: Record<Locale, NewsText>;
+  /**
+   * 사진 (꼭 1장 이상). [NewsImage, ...NewsImage[]]: "첫 칸은 반드시 있고 뒤는 몇 장이든"이라는 뜻이라,
+   * 빈 목록 []을 적으면 타입 검사에서 오류가 나 바로 알 수 있습니다
+   */
+  images: [NewsImage, ...NewsImage[]];
+  /** 상세 화면 아래 "여기서 볼 수 있어요" 메뉴 그림 (없어도 됨) */
+  guide?: NewsGuide;
+};
+
+export const NEWS: NewsItem[] = [
+  {
+    id: "2026-12-05",
+    date: "2026-12-05",
+    category: "update",
+    text: {
+      ja: {
+        // \u200b: 보이지 않는 줄바꿈 자리. "アップグレードできるようになりました"가 한 말마디로 묶여
+        // 한 줄을 넘으면 "なり/ました"처럼 아무 데서나 잘리므로, 끊어도 되는 자리를 직접 표시합니다
+        title: "家をアップグレード\u200bできるように\u200bなりました",
+        body: "手紙が届くたびに、家がレベルアップします。\nリンクを送って、村の外の友達からも手紙を受け取れます。",
+      },
+      ko: {
+        title: "집을 업그레이드할 수 있게 되었습니다",
+        body: "편지를 받을 때마다 집이 업그레이드가 됩니다.\n링크를 보내, 마을 밖 친구에게도 편지를 받을 수 있습니다.",
+      },
+      en: {
+        title: "You can now upgrade your house",
+        body: "Your house gets fancier with every letter you receive.\nShare your link so friends outside your village can write to you too.",
+      },
+    },
+    // 집은 2단계(イルミネーションが輝く家)까지만 보여 줍니다 (뒤 단계는 스포하지 않기, 12.5 사용자 요청). 저녁 하늘
+    images: [{ src: "/news/2026-12-05-house.jpg", width: 960, height: 540 }],
+    guide: "houseUpgrade",
+  },
+];

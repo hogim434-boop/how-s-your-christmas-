@@ -28,11 +28,29 @@ type OverlayProps = {
   title: string;
   /** 창 안에 들어갈 내용 */
   children: ReactNode;
-  /** full이면 화면을 거의 다 덮는 큰 창 (편지 쓰기처럼 넓은 자리가 필요할 때). 기본은 내용 높이만큼 */
-  size?: "auto" | "full";
+  /**
+   * 창 높이.
+   *  - auto(기본): 내용 높이만큼 (최대 화면의 88%)
+   *  - full: 화면을 거의 다 덮는 큰 창 (편지 쓰기처럼 넓은 자리가 필요할 때)
+   *  - tall (12.5): 내용과 상관없이 항상 화면의 88%. 메뉴 창과 お知らせ 창이 같은 높이로 보이게 둘 다 씁니다
+   */
+  size?: "auto" | "full" | "tall";
+  /**
+   * true면 손잡이 줄·제목 줄·안쪽 여백 없이 빈 창만 그립니다 (12.5, お知らせ 창).
+   * 창 맨 위까지 사진을 꽉 채우는 화면처럼, 안쪽에서 제목·닫기 버튼을 직접 그릴 때 씁니다.
+   * 💡 title은 그래도 넘깁니다 (화면 읽기 도구가 창 이름으로 읽음)
+   */
+  bare?: boolean;
 };
 
-export default function Overlay({ open, onClose, title, children, size = "auto" }: OverlayProps) {
+/** 창 높이별 모양 (size 설명은 위 OverlayProps) */
+const SIZE_CLASS = {
+  auto: "max-h-[88dvh]",
+  full: "h-[93dvh] sm:h-[min(46rem,90dvh)]",
+  tall: "h-[88dvh] sm:h-[min(46rem,88dvh)]",
+} as const;
+
+export default function Overlay({ open, onClose, title, children, size = "auto", bare = false }: OverlayProps) {
   // 키보드 Esc를 누르면 창이 닫히게 합니다 (컴퓨터에서 볼 때 편하도록)
   useEffect(() => {
     if (!open) return;
@@ -68,38 +86,45 @@ export default function Overlay({ open, onClose, title, children, size = "auto" 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex ${size === "full" ? "h-[93dvh] sm:h-[min(46rem,90dvh)]" : "max-h-[88dvh]"} w-full max-w-md flex-col rounded-t-[28px] bg-white shadow-[0_-12px_48px_rgba(20,26,54,0.28)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-10 motion-safe:duration-300 sm:rounded-[28px]`}
+        className={`relative flex ${SIZE_CLASS[size]} ${bare ? "overflow-hidden" : ""} w-full max-w-md flex-col rounded-t-[28px] bg-white shadow-[0_-12px_48px_rgba(20,26,54,0.28)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-10 motion-safe:duration-300 sm:rounded-[28px]`}
         style={{ color: UI_COLORS.navy }}
       >
-        {/* 손잡이 줄: "아래에서 올라온 창"이라는 표시 (휴대폰에서만) */}
-        <span aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[#dfe1ea] sm:hidden" />
+        {bare ? (
+          // 빈 창: 안쪽 내용이 손잡이·제목·스크롤을 직접 그립니다
+          <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        ) : (
+          <>
+            {/* 손잡이 줄: "아래에서 올라온 창"이라는 표시 (휴대폰에서만) */}
+            <span aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[#dfe1ea] sm:hidden" />
 
-        <header className="flex shrink-0 items-center justify-between gap-3 pb-2 pl-5 pr-3 pt-2 sm:pt-4">
-          <h2 className="min-w-0 truncate text-[17px] font-bold tracking-tight">{title}</h2>
-          {/* 닫기 버튼: 보이는 원은 작지만 누르는 영역은 44px */}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.close}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-90"
-          >
-            <span
-              className="flex size-8 items-center justify-center rounded-full"
-              style={{ backgroundColor: UI_COLORS.surface, color: UI_COLORS.muted }}
+            <header className="flex shrink-0 items-center justify-between gap-3 pb-2 pl-5 pr-3 pt-2 sm:pt-4">
+              <h2 className="min-w-0 truncate text-[17px] font-bold tracking-tight">{title}</h2>
+              {/* 닫기 버튼: 보이는 원은 작지만 누르는 영역은 44px */}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t.close}
+                className="flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-90"
+              >
+                <span
+                  className="flex size-8 items-center justify-center rounded-full"
+                  style={{ backgroundColor: UI_COLORS.surface, color: UI_COLORS.muted }}
+                >
+                  <X className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                </span>
+              </button>
+            </header>
+
+            {/* 내용: 길면 여기만 스크롤됩니다. 아래쪽은 아이폰 홈 막대만큼 띄웁니다 */}
+            <div
+              className={`min-h-0 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-1 ${
+                size === "auto" ? "" : "flex flex-1 flex-col"
+              }`}
             >
-              <X className="size-4" strokeWidth={2.5} aria-hidden="true" />
-            </span>
-          </button>
-        </header>
-
-        {/* 내용: 길면 여기만 스크롤됩니다. 아래쪽은 아이폰 홈 막대만큼 띄웁니다 */}
-        <div
-          className={`min-h-0 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-1 ${
-            size === "full" ? "flex flex-1 flex-col" : ""
-          }`}
-        >
-          {children}
-        </div>
+              {children}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

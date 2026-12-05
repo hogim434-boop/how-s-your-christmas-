@@ -149,6 +149,24 @@ export type Messages = {
   appComingSoon: string;
   /** 공식 인스타그램 링크 이름 (로그인 화면 아이콘·메뉴 줄) */
   instagram: string;
+  /** 메뉴 맨 위 업데이트 소식 카드 (12.5) */
+  newsTitle: string;
+  newsNew: string;
+  /** 「すべて見る」: 메뉴 배너에서 お知らせ 창 열기 */
+  newsSeeAll: string;
+  /** お知らせ 창의 탭 이름 */
+  newsTabAll: string;
+  newsTabUpdate: string;
+  newsTabEvent: string;
+  newsTabFix: string;
+  /** 상세에서 목록으로 돌아가기 */
+  newsBackToList: string;
+  /** 이 탭에 소식이 없을 때 */
+  newsEmpty: string;
+  /** お知らせ 상세의 메뉴 그림에서 가리키는 줄 위 말풍선 (12.5) */
+  newsGuideHere: string;
+  /** 메뉴 버튼에 빨간 점이 있을 때 화면 읽기 도구가 덧붙여 읽는 말 */
+  newsUnread: string;
   /** 개발용 단계 슬라이더 이름 (?dev일 때만 보임) */
   devLevel: string;
   /** 장식 단계가 올라갔을 때 뜨는 안내 카드의 제목. {n} 자리에 진행률 숫자가 들어갑니다 */
@@ -599,6 +617,17 @@ const messages = {
     language: "言語",
     appComingSoon: "アプリは近日公開予定です",
     instagram: "公式Instagram",
+    newsTitle: "お知らせ",
+    newsNew: "NEW",
+    newsSeeAll: "すべて見る",
+    newsTabAll: "すべて",
+    newsTabUpdate: "アップデート",
+    newsTabEvent: "イベント",
+    newsTabFix: "不具合",
+    newsBackToList: "一覧",
+    newsEmpty: "まだお知らせはありません",
+    newsGuideHere: "ここ！",
+    newsUnread: "新しいお知らせがあります",
     devLevel: "進み具合",
     decorLevelUpTitle: "飾りつけ{n}%達成！",
     decorNewLabel: "新しい飾り",
@@ -1025,6 +1054,17 @@ const messages = {
     language: "언어",
     appComingSoon: "앱으로 출시 예정",
     instagram: "공식 인스타그램",
+    newsTitle: "소식",
+    newsNew: "NEW",
+    newsSeeAll: "모두 보기",
+    newsTabAll: "전체",
+    newsTabUpdate: "업데이트",
+    newsTabEvent: "이벤트",
+    newsTabFix: "오류 수정",
+    newsBackToList: "목록",
+    newsEmpty: "아직 소식이 없어요",
+    newsGuideHere: "여기!",
+    newsUnread: "새 소식이 있어요",
     devLevel: "진행률",
     decorLevelUpTitle: "{n}% 달성!",
     decorNewLabel: "새 장식",

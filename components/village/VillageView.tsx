@@ -42,6 +42,7 @@ import { blinkStage } from "./reveal";
 import { isReached } from "@/lib/decor/gauge";
 import { FpsMeter } from "./hud/FpsMeter";
 import { MenuSheet } from "./hud/MenuSheet";
+import { NewsSheet } from "./hud/NewsSheet";
 import { StoryShareSheet } from "@/components/guest/StoryShareSheet";
 import { GuestLettersSection, markGuestLetterOpened, readOpenedGuestLetters } from "@/components/guest/GuestLettersSection";
 import { fetchGuestHouseLevels, fetchMyHouseLetterCount, type GuestLetter } from "@/lib/guest/store";
@@ -104,7 +105,9 @@ import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import { countText, getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { loadCapacityAsked, loadIntroSeen, loadLocale, loadMenuHintSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveMenuHintSeen, saveSeen, saveSky } from "@/lib/village/preferences";
+import { loadCapacityAsked, loadIntroSeen, loadLocale, loadMenuHintSeen, loadNewsSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveMenuHintSeen, saveNewsSeen, saveSeen, saveSky } from "@/lib/village/preferences";
+import { NEWS } from "@/lib/news/updates";
+import { hasUnreadNews, latestNewsId, sortNews } from "@/lib/news/news";
 import { nextSeen, revisitBanner, type RevisitBanner as RevisitBannerData } from "@/lib/village/revisit";
 import { fetchDesigns, saveDesign } from "@/lib/decor/ornamentStore";
 import { ORNAMENT_LEVELS, sameDesigns, treeOrnaments as buildTreeOrnaments, type OrnamentDesign } from "@/lib/decor/treeOrnaments";
@@ -119,6 +122,10 @@ import { FlyingLetter } from "./trailer/FlyingLetter";
 import { ShootDirector, type ShootActions } from "./trailer/ShootDirector";
 import { LetterDrop } from "./trailer/LetterDrop";
 import { PhotoProps } from "./trailer/PhotoProps";
+
+/** 업데이트 소식 (12.5): 최신이 맨 위로 정렬한 목록과 가장 최근 소식 id. 배포마다 고정이라 한 번만 계산합니다 */
+const NEWS_SORTED = sortNews(NEWS);
+const LATEST_NEWS_ID = latestNewsId(NEWS);
 
 interface VillageViewProps {
   /** 주소의 마을 번호 */
@@ -161,6 +168,8 @@ type OverlayState =
   // 계정 삭제 확인 (12.5): 메뉴 맨 아래 링크에서
   | { kind: "deleteAccount" }
   | { kind: "menu" }
+  // お知らせ 창 (12.5). id가 있으면 그 소식의 상세부터
+  | { kind: "news"; id?: string }
   // 진행률 게이지 (F008): 단계별 장식 목록. 달성한 줄을 누르면 마을에서 그 장식이 깜빡임
   | { kind: "gauge" }
   // 마을 목록 (F017): 내가 들어간 마을들을 보고 다른 마을로 이동
@@ -482,11 +491,27 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, [clip, active, noOverlay, village.kind]);
   // 메뉴 버튼을 가리키는 한 번짜리 말풍선: 메뉴를 한 번 열면 다시 뜨지 않습니다 (이 브라우저에 기억)
   const [menuHint, setMenuHint] = useState(() => !clip && !loadMenuHintSeen());
+  // 업데이트 소식 (12.5): 마지막으로 본 소식 id (이 브라우저에 기억). 영상 촬영 화면에서는 빨간 점을 띄우지 않습니다
+  const [newsSeen, setNewsSeen] = useState<string | null>(() => {
+    if (clip) return LATEST_NEWS_ID;
+    const saved = loadNewsSeen();
+    // 처음 온 기기: 지금까지 나온 소식은 본 것으로 기억합니다 (지난 소식 전부에 빨간 점을 띄우지 않게)
+    if (saved === null && LATEST_NEWS_ID !== null) saveNewsSeen(LATEST_NEWS_ID);
+    return saved ?? LATEST_NEWS_ID;
+  });
+  // 메뉴를 연 "그 순간"의 기억: 메뉴 안 카드는 이 값으로 NEW를 붙입니다 (열자마자 본 것으로 바꿔도 NEW가 남게)
+  const [menuNewsSeen, setMenuNewsSeen] = useState<string | null>(null);
   const openMenu = useCallback(() => {
     saveMenuHintSeen();
     setMenuHint(false);
+    // 메뉴를 열면 맨 위 카드에 소식이 보이므로, 이때 모든 소식을 본 것으로 기억합니다
+    setMenuNewsSeen(newsSeen);
+    if (LATEST_NEWS_ID !== null) {
+      saveNewsSeen(LATEST_NEWS_ID);
+      setNewsSeen(LATEST_NEWS_ID);
+    }
     setOverlay({ kind: "menu" });
-  }, []);
+  }, [newsSeen]);
   const closeHowTo = useCallback(() => {
     // 커플 마을의 이용 방법은 따로 기억합니다 (lib/village/preferences.ts)
     saveIntroSeen(village.kind);
@@ -1574,7 +1599,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
         <BottomBar
           treeView={isTreeView}
           showHint={!overlayOpen && !isTreeView}
-          labels={{ hint: t.tapHint, treeView: t.treeView, backToVillage: t.backToVillage, menu: t.menu }}
+          labels={{ hint: t.tapHint, treeView: t.treeView, backToVillage: t.backToVillage, menu: t.menu, menuUnread: t.newsUnread }}
+          menuBadge={hasUnreadNews(NEWS_SORTED, newsSeen)}
           onToggleTreeView={() => setTreeViewState((prev) => !prev)}
           // 말풍선은 다른 창이 없고 3D가 다 뜬 뒤에만 보입니다 (이용 방법 안내 창과 겹치지 않게)
           // 커플 마을은 '친구' 대신 '연인' 초대 문구를 보여 줍니다
@@ -1830,6 +1856,28 @@ export default function VillageView({ id, options, village: realVillage, level, 
         onInvite={offerInviteInHowTo ? inviteFromHowTo : undefined}
         onLater={offerInviteInHowTo ? laterFromHowTo : undefined}
       />
+      {/* お知らせ 창 (12.5): 메뉴 맨 위 배너에서 열림. 닫으면 마을로 돌아갑니다 */}
+      <NewsSheet
+        open={overlay?.kind === "news"}
+        initialId={overlay?.kind === "news" ? overlay.id : undefined}
+        items={NEWS_SORTED}
+        seenId={menuNewsSeen}
+        locale={locale}
+        labels={{
+          title: t.newsTitle,
+          isNew: t.newsNew,
+          backToList: t.newsBackToList,
+          backToMenu: t.menu,
+          empty: t.newsEmpty,
+          close: t.close,
+          // 상세의 메뉴 그림: 「メニュー」 › 가리키는 줄 이름(실제 메뉴 버튼 글자와 같게)
+          guide: { menu: t.menu, here: t.newsGuideHere, targets: { houseUpgrade: t.storyShare } },
+          tabs: { all: t.newsTabAll, update: t.newsTabUpdate, event: t.newsTabEvent, fix: t.newsTabFix },
+        }}
+        onClose={closeOverlay}
+        // 메뉴로 돌아가기: openMenu가 아니라 창만 바꿉니다 (NEW 표시 기준을 그대로 두려고)
+        onBackToMenu={() => setOverlay({ kind: "menu" })}
+      />
       <MenuSheet
         open={overlay?.kind === "menu"}
         labels={{
@@ -1851,7 +1899,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
           deleteAccount: t.accountDelete,
           comingSoon: t.appComingSoon,
           instagram: t.instagram,
+          news: {
+            title: t.newsTitle,
+            seeAll: t.newsSeeAll,
+            isNew: t.newsNew,
+            categories: { update: t.newsTabUpdate, event: t.newsTabEvent, fix: t.newsTabFix },
+          },
         }}
+        news={NEWS_SORTED}
+        newsSeenId={menuNewsSeen}
+        onOpenNews={(id) => setOverlay({ kind: "news", id })}
         // 메뉴의 기능 타일: 메뉴를 닫고(또는 다른 창으로 바꾸고) 그 기능을 실행합니다
         onOpenLetterbox={openLetterbox}
         onOpenCustomize={() => setOverlay({ kind: "customize" })}

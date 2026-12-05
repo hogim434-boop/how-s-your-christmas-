@@ -5,6 +5,7 @@
 //   - 왼쪽 아래: 트리 전체 보기 ↔ 마을로 돌아가기 (자주 눌러 보는 버튼이라 밖에 둠)
 //   - 오른쪽 아래: 메뉴 (편지함·꾸미기·초대·설정이 모두 이 안에 있음)
 //   - 가운데 아래: 작은 걷기 안내 글자
+//   - 메뉴 버튼 오른쪽 위: 안 본 업데이트 소식이 있으면 빨간 점 (12.5)
 //   - 메뉴 버튼 위: 처음 한 번만 뜨는 "친구 초대는 메뉴에서" 말풍선 (11.27)
 // 바깥 틀은 pointer-events-none(빈 곳을 눌러도 걷기가 됨), 버튼만 pointer-events-auto.
 
@@ -20,7 +21,11 @@ interface BottomBarProps {
     treeView: string;
     backToVillage: string;
     menu: string;
+    /** 빨간 점이 있을 때 메뉴 버튼 이름 뒤에 덧붙여 읽는 말 (화면 읽기 도구용, 12.5) */
+    menuUnread: string;
   };
+  /** 안 본 업데이트 소식이 있는지 → 메뉴 버튼에 빨간 점 (12.5) */
+  menuBadge?: boolean;
   /**
    * 메뉴 버튼 위에 띄울 한 번짜리 안내 글 (없으면 띄우지 않음).
    * 11.27 사용자 요청: 화면 위의 초대 카드를 없애고, 메뉴로 이끄는 화살표와 설명으로 대신합니다.
@@ -37,7 +42,7 @@ const FLOAT_BUTTON =
   "pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-[20px] transition active:scale-95";
 const FLOAT_SHADOW = "shadow-[0_6px_20px_rgba(20,26,54,0.22)]";
 
-export function BottomBar({ treeView, showHint, labels, menuHint, onToggleTreeView, onOpenMenu }: BottomBarProps) {
+export function BottomBar({ treeView, showHint, labels, menuHint, menuBadge = false, onToggleTreeView, onOpenMenu }: BottomBarProps) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
       {/* 트리 전체 보기 ↔ 마을로: 켜져 있으면 남색 바탕으로 바뀌어 "지금 트리 보는 중"임을 알려 줍니다 */}
@@ -89,11 +94,19 @@ export function BottomBar({ treeView, showHint, labels, menuHint, onToggleTreeVi
         <button
           type="button"
           onClick={onOpenMenu}
-          aria-label={labels.menu}
-          className={`${FLOAT_BUTTON} ${FLOAT_SHADOW}`}
+          aria-label={menuBadge ? `${labels.menu} (${labels.menuUnread})` : labels.menu}
+          className={`${FLOAT_BUTTON} ${FLOAT_SHADOW} relative`}
           style={{ backgroundColor: "#ffffff", color: UI_COLORS.navy }}
         >
           <LayoutGrid className="size-6" strokeWidth={2.2} aria-hidden="true" />
+          {/* 빨간 점: 버튼 오른쪽 위 모서리에 살짝 걸치게. 흰 테두리로 3D 그림 위에서도 또렷하게 */}
+          {menuBadge && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-white"
+              style={{ backgroundColor: UI_COLORS.accent }}
+            />
+          )}
         </button>
       </div>
     </div>

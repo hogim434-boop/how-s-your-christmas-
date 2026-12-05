@@ -96,3 +96,16 @@ export function loadCapacityAsked(villageId: string): boolean {
 export function saveCapacityAsked(villageId: string) {
   writeStorage(capacityAskedKey(villageId), "1");
 }
+
+// ── 업데이트 소식 (12.5): 마지막으로 본 소식의 id를 기억합니다 (메뉴 버튼의 빨간 점) ──
+// 💡 마을과 상관없이 하나만 기억합니다(소식은 모든 마을에 똑같이 보이므로). 이 브라우저에만 남습니다
+const NEWS_SEEN_KEY = "hyc.newsSeen";
+
+/** 마지막으로 본 소식의 id. 없으면 null (= 이 기기에서는 처음) */
+export function loadNewsSeen(): string | null {
+  return readStorage(NEWS_SEEN_KEY);
+}
+
+export function saveNewsSeen(id: string) {
+  writeStorage(NEWS_SEEN_KEY, id);
+}

@@ -1,6 +1,7 @@
 "use client";
 
 // 메뉴 창: 마을 화면의 기능을 한곳에 모아 둔 창입니다.
+//   0) 맨 위 (12.5): 업데이트 소식 배너 (NewsBanner). 누르면 お知らせ 창(NewsSheet). 소식이 없으면 숨김
 // 11.26 사용자 요청: 화면 위에 흩어져 있던 버튼(편지함·꾸미기·초대)을 여기로 옮겼습니다.
 //   1) 맨 위: 자주 쓰는 기능 3개 (아이콘 타일). 트리 전체 보기는 화면 왼쪽 아래 버튼으로 따로 있습니다
 //   1-2) 마을 목록: 내가 들어간 다른 마을로 이동 (F017, Task 017)
@@ -19,6 +20,8 @@ import { CONTACT_PATH, TERMS_PATH } from "@/lib/legal";
 import { legalUi } from "@/i18n/legal";
 import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
 import { SKY_MODES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
+import type { NewsCategory, NewsItem } from "@/lib/news/updates";
+import { NewsBanner } from "./NewsBanner";
 
 interface MenuSheetProps {
   open: boolean;
@@ -46,7 +49,15 @@ interface MenuSheetProps {
     comingSoon: string;
     /** 인스타그램 아이콘의 이름 (화면 읽기 도구용) */
     instagram: string;
+    /** 업데이트 소식 카드의 글자 (12.5) */
+    news: { title: string; seeAll: string; isNew: string; categories: Record<NewsCategory, string> };
   };
+  /** 업데이트 소식 (최신이 맨 위). 비어 있으면 카드를 숨깁니다 (12.5) */
+  news: NewsItem[];
+  /** 메뉴를 열기 직전에 마지막으로 본 소식 id (NEW 표시용) */
+  newsSeenId: string | null;
+  /** お知らせ 창 열기. id를 주면 그 소식의 상세로 바로 (12.5) */
+  onOpenNews: (id?: string) => void;
   onOpenLetterbox: () => void;
   onOpenCustomize: () => void;
   onOpenInvite: () => void;
@@ -95,6 +106,9 @@ function ActionTile({ icon: Icon, label, tint, onClick }: { icon: LucideIcon; la
 export function MenuSheet({
   open,
   labels,
+  news,
+  newsSeenId,
+  onOpenNews,
   onOpenLetterbox,
   onOpenCustomize,
   onOpenInvite,
@@ -114,8 +128,14 @@ export function MenuSheet({
 }: MenuSheetProps) {
   const legal = legalUi(locale);
   return (
-    <Overlay open={open} onClose={onClose} title={labels.title}>
+    // size="tall": お知らせ 창과 같은 높이로 고정 (메뉴 → 소식 → 메뉴로 오가도 창 높이가 그대로)
+    <Overlay open={open} onClose={onClose} title={labels.title} size="tall">
       <div className="flex flex-col gap-4">
+        {/* 0) 업데이트 소식 (12.5) */}
+        <NewsBanner items={news} seenId={newsSeenId} locale={locale} labels={labels.news} onOpen={onOpenNews} />
+        {/* 소식과 아래 메뉴 사이 구분선 (소식이 없으면 배너가 안 그려지므로 선도 없음) */}
+        {news.length > 0 && <hr aria-hidden="true" className="border-t border-[#eceef3]" />}
+
         {/* 1) 자주 쓰는 기능 */}
         <div className="grid grid-cols-3 gap-1">
           <ActionTile icon={Mail} label={labels.letterbox} tint={UI_COLORS.accent} onClick={onOpenLetterbox} />
