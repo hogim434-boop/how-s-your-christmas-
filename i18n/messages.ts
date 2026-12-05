@@ -322,6 +322,14 @@ export type Messages = {
   villageDeleteFailed: string;
   /** 다른 마을을 지운 뒤 안내 */
   villageDeleted: string;
+  /** 계정 삭제 (12.5): 메뉴 맨 아래 링크·확인 창 제목·경고·설명·동의 칸·버튼·실패 안내 */
+  accountDelete: string;
+  accountDeleteTitle: string;
+  accountDeleteWarning: string;
+  accountDeleteDesc: string;
+  accountDeleteAgree: string;
+  accountDeleteConfirm: string;
+  accountDeleteFailed: string;
   /** 초대 화면 (12.4): 지금 어느 계정으로 들어가는지 ({provider}=LINE·카카오·Google) + 다른 계정으로 바꾸기 */
   inviteSignedInAs: string;
   inviteSwitchAccount: string;
@@ -771,6 +779,13 @@ const messages = {
     villageDeleteConfirm: "削除する",
     villageDeleteFailed: "削除できませんでした。もう一度お試しください",
     villageDeleted: "村を削除しました",
+    accountDelete: "アカウント削除",
+    accountDeleteTitle: "アカウントを削除しますか？",
+    accountDeleteWarning: "削除すると元に戻せません",
+    accountDeleteDesc: "キャラクター・送った手紙・届いた手紙がすべて消えます。自分が作った村は、ほかの住民がいれば最初に入った住民に引き継がれます。",
+    accountDeleteAgree: "はい、すべて消えることを理解しました",
+    accountDeleteConfirm: "アカウントを削除する",
+    accountDeleteFailed: "削除できませんでした。もう一度お試しください",
     inviteSignedInAs: "{provider}アカウントで参加します",
     inviteSwitchAccount: "別のアカウントで参加する",
     providerKakao: "カカオ",
@@ -1191,6 +1206,13 @@ const messages = {
     villageDeleteConfirm: "삭제하기",
     villageDeleteFailed: "삭제하지 못했어요. 다시 시도해 주세요",
     villageDeleted: "마을을 삭제했어요",
+    accountDelete: "계정 삭제",
+    accountDeleteTitle: "계정을 삭제할까요?",
+    accountDeleteWarning: "삭제하면 되돌릴 수 없어요",
+    accountDeleteDesc: "캐릭터·보낸 편지·받은 편지가 모두 사라져요. 내가 만든 마을은 다른 주민이 있으면 가장 먼저 들어온 주민에게 넘어가요.",
+    accountDeleteAgree: "네, 모두 사라진다는 걸 이해했어요",
+    accountDeleteConfirm: "계정 삭제하기",
+    accountDeleteFailed: "삭제하지 못했어요. 다시 시도해 주세요",
     inviteSignedInAs: "{provider} 계정으로 들어가요",
     inviteSwitchAccount: "다른 계정으로 들어가기",
     providerKakao: "카카오",
