@@ -13,6 +13,7 @@
 
 import { useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { detectInAppBrowser, externalBrowserUrl } from "@/lib/auth/googleUrls";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface GoogleLoginButtonProps {
   /** 주소 뒤에 붙일 값 (?next=...&invite=...). 없으면 빈 글자 */
@@ -49,7 +50,7 @@ export function GoogleLoginButton({ query, inAppHint, className, style, children
       {showHint && (
         // role="alert": 화면 읽기 도구가 바로 읽어 줍니다
         <p role="alert" className="rounded-2xl bg-[rgba(20,26,54,0.7)] px-4 py-2 text-center text-xs leading-relaxed text-white backdrop-blur-md">
-          {inAppHint}
+          <Sentences text={inAppHint} />
         </p>
       )}
     </>

@@ -23,6 +23,7 @@ import type { InviteError } from "@/lib/village/join";
 import { VILLAGE_CAPACITY_MAX } from "@/lib/villages/rules";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
 import { recordInviteLanding } from "@/lib/village/inviteLog";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface InviteLandingProps {
   /** 초대 코드 (주소의 /invite/ 뒤 부분) */
@@ -73,7 +74,7 @@ export function InviteLanding({ code, villageName, loggedIn, defaultNickname = "
         </span>
         <h1 className="mt-1 text-xl font-bold tracking-tight">{t.inviteInvalidTitle}</h1>
         <p className="text-sm" style={{ color: UI_COLORS.muted }}>
-          {t.inviteInvalidDesc}
+          <Sentences text={t.inviteInvalidDesc} />
         </p>
         <Link href="/" className={`${SECONDARY_BUTTON} mt-3`}>
           {t.backToStart}
@@ -115,11 +116,15 @@ export function InviteLanding({ code, villageName, loggedIn, defaultNickname = "
       {/* 입주하려다 실패해서 돌아온 경우의 안내 (화면 읽기 도구가 바로 읽어 주도록 role="alert") */}
       {error && (
         <p role="alert" className="text-sm font-semibold" style={{ color: UI_COLORS.accent }}>
-          {error === "couple_full"
-            ? t.inviteCoupleFull
-            : error === "village_full"
-              ? t.inviteVillageFull.replace("{max}", String(VILLAGE_CAPACITY_MAX))
-              : t.inviteJoinFailed}
+          <Sentences
+            text={
+              error === "couple_full"
+                ? t.inviteCoupleFull
+                : error === "village_full"
+                  ? t.inviteVillageFull.replace("{max}", String(VILLAGE_CAPACITY_MAX))
+                  : t.inviteJoinFailed
+            }
+          />
         </p>
       )}
       {/* 가득 찬 마을에는 들어갈 수 없으므로 버튼을 보여 주지 않습니다 */}

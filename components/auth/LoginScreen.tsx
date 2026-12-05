@@ -19,6 +19,7 @@ import { KakaoLoginButton } from "./KakaoLoginButton";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Messages } from "@/i18n/messages";
 import type { AuthError, Notice } from "@/lib/auth/next";
+import { Sentences } from "@/components/ui/Sentences";
 
 // 로고 전용 글꼴: 굵기 차이가 뚜렷한 세리프(획 끝에 삐침이 있는 글꼴)의 기울임꼴.
 // 💡 next/font: 글꼴 파일을 우리 사이트에서 직접 내려 주어, 글꼴이 늦게 바뀌며 화면이 덜컹거리는 일을 막아 줍니다.
@@ -142,7 +143,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             className="mt-4 rounded-2xl border border-white/20 px-4 py-2.5 text-sm font-medium text-white backdrop-blur-md"
             style={{ backgroundColor: TITLE_COLORS.glass }}
           >
-            {message}
+            <Sentences text={message} />
           </p>
         )}
       </header>

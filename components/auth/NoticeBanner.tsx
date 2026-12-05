@@ -6,6 +6,7 @@
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Notice } from "@/lib/auth/next";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 export function NoticeBanner({ notice }: { notice: Notice }) {
   const t = useMessages();
@@ -18,7 +19,7 @@ export function NoticeBanner({ notice }: { notice: Notice }) {
       className="w-full max-w-sm rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium shadow-[0_4px_16px_rgba(20,26,54,0.14)]"
       style={{ color: UI_COLORS.accent }}
     >
-      {text}
+      <Sentences text={text} />
     </p>
   );
 }
