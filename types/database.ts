@@ -627,6 +627,14 @@ export type Database = {
         Args: { p_kind: string; p_village: string }
         Returns: undefined
       }
+      record_invite_step: {
+        Args: { p_step: string; p_village: string }
+        Returns: undefined
+      }
+      record_invite_landing: {
+        Args: { p_code: string; p_visitor: string }
+        Returns: undefined
+      }
       record_story_share: {
         Args: { p_kind?: string; p_village: string }
         Returns: undefined
