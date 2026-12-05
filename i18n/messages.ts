@@ -284,6 +284,11 @@ export type Messages = {
   howToStart: string;
   howToNext: string;
   howToBack: string;
+  /** 이용 방법 마지막 단계의 초대 버튼 (만든 사람이 아직 혼자일 때만, 12.5). 커플 마을은 couple 쪽 */
+  howToInvite: string;
+  howToInviteCouple: string;
+  /** 초대 버튼 아래 "나중에" (누르면 그냥 닫힘) */
+  howToLater: string;
   /** 예: "4단계 중 {n}단계" (화면 읽기 도구용). {total}은 전체 단계 수 */
   howToStepOf: string;
   /** 로그인 실패·취소 안내 (로그인 화면에 ?error=... 로 왔을 때) */
@@ -750,6 +755,9 @@ const messages = {
     howToStart: "はじめる",
     howToNext: "次へ",
     howToBack: "戻る",
+    howToInvite: "友達を招待する",
+    howToInviteCouple: "恋人を招待する",
+    howToLater: "あとで",
     howToStepOf: "ステップ {n}/{total}",
     loginCancelled: "ログインをキャンセルしました",
     loginFailed: "ログインに失敗しました。もう一度お試しください",
@@ -1172,6 +1180,9 @@ const messages = {
     howToStart: "시작하기",
     howToNext: "다음",
     howToBack: "이전",
+    howToInvite: "친구 초대하기",
+    howToInviteCouple: "연인 초대하기",
+    howToLater: "나중에",
     howToStepOf: "{total}단계 중 {n}단계",
     loginCancelled: "로그인을 취소했어요",
     loginFailed: "로그인하지 못했어요. 다시 시도해 주세요",
