@@ -37,6 +37,7 @@ import {
 } from "@/lib/village/invite";
 import { recordInviteShare, type InviteShareKind } from "@/lib/village/inviteLog";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 /** 메신저 공식 색 (로그인 화면 버튼과 같은 색) */
 const KAKAO_STYLE = { backgroundColor: "#FEE500", color: "#191600" };
@@ -217,7 +218,7 @@ export function InviteSharePanel({ link, villageName, villageId }: InviteSharePa
 
       {/* 결과 안내 (화면 읽기 도구도 읽어 주도록 role="status") */}
       <p role="status" className="min-h-5 text-center text-xs" style={{ color: status?.failed ? UI_COLORS.accent : UI_COLORS.muted }}>
-        {status?.text ?? ""}
+        <Sentences text={status?.text ?? ""} />
       </p>
     </div>
   );

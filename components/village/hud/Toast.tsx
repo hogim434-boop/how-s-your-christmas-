@@ -5,6 +5,7 @@
 
 import { useEffect } from "react";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 export type ToastMessage = { id: number; text: string };
 
@@ -29,7 +30,7 @@ export function Toast({ message, onDone }: ToastProps) {
         className="max-w-full rounded-2xl px-4 py-3 text-center text-sm font-medium text-white shadow-[0_8px_24px_rgba(20,26,54,0.3)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
         style={{ backgroundColor: UI_COLORS.navy }}
       >
-        {message.text}
+        <Sentences text={message.text} />
       </p>
     </div>
   );
