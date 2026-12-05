@@ -30,8 +30,17 @@ export function recordInviteShare(villageId: string, kind: InviteShareKind): voi
  *  - capacity_save: 정원 창에서 저장을 누름 (창이 닫힘)
  *  - capacity_close: 정원 창을 그냥 닫음
  *  - invite_open: 초대 창이 열림
+ *  - howto_invite: 이용 방법 마지막 단계에서 「친구 초대하기」를 누름 (12.5, 마이그레이션 32)
+ *  - howto_later: 이용 방법 마지막 단계에서 「나중에」를 누름
  */
-export type InviteStep = "capacity_open" | "capacity_next" | "capacity_save" | "capacity_close" | "invite_open";
+export type InviteStep =
+  | "capacity_open"
+  | "capacity_next"
+  | "capacity_save"
+  | "capacity_close"
+  | "invite_open"
+  | "howto_invite"
+  | "howto_later";
 
 /** 마을 안 단계 기록. 실패해도 화면 흐름은 막지 않습니다 */
 export function recordInviteStep(villageId: string, step: InviteStep): void {
