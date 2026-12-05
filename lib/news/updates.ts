@@ -40,7 +40,7 @@ export type NewsCategory = (typeof NEWS_CATEGORIES)[number];
 
 /**
  * 상세 화면의 "어디서 볼 수 있는지" 메뉴 그림이 가리킬 메뉴 줄.
- *  - houseUpgrade: 메뉴의 「家をアップグレード」
+ *  - houseUpgrade: 메뉴의 「家をレベルアップ」
  * 💡 다른 기능을 가리켜야 하면 여기와 components/village/hud/NewsMenuGuide.tsx에 하나씩 더합니다
  */
 export type NewsGuide = "houseUpgrade";
@@ -78,9 +78,9 @@ export const NEWS: NewsItem[] = [
     category: "update",
     text: {
       ja: {
-        // \u200b: 보이지 않는 줄바꿈 자리. "アップグレードできるようになりました"가 한 말마디로 묶여
+        // \u200b: 보이지 않는 줄바꿈 자리. "レベルアップできるようになりました"가 한 말마디로 묶여
         // 한 줄을 넘으면 "なり/ました"처럼 아무 데서나 잘리므로, 끊어도 되는 자리를 직접 표시합니다
-        title: "家をアップグレード\u200bできるように\u200bなりました",
+        title: "家をレベルアップ\u200bできるように\u200bなりました",
         body: "手紙が届くたびに、家がレベルアップします。\nリンクを送って、村の外の友達からも手紙を受け取れます。",
       },
       ko: {

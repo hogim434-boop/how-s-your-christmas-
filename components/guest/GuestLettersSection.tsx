@@ -3,7 +3,7 @@
 // 편지함 "받은 편지" 탭 맨 위의 "내 집" 카드입니다. (안 B, 12.3 / 12.4 고침 / 12.5 새 디자인)
 //  - 위: 내 집 그림 + 지금 단계 이름 + 받은 편지 수 + 얇은 두 색 막대 (남색 = 마을 편지, 분홍 = 마을 밖 편지)
 //    집 단계는 마을 사람 편지 + 마을 밖 편지를 합친 개수로 정해집니다 (12.4 미팅 규칙)
-//  - 12.25 전에는 「家をアップグレード」 버튼으로 공유 창(StoryShareSheet)을 엽니다 (메뉴 버튼과 같은 밤하늘 남색)
+//  - 12.25 전에는 「家をレベルアップ」 버튼으로 공유 창(StoryShareSheet)을 엽니다 (메뉴 버튼과 같은 밤하늘 남색)
 //  - 아래: 마을 밖에서 온 편지 목록 (0통이어도 제목 줄 「村の外から届いた手紙 0通」은 보임). 12.25 전에는 보낸 사람 이름만 (내용은 잠김)
 //  - 12.25부터: 줄을 누르면 편지 읽기 창이 열립니다 (마을 안 편지와 같은 읽기 화면)
 // 🎨 12.5 사용자 요청: 세련되게, 꼭 필요한 내용만 (합친 수 설명·남은 통수 글·빈 목록 안내 글은 뺌. 단계별 자세한 내용은 업그레이드 창에서)
@@ -32,7 +32,7 @@ interface GuestLettersSectionProps {
   onRead: (letter: GuestLetter) => void;
   /** 집 단계를 정하는 받은 편지 수 (마을 사람 편지 + 마을 밖 편지, 이름표 칩과 같은 값) */
   houseCount: number;
-  /** 주면 「家をアップグレード」 버튼을 보여 줍니다 (12.25 전에만) */
+  /** 주면 「家をレベルアップ」 버튼을 보여 줍니다 (12.25 전에만) */
   onOpenStoryShare?: () => void;
 }
 
@@ -129,7 +129,7 @@ export function GuestLettersSection({ villageId, isDemo, onRead, houseCount, onO
             type="button"
             onClick={onOpenStoryShare}
             className="flex h-12 w-full items-center gap-2.5 rounded-xl px-4 text-left text-white transition active:brightness-95"
-            // 메뉴의 「家をアップグレード」 버튼과 같은 밤하늘 남색 + 금빛 집 아이콘 (12.5)
+            // 메뉴의 「家をレベルアップ」 버튼과 같은 밤하늘 남색 + 금빛 집 아이콘 (12.5)
             style={{ background: `linear-gradient(90deg, ${UI_COLORS.nightSky}, #3b4680)` }}
           >
             <House className="size-[18px] shrink-0" style={{ color: "#f6d27a" }} aria-hidden="true" />

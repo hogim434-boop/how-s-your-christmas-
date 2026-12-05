@@ -3,8 +3,8 @@
 // お知らせ 상세 화면 아래의 "여기서 볼 수 있어요" 메뉴 그림입니다. (12.5, 안내칸 B안)
 // 메뉴 창을 작게 그려서, 소식이 소개하는 기능의 줄에 금색 테두리 + 「ここ！」 말풍선을 붙입니다.
 //
-// 💡 사진이 아니라 화면 코드로 그립니다 → 언어를 바꾸면 그림 속 글자(メニュー·家をアップグレード)도 같이 바뀝니다
-// 💡 그림 전체가 하나의 그림(role="img")이라, 화면 읽기 도구는 aria-label("メニュー › 家をアップグレード")만 읽습니다
+// 💡 사진이 아니라 화면 코드로 그립니다 → 언어를 바꾸면 그림 속 글자(メニュー·家をレベルアップ)도 같이 바뀝니다
+// 💡 그림 전체가 하나의 그림(role="img")이라, 화면 읽기 도구는 aria-label("メニュー › 家をレベルアップ")만 읽습니다
 // 💡 다른 메뉴 줄을 가리키려면 lib/news/updates.ts의 NewsGuide에 이름을 더하고 아래 GUIDE_ROWS에 모양을 더합니다
 
 import { House } from "lucide-react";
@@ -13,7 +13,7 @@ import { UI_COLORS } from "@/lib/village/theme";
 
 /** 가리킬 메뉴 줄의 모양: 실제 메뉴(MenuSheet.tsx)의 그 줄과 같은 색·아이콘 */
 const GUIDE_ROWS: Record<NewsGuide, { icon: typeof House; background: string; iconColor: string; textColor: string }> = {
-  // 「家をアップグレード」: 밤하늘 남색 바탕 + 금빛 집 아이콘
+  // 「家をレベルアップ」: 밤하늘 남색 바탕 + 금빛 집 아이콘
   houseUpgrade: { icon: House, background: UI_COLORS.nightSky, iconColor: "#f6d27a", textColor: "#ffffff" },
 };
 
@@ -22,7 +22,7 @@ interface NewsMenuGuideProps {
   labels: {
     /** 「メニュー」 */
     menu: string;
-    /** 가리키는 줄의 이름 (예: 「家をアップグレード」) */
+    /** 가리키는 줄의 이름 (예: 「家をレベルアップ」) */
     target: string;
     /** 말풍선 「ここ！」 */
     here: string;
