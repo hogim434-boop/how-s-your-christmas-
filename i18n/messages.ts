@@ -264,7 +264,6 @@ export type Messages = {
   /** 카카오톡·LINE 같은 앱 안 브라우저에서 구글 버튼을 눌렀을 때 안내 (구글이 앱 안 로그인을 막음) */
   googleInAppHint: string;
   invitedTo: string;
-  loginNotifyHint: string;
   /** 마을 화면의 "이용 방법" 안내 (마을에 처음 들어오면 한 번 자동으로 뜨고, 메뉴에서 다시 볼 수 있습니다) */
   howToOpen: string;
   howToTitle: string;
@@ -731,7 +730,6 @@ const messages = {
     loginWithGoogle: "Googleではじめる",
     googleInAppHint: "アプリ内ブラウザではGoogleログインが使えません。SafariやChromeで開いてください",
     invitedTo: "「{name}」に招待されました",
-    loginNotifyHint: "次に来たときに、新しい飾りや手紙のお知らせを確認できます",
     howToOpen: "使い方",
     howToTitle: "How's your Christmas の使い方",
     howToStep1Title: "友達を村に招待する",
@@ -793,7 +791,7 @@ const messages = {
     inviteLandingTitle: "村への招待が届きました",
     inviteEnter: "この村に参加する",
     createVillageTitle: "村を作る",
-    createVillageQuestion: "誰と村を作りますか？",
+    createVillageQuestion: "誰と\n村を作りますか？",
     kindFriendsCard: "友達と",
     kindCoupleCard: "恋人と",
     autoVillageName: "{name}さんの村",
@@ -803,9 +801,9 @@ const messages = {
     villageNameTooLong: "{max}文字以内で入力してください",
     villageKindLabel: "村の種類",
     kindFriends: "友達の村",
-    kindFriendsDesc: "みんなで手紙を送り合って、ツリーを飾ります",
+    kindFriendsDesc: "皆で手紙を送り合う",
     kindCouple: "カップルの村",
-    kindCoupleDesc: "ふたりだけの村です。質問と手紙でツリーを飾ります",
+    kindCoupleDesc: "二人で質問と手紙を",
     villageCapacityLabel: "定員",
     villageCapacityUnit: "人",
     villageCapacityMinus: "1人減らす",
@@ -1152,7 +1150,6 @@ const messages = {
     loginWithGoogle: "Google로 시작하기",
     googleInAppHint: "앱 안의 브라우저에서는 Google 로그인을 쓸 수 없어요. Safari나 Chrome으로 열어 주세요",
     invitedTo: "{name} 마을에서 초대가 왔어요",
-    loginNotifyHint: "다시 들어오면 새 장식과 편지 소식을 알려 드려요",
     howToOpen: "이용 방법",
     howToTitle: "How's your Christmas 이용 방법",
     howToStep1Title: "친구를 마을에 초대하기",
@@ -1214,7 +1211,7 @@ const messages = {
     inviteLandingTitle: "마을 초대장이 도착했어요",
     inviteEnter: "이 마을에 들어가기",
     createVillageTitle: "마을 만들기",
-    createVillageQuestion: "누구와 마을을 만들까요?",
+    createVillageQuestion: "누구와\n마을을 만들까요?",
     kindFriendsCard: "친구와",
     kindCoupleCard: "연인과",
     autoVillageName: "{name}의 마을",
@@ -1224,9 +1221,9 @@ const messages = {
     villageNameTooLong: "{max}자 이내로 입력해 주세요",
     villageKindLabel: "마을 종류",
     kindFriends: "친구 마을",
-    kindFriendsDesc: "다 같이 편지를 주고받으며 트리를 꾸며요",
+    kindFriendsDesc: "여럿이 편지로 트리 꾸미기",
     kindCouple: "커플 마을",
-    kindCoupleDesc: "둘만의 마을. 질문과 편지로 트리를 꾸며요",
+    kindCoupleDesc: "둘이서 질문과 편지로",
     villageCapacityLabel: "정원",
     villageCapacityUnit: "명",
     villageCapacityMinus: "한 명 줄이기",

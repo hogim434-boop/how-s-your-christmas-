@@ -177,9 +177,6 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         >
           {t.loginWithGoogle}
         </GoogleLoginButton>
-        <p style={delay(860)} className={`${RISE} px-2 pt-1 text-center text-xs leading-relaxed text-white/75`}>
-          {t.loginNotifyHint}
-        </p>
         {/* 게임 타이틀 화면의 구석 글자(버전·저작권 표시)처럼 작고 흐리게 */}
         <p style={delay(860)} className={`${RISE} text-center text-[10px] uppercase tracking-[0.3em] text-white/45 [font-family:var(--font-sans)]`}>
           {t.appComingSoon}
