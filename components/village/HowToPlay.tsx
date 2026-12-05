@@ -35,6 +35,14 @@ interface HowToPlayProps {
   onClose: () => void;
   /** 마을 종류. 커플 마을이면 커플 전용 이용 방법을 보여 줍니다 */
   kind?: "friends" | "couple";
+  /**
+   * 있으면 마지막 단계의 「시작하기」 대신 「친구 초대하기」 + 「나중에」를 보여 줍니다 (12.5)
+   * 💡 마을을 만든 사람이 아직 혼자일 때만 넘겨받습니다. 자동으로 초대 창을 띄우지 않고,
+   *    사용 방법을 다 읽은 사람이 직접 고르게 하려는 것입니다
+   */
+  onInvite?: () => void;
+  /** 「나중에」를 눌렀을 때 (기록용). 그 뒤 창은 onClose로 닫힙니다 */
+  onLater?: () => void;
 }
 
 /** 단계별 그림 파일 이름의 앞부분 (뒤에 -ko.jpg / -ja.jpg 가 붙습니다) */
@@ -81,17 +89,27 @@ const STORY_STEP: Record<Locale, { friends: { title: string; desc: string }; cou
   },
 };
 
-export function HowToPlay({ open, onClose, kind = "friends" }: HowToPlayProps) {
+export function HowToPlay({ open, onClose, kind = "friends", onInvite, onLater }: HowToPlayProps) {
   const t = useMessages();
   return (
     <Overlay open={open} onClose={onClose} title={kind === "couple" ? t.coupleHowToTitle : t.howToTitle}>
       {/* 창이 닫히면 이 부품이 통째로 사라지므로, 다시 열 때는 항상 1단계부터 시작합니다 */}
-      <HowToSteps onClose={onClose} kind={kind} />
+      <HowToSteps onClose={onClose} kind={kind} onInvite={onInvite} onLater={onLater} />
     </Overlay>
   );
 }
 
-function HowToSteps({ onClose, kind }: { onClose: () => void; kind: "friends" | "couple" }) {
+function HowToSteps({
+  onClose,
+  kind,
+  onInvite,
+  onLater,
+}: {
+  onClose: () => void;
+  kind: "friends" | "couple";
+  onInvite?: () => void;
+  onLater?: () => void;
+}) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
   // 그림 언어: 영어 그림은 아직 찍지 않아서, 영어 화면에서는 일본어 그림을 씁니다 (12.4)
@@ -172,10 +190,31 @@ function HowToSteps({ onClose, kind }: { onClose: () => void; kind: "friends" | 
             {t.howToBack}
           </button>
         )}
-        <button type="button" onClick={isLast ? onClose : () => setStep(step + 1)} className={PRIMARY_BUTTON}>
-          {isLast ? t.howToStart : t.howToNext}
-        </button>
+        {/* 마지막 단계: 초대 버튼을 받았으면 「친구 초대하기」, 아니면 지금까지처럼 「시작하기」 */}
+        {isLast && onInvite ? (
+          <button type="button" onClick={onInvite} className={PRIMARY_BUTTON}>
+            {kind === "couple" ? t.howToInviteCouple : t.howToInvite}
+          </button>
+        ) : (
+          <button type="button" onClick={isLast ? onClose : () => setStep(step + 1)} className={PRIMARY_BUTTON}>
+            {isLast ? t.howToStart : t.howToNext}
+          </button>
+        )}
       </div>
+      {/* 「나중에」: 숨기지 않고 잘 보이는 글자 버튼으로 둡니다 (누르면 그냥 닫힘) */}
+      {isLast && onInvite && (
+        <button
+          type="button"
+          onClick={() => {
+            onLater?.();
+            onClose();
+          }}
+          className="mt-2 self-center px-4 py-2 text-sm font-semibold underline-offset-4 hover:underline"
+          style={{ color: UI_COLORS.muted }}
+        >
+          {t.howToLater}
+        </button>
+      )}
     </div>
   );
 }
