@@ -9,7 +9,7 @@ export const PRIVACY_PATH = "/privacy";
 export const CONTACT_PATH = "/contact";
 
 /** 약관·개인정보처리방침을 마지막으로 고친 날 (글을 고치면 함께 바꿉니다) */
-export const POLICY_UPDATED = "2026-12-04";
+export const POLICY_UPDATED = "2026-12-05";
 
 /**
  * 운영자 정보 (12.4 사용자 지정)

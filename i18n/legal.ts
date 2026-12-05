@@ -279,7 +279,7 @@ function privacyJa(): LegalDoc {
         heading: "6. 保存する期間と削除",
         paragraphs: [
           "情報は本サービスを運営する間保存します。村を削除すると、その村の住人・手紙・回答・飾りなどの記録もいっしょに削除されます。",
-          "アカウントと情報の削除を希望する場合は、お問い合わせページからご連絡ください。ご本人であることを確認したうえで、すみやかに削除します。",
+          "アカウントは、村のメニューの「アカウント削除」からいつでも自分で削除できます。削除するとキャラクター・送った手紙・届いた手紙などの情報もいっしょに削除され、自分が作った村はほかの住民に引き継がれます（ほかの住民がいない村は削除されます）。お問い合わせページからご連絡いただいた場合も、ご本人であることを確認したうえで、すみやかに削除します。",
         ],
       },
       {
@@ -355,7 +355,7 @@ function privacyKo(): LegalDoc {
         heading: "6. 보관 기간과 삭제",
         paragraphs: [
           "정보는 서비스를 운영하는 동안 보관합니다. 마을을 지우면 그 마을의 주민·편지·답변·장식 기록도 함께 지워집니다.",
-          "계정과 정보 삭제를 원하면 문의하기 페이지로 연락해 주세요. 본인인지 확인한 뒤 바로 지웁니다.",
+          "계정은 마을 메뉴의 「계정 삭제」에서 언제든 직접 지울 수 있습니다. 지우면 캐릭터·보낸 편지·받은 편지 등의 정보도 함께 지워지고, 내가 만든 마을은 다른 주민에게 넘어갑니다(다른 주민이 없는 마을은 지워집니다). 문의하기 페이지로 연락해 주셔도 본인인지 확인한 뒤 바로 지웁니다.",
         ],
       },
       {
@@ -515,7 +515,7 @@ function privacyEn(): LegalDoc {
         heading: "6. How Long We Keep Information and Deletion",
         paragraphs: [
           "We keep information while the Service is running. When a village is deleted, its records, including residents, letters, answers and decorations, are deleted with it.",
-          "If you would like your account and information deleted, please contact us through the contact page. After confirming your identity, we will delete it promptly.",
+          "You can delete your account at any time from “Delete account” in the village menu. This also deletes your information, including your character and the letters you sent and received. Villages you created pass to another resident (villages with no other residents are deleted). You can also contact us through the contact page, and we will delete it promptly after confirming your identity.",
         ],
       },
       {
