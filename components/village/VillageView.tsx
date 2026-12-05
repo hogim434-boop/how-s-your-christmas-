@@ -72,6 +72,7 @@ import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
 import { christmasPhase, daysUntilChristmas, msUntilNextPhase, parseDevDate } from "@/lib/village/dday";
 import { inviteUrl } from "@/lib/village/invite";
 import { InviteSharePanel } from "@/components/village/InviteSharePanel";
+import { recordInviteStep, type InviteStep } from "@/lib/village/inviteLog";
 import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
@@ -715,20 +716,36 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // - 마을을 만든 사람 + 친구 마을 + 이 브라우저에서 아직 안 거쳤을 때만
   // - 연습용 마을은 브라우저에 남기지 않고 이 화면에서만 기억합니다 (새로고침하면 다시 처음처럼 → 확인하기 쉽게)
   const capacityAskedRef = useRef(false);
+  // 초대 흐름의 단계 기록 (12.5, 마이그레이션 31). 연습용 마을은 데이터베이스에 없으므로 남기지 않습니다
+  const logInviteStep = useCallback(
+    (step: InviteStep) => {
+      if (!village.isDemo) recordInviteStep(village.id, step);
+    },
+    [village.isDemo, village.id],
+  );
   const openInvite = useCallback(() => {
     const asked = capacityAskedRef.current || (!village.isDemo && loadCapacityAsked(village.id));
     if (capRange !== null && village.isCreator && !asked) {
+      logInviteStep("capacity_open");
       setOverlay({ kind: "capacity", next: "invite" });
     } else {
+      logInviteStep("invite_open");
       setOverlay({ kind: "invite" });
     }
-  }, [capRange, village.isCreator, village.isDemo, village.id]);
+  }, [capRange, village.isCreator, village.isDemo, village.id, logInviteStep]);
   // 정원 창에서 「다음: 친구 초대하기」를 누르면: 거쳤다고 기억하고 초대 창을 엽니다
   const continueToInvite = useCallback(() => {
     capacityAskedRef.current = true;
     if (!village.isDemo) saveCapacityAsked(village.id);
+    logInviteStep("capacity_next");
+    logInviteStep("invite_open");
     setOverlay({ kind: "invite" });
-  }, [village.isDemo, village.id]);
+  }, [village.isDemo, village.id, logInviteStep]);
+  // 초대하러 가는 길에 열린 정원 창을 그냥 닫으면 기록하고 닫습니다 (메뉴에서 연 정원 창은 기록하지 않음)
+  const closeCapacity = useCallback(() => {
+    if (overlay?.kind === "capacity" && overlay.next === "invite") logInviteStep("capacity_close");
+    setOverlay(null);
+  }, [overlay, logInviteStep]);
   // 정원 조절 (12.4): 메뉴의 정원 창에서 저장을 누르면 부릅니다. 줄이면 진행률·장식이 바로 늘어납니다
   const handleCapacitySave = useCallback(async (capacity: number): Promise<boolean> => {
     // 연습용 마을(?cap=): 데이터베이스에 없으므로 화면 안에서만 정원을 바꿉니다
@@ -1690,7 +1707,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
         {me && <NicknameForm key={me.name} currentName={me.name} onConfirm={handleNicknameConfirm} />}
       </Overlay>
       {/* 정원 조절 창 (12.4): 만든 사람만 −/＋·저장, 다른 주민은 숫자만 봅니다 */}
-      <Overlay open={overlay?.kind === "capacity"} onClose={closeOverlay} title={t.capacityMenu}>
+      <Overlay open={overlay?.kind === "capacity"} onClose={closeCapacity} title={t.capacityMenu}>
         {overlay?.kind === "capacity" && capRange && (
           <CapacityEditor
             capacity={liveCapacity}
@@ -1713,7 +1730,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
               creatorOnly: t.capacityCreatorOnly,
               save: t.capacitySave,
             }}
-            onSave={handleCapacitySave}
+            // 초대하러 가는 길에 저장을 누르면 기록합니다 (저장하면 창이 닫혀 초대 창으로는 가지 않음)
+            onSave={
+              overlay.next === "invite"
+                ? (capacity: number) => {
+                    logInviteStep("capacity_save");
+                    return handleCapacitySave(capacity);
+                  }
+                : handleCapacitySave
+            }
             next={
               overlay.next === "invite"
                 ? { label: t.capacityNextInvite, hint: t.capacityLaterHint, onNext: continueToInvite }

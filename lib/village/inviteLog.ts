@@ -5,6 +5,7 @@
 // ⚠️ "버튼을 눌렀다"까지만 알 수 있습니다. 메신저에서 실제로 보냈는지는 웹사이트가 알 수 없습니다.
 
 import { createClient } from "@/lib/supabase/client";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 /** 어느 버튼인지: 카카오톡 · LINE · 인스타 DM · 링크 복사 · 다른 앱(휴대폰 공유 창) */
 export type InviteShareKind = "kakao" | "line" | "instagram" | "copy" | "more";
@@ -13,6 +14,51 @@ export type InviteShareKind = "kakao" | "line" | "instagram" | "copy" | "more";
 export function recordInviteShare(villageId: string, kind: InviteShareKind): void {
   void createClient()
     .rpc("record_invite_share", { p_village: villageId, p_kind: kind })
+    .then(
+      () => {},
+      () => {},
+    );
+}
+
+// ── 초대 흐름의 단계 기록 (12.5, 마이그레이션 31) ──
+// 대시보드 private.invite_funnel(마을별) · private.invite_funnel_daily(날짜별) 에서 봅니다.
+
+/**
+ * 마을 안에서 초대까지 가는 단계
+ *  - capacity_open: 처음 「초대」를 눌러 정원 창이 열림
+ *  - capacity_next: 정원 창에서 「다음: 친구 초대하기」를 누름
+ *  - capacity_save: 정원 창에서 저장을 누름 (창이 닫힘)
+ *  - capacity_close: 정원 창을 그냥 닫음
+ *  - invite_open: 초대 창이 열림
+ */
+export type InviteStep = "capacity_open" | "capacity_next" | "capacity_save" | "capacity_close" | "invite_open";
+
+/** 마을 안 단계 기록. 실패해도 화면 흐름은 막지 않습니다 */
+export function recordInviteStep(villageId: string, step: InviteStep): void {
+  void createClient()
+    .rpc("record_invite_step", { p_village: villageId, p_step: step })
+    .then(
+      () => {},
+      () => {},
+    );
+}
+
+// 이 브라우저를 구분하는 무작위 글자를 저장해 두는 이름 (사람 정보는 담지 않습니다)
+const VISITOR_KEY = "hyc-visitor";
+
+/** 이 브라우저의 무작위 표. 처음이면 새로 만들어 저장합니다 (저장이 막혀 있으면 이번만 쓰는 값) */
+function visitorKey(): string {
+  const saved = readStorage(VISITOR_KEY);
+  if (saved) return saved;
+  const fresh = crypto.randomUUID();
+  writeStorage(VISITOR_KEY, fresh);
+  return fresh;
+}
+
+/** 초대 링크 입구 화면을 봤다는 기록 (로그인 전에도 됩니다). 실패해도 화면은 그대로 */
+export function recordInviteLanding(code: string): void {
+  void createClient()
+    .rpc("record_invite_landing", { p_code: code, p_visitor: visitorKey() })
     .then(
       () => {},
       () => {},

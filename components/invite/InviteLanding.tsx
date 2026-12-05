@@ -9,7 +9,7 @@
 //       다른 계정으로 들어가고 싶으면, 지금 계정에서 로그아웃한 뒤 로그인 화면에서 다른 수단을 고르면 됩니다.
 // 초대 코드에 해당하는 마을이 없으면 "사용할 수 없는 초대 링크" 안내를 보여 줍니다.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MailOpen, MailX, RefreshCw } from "lucide-react";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
@@ -22,6 +22,7 @@ import { UI_COLORS } from "@/lib/village/theme";
 import type { InviteError } from "@/lib/village/join";
 import { VILLAGE_CAPACITY_MAX } from "@/lib/villages/rules";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
+import { recordInviteLanding } from "@/lib/village/inviteLog";
 
 interface InviteLandingProps {
   /** 초대 코드 (주소의 /invite/ 뒤 부분) */
@@ -51,6 +52,14 @@ export function InviteLanding({ code, villageName, loggedIn, defaultNickname = "
   const [nickname, setNickname] = useState(() => initialNickname(defaultNickname));
   // 다른 계정으로 바꾸는 중 (로그아웃이 끝날 때까지 버튼을 잠급니다)
   const [switching, setSwitching] = useState(false);
+  // 초대 링크 입구를 봤다는 기록 (12.5, 마이그레이션 31). 있는 마을일 때 화면마다 한 번만 남깁니다
+  // 💡 useRef로 "이미 남겼는지"를 기억해서, 개발 모드에서 효과가 두 번 실행돼도 한 번만 남습니다
+  const landingLogged = useRef(false);
+  useEffect(() => {
+    if (!villageName || !code || landingLogged.current) return;
+    landingLogged.current = true;
+    recordInviteLanding(code);
+  }, [villageName, code]);
 
   // ── 없는 초대 코드 ──
   if (!villageName) {
