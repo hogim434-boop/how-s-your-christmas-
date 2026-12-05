@@ -733,7 +733,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       setOverlay({ kind: "invite" });
     }
   }, [capRange, village.isCreator, village.isDemo, village.id, logInviteStep]);
-  // 정원 창에서 「다음: 친구 초대하기」를 누르면: 거쳤다고 기억하고 초대 창을 엽니다
+  // 정원 창에서 「친구 초대하기」를 누르면: 거쳤다고 기억하고 초대 창을 엽니다
   const continueToInvite = useCallback(() => {
     capacityAskedRef.current = true;
     if (!village.isDemo) saveCapacityAsked(village.id);

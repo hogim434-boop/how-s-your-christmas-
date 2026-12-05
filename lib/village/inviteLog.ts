@@ -26,7 +26,7 @@ export function recordInviteShare(villageId: string, kind: InviteShareKind): voi
 /**
  * 마을 안에서 초대까지 가는 단계
  *  - capacity_open: 처음 「초대」를 눌러 정원 창이 열림
- *  - capacity_next: 정원 창에서 「다음: 친구 초대하기」를 누름
+ *  - capacity_next: 정원 창에서 「친구 초대하기」를 누름
  *  - capacity_save: 정원 창에서 저장을 누름 (창이 닫힘)
  *  - capacity_close: 정원 창을 그냥 닫음
  *  - invite_open: 초대 창이 열림

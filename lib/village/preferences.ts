@@ -84,7 +84,7 @@ export function saveSeen(villageId: string, seen: Seen) {
 }
 
 // ── 첫 초대 전 정원 묻기 (12.4): 이 마을에서 정원 창을 한 번 거쳤는지 기억합니다 ──
-// 💡 마을을 만든 사람이 처음 「초대」를 누르면 정원 창이 먼저 뜹니다. 「다음: 친구 초대하기」를 누르면
+// 💡 마을을 만든 사람이 처음 「초대」를 누르면 정원 창이 먼저 뜹니다. 「친구 초대하기」를 누르면
 //    여기에 표시를 남기고, 그 뒤로는 바로 초대 창이 열립니다. (이 브라우저에만 남습니다)
 const capacityAskedKey = (villageId: string) => `hyc.capacityAsked.${villageId}`;
 
