@@ -11,6 +11,7 @@ import { LetterForm } from "@/components/letters/LetterForm";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import { GUEST_NAME_MAX, type GuestLetterError } from "@/lib/guest/rules";
+import { recordStoryView } from "@/lib/guest/store";
 import type { LetterDraft } from "@/lib/letters/drafts";
 import type { PaperKey } from "@/lib/letters/papers";
 import { UI_COLORS } from "@/lib/village/theme";
@@ -51,6 +52,10 @@ export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormP
   const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState<GuestLetterError | null>(null);
   const [newLevel, setNewLevel] = useState(level);
+  // 페이지가 열렸다는 기록을 한 번 남깁니다 (12.5, 마이그레이션 33: 공유 → 페이지 열림 → 편지 흐름을 보려고)
+  useEffect(() => {
+    recordStoryView(code);
+  }, [code]);
 
   const trimmedName = name.trim();
   const nameLength = [...trimmedName].length;

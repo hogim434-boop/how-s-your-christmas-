@@ -55,8 +55,11 @@ export function recordInviteStep(villageId: string, step: InviteStep): void {
 // 이 브라우저를 구분하는 무작위 글자를 저장해 두는 이름 (사람 정보는 담지 않습니다)
 const VISITOR_KEY = "hyc-visitor";
 
-/** 이 브라우저의 무작위 표. 처음이면 새로 만들어 저장합니다 (저장이 막혀 있으면 이번만 쓰는 값) */
-function visitorKey(): string {
+/**
+ * 이 브라우저의 무작위 표. 처음이면 새로 만들어 저장합니다 (저장이 막혀 있으면 이번만 쓰는 값)
+ * 💡 스토리 편지 페이지 열림 기록(lib/guest/store.ts)도 같은 표를 씁니다
+ */
+export function visitorKey(): string {
   const saved = readStorage(VISITOR_KEY);
   if (saved) return saved;
   const fresh = crypto.randomUUID();
