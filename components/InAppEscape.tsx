@@ -10,6 +10,7 @@
 //    초대 코드는 state에 실어 두었으므로 초대 화면으로 돌아옵니다 (lib/auth/lineState.ts)
 
 import { useEffect } from "react";
+import { STAY_IN_LINE_COOKIE } from "@/lib/auth/liff";
 import { detectInApp, externalBrowserUrl, shouldEscape } from "@/lib/browser/inApp";
 
 /** 이번 방문(탭)에서 이미 넘기기를 시도했는지 기억하는 이름. sessionStorage는 탭을 닫으면 사라집니다 */
@@ -19,6 +20,8 @@ export function InAppEscape() {
   useEffect(() => {
     const kind = detectInApp(navigator.userAgent);
     if (!kind) return;
+    // X 광고로 와서 LINE 앱 안(LIFF)에서 로그인한 사람은 로그인 상태가 LINE 안에 있으므로 넘기지 않습니다 (12.6, lib/auth/liff.ts)
+    if (kind === "line" && document.cookie.split("; ").includes(`${STAY_IN_LINE_COOKIE}=1`)) return;
 
     let tried = false;
     try {
