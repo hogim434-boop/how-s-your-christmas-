@@ -82,22 +82,33 @@ export function NewsBanner({ items, seenId, locale, labels, onOpen }: NewsBanner
               key={item.id}
               type="button"
               onClick={() => onOpen(item.id)}
-              className={`flex flex-col gap-2 text-left transition active:scale-[0.98] ${single ? "w-full" : "w-[85%] shrink-0 snap-start"}`}
+              className={`flex flex-col text-left transition active:scale-[0.98] ${single ? "w-full" : "w-[85%] shrink-0 snap-start"}`}
             >
-              <div className="relative w-full">
-                <NewsPhoto image={item.images[0]} locale={locale} alt="" sizes="360px" className="aspect-[16/9] w-full rounded-[18px]" />
+              {/* 사진 한 장 위에 글을 얹은 카드: 아래쪽을 어둡게 물들여 흰 글자가 잘 읽히게 합니다 */}
+              <div className="relative w-full overflow-hidden rounded-[18px] shadow-[0_6px_18px_rgba(10,14,34,0.18)]">
+                <NewsPhoto image={item.images[0]} locale={locale} alt="" sizes="360px" className="aspect-[16/9] w-full" />
+                {/* 아래 60%를 남색으로 서서히 물들이는 층 (사진 → 글자 사이 다리 역할) */}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[65%]"
+                  style={{ background: "linear-gradient(to top, rgba(14,18,40,0.88) 0%, rgba(14,18,40,0.55) 45%, rgba(14,18,40,0) 100%)" }}
+                />
                 {/* 사진 위 왼쪽 위: NEW, 오른쪽 위: 종류 */}
                 <span className="absolute left-2.5 top-2.5 flex gap-1.5">{isNew && <NewChip label={labels.isNew} />}</span>
                 <span className="absolute right-2.5 top-2.5">
                   <CategoryChip category={item.category} label={labels.categories[item.category]} />
                 </span>
-              </div>
-              <span className="flex flex-col gap-0.5 px-0.5">
-                <span className="text-[11px] font-medium" style={{ color: UI_COLORS.muted }}>
-                  {formatNewsDate(item.date, locale)}
+                {/* 아래: 날짜 · 제목(흰 글자) + 오른쪽 둥근 화살표 */}
+                <span className="absolute inset-x-0 bottom-0 flex items-end gap-3 px-3.5 pb-3">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 [text-shadow:0_1px_4px_rgba(0,0,0,0.35)]">
+                    <span className="text-[11px] font-medium text-white/80">{formatNewsDate(item.date, locale)}</span>
+                    <span className="line-clamp-2 text-[15px] font-bold leading-snug text-white">{fix(text.title)}</span>
+                  </span>
+                  <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/25 backdrop-blur-sm">
+                    <ChevronRight className="size-4 text-white" strokeWidth={2.6} />
+                  </span>
                 </span>
-                <span className="line-clamp-2 text-[15px] font-bold leading-snug">{fix(text.title)}</span>
-              </span>
+              </div>
             </button>
           );
         })}
