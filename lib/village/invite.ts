@@ -40,7 +40,9 @@ export async function copyText(text: string): Promise<boolean> {
  * 💡 encodeURIComponent: 띄어쓰기·한글·줄바꿈을 주소에 안전하게 넣을 수 있는 글자(%20 같은 것)로 바꿉니다.
  */
 export function lineShareUrl(message: string, link: string): string {
-  return `https://line.me/R/share?text=${encodeURIComponent(`${message}\n${link}`)}`;
+  // 글이 비어 있으면 링크만 보냅니다 (집 업그레이드 창: 링크 미리보기 카드에 설명이 떠서 글은 빼기로 함, 12.5)
+  const text = message ? `${message}\n${link}` : link;
+  return `https://line.me/R/share?text=${encodeURIComponent(text)}`;
 }
 
 /**
