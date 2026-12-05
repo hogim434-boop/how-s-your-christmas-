@@ -639,6 +639,10 @@ export type Database = {
         Args: { p_kind?: string; p_village: string }
         Returns: undefined
       }
+      record_story_view: {
+        Args: { p_code: string; p_visitor: string }
+        Returns: undefined
+      }
       delete_village: { Args: { p_village: string }; Returns: undefined }
       prepare_account_deletion: { Args: { p_user: string }; Returns: undefined }
       rename_village: {
