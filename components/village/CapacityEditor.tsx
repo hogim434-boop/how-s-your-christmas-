@@ -21,7 +21,7 @@
 // 💡 고를 수 있는 범위와 규칙은 lib/villages/capacity.ts에 있습니다 (지금 주민 수(최소 3) ~ 30명)
 
 import { useState } from "react";
-import { Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, Plus, TrendingDown } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { requiredCount } from "@/lib/decor/progress";
 import { capacityChange } from "@/lib/villages/capacity";
@@ -50,9 +50,7 @@ interface CapacityEditorProps {
     plus: string;
     residents: string;
     explain: string;
-    whenDown: string;
     whenUp: string;
-    minHint: string;
     creatorOnly: string;
     save: string;
   };
@@ -142,13 +140,6 @@ export function CapacityEditor({
         )}
       </div>
 
-      {/* 고를 수 있는 범위: 숫자 바로 아래에 작게 (만든 사람만) */}
-      {canEdit && !next && (
-        <p className="-mt-1 text-xs" style={{ color: UI_COLORS.muted }}>
-          {labels.minHint.replace("{n}", String(range.min))}
-        </p>
-      )}
-
       {/* 첫 초대 모드에서는 여기까지만: 짧은 안심 문구 + 다음 버튼 */}
       {canEdit && next ? (
         <>
@@ -205,33 +196,16 @@ export function CapacityEditor({
 
           {canEdit ? (
             <>
-              {/* 바꿨을 때만: 트리가 어떻게 되는지 미리 알려 줍니다 (자리는 늘 비워 두어 버튼이 들썩이지 않게) */}
+              {/* 정원을 늘렸을 때만: 장식이 빠질 수 있다고 미리 알려 줍니다 (자리는 늘 비워 두어 버튼이 들썩이지 않게)
+                  12.5 설명 줄이기: 줄였을 때의 「트리가 더 빨리 완성돼요」와 숫자 아래 「3~30명 중에서 고를 수 있어요」는 뺐습니다 */}
               <div className="flex min-h-9 items-center">
-                {change !== "same" && (
+                {change === "up" && (
                   <p
                     className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
-                    style={{
-                      backgroundColor:
-                        change === "down"
-                          ? "#3f9d6314"
-                          : `${UI_COLORS.accent}14`,
-                      color: change === "down" ? "#2f7d4c" : UI_COLORS.accent,
-                    }}
+                    style={{ backgroundColor: `${UI_COLORS.accent}14`, color: UI_COLORS.accent }}
                   >
-                    {change === "down" ? (
-                      <TrendingUp
-                        className="size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <TrendingDown
-                        className="size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="text-pretty [&:lang(ko)]:break-keep">
-                      {change === "down" ? labels.whenDown : labels.whenUp}
-                    </span>
+                    <TrendingDown className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="text-pretty [&:lang(ko)]:break-keep">{labels.whenUp}</span>
                   </p>
                 )}
               </div>
