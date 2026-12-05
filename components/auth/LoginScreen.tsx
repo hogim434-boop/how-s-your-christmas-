@@ -2,7 +2,7 @@
 
 // 로그인 화면의 내용입니다. (F010 로그인, F012 초대 링크, F015 coming soon)
 // 버튼을 누르면 진짜 LINE·카카오 로그인이 시작됩니다. (로드맵 Task 007)
-//  - LINE: 우리 앱의 서버 주소(/auth/line/start)로 이동 → LINE 로그인 화면 → /auth/line/callback
+//  - LINE: 미리 받아 둔 LINE 로그인 주소로 바로 이동(못 받았으면 /auth/line/start) → LINE 앱·로그인 화면 → /auth/line/callback (12.6)
 //  - 카카오: /auth/kakao/start → 카카오 로그인 화면 → /auth/kakao/callback (11.27: LINE처럼 우리 서버가 직접 통신)
 //  - 구글: /auth/google/start → 구글 로그인 화면 → /auth/google/callback (12.1, 같은 직접 통신 방식)
 //  로그인이 끝나면 서버가 알맞은 화면(가려던 곳·초대받은 마을·내 마을·마을 만들기)으로 보내 줍니다.
@@ -16,6 +16,7 @@ import { LegalLinks } from "@/components/legal/LegalLinks";
 import { INSTAGRAM_URL } from "@/lib/links";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { KakaoLoginButton } from "./KakaoLoginButton";
+import { LineLoginButton } from "./LineLoginButton";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Messages } from "@/i18n/messages";
 import type { AuthError, Notice } from "@/lib/auth/next";
@@ -150,15 +151,15 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
 
       {/* ── 아래: 로그인 버튼 ── 흰 카드 없이 배경 위에 바로 올립니다 (참고: 동물의 숲·젤다의 타이틀 화면) */}
       <div className="pointer-events-auto relative mx-auto flex w-full max-w-xs flex-col gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {/* 일반 <a> 태그를 씁니다. Next.js의 <Link>는 주소를 미리 불러오는데, 이 주소는 불러오는 순간 로그인이 시작되기 때문입니다 */}
-        <a
-          href={`/auth/line/start${query}`}
+        {/* LINE: LINE 주소를 미리 받아 버튼에 직접 달아 둡니다. 그래야 X 안의 브라우저 등에서도 LINE 앱이 열립니다 (LineLoginButton.tsx) */}
+        <LineLoginButton
+          query={query}
           className={`${BUTTON} shadow-[0_8px_24px_rgba(6,199,85,0.3),inset_0_1px_0_rgba(255,255,255,0.35)]`}
           style={{ ...delay(520), ...BRAND.line }}
         >
           <MessageCircle className="size-[18px]" aria-hidden="true" />
           {t.loginWithLine}
-        </a>
+        </LineLoginButton>
         {/* 카카오: 휴대폰에서 카카오톡 앱으로 넘어가도록 카카오 스크립트로 시작합니다. 스크립트를 못 쓰면 LINE처럼 우리 서버의 시작 주소로 갑니다 */}
         <KakaoLoginButton
           query={query}
