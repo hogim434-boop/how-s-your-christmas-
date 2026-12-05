@@ -123,16 +123,16 @@ export function MenuSheet({
           <ActionTile icon={Link2} label={labels.invite} tint="#c07a12" onClick={onOpenInvite} />
         </div>
 
-        {/* 1-1) 스토리로 편지 받기: 초대(마을 주민 모으기)와 헷갈리지 않게 인스타 색의 넓은 줄로 따로 둡니다 */}
+        {/* 1-1) 내 집 업그레이드: 초대(마을 주민 모으기)와 헷갈리지 않게 넓은 줄로 따로 둡니다 */}
         {onOpenStoryShare && labels.storyShare && (
           <button
             type="button"
             onClick={onOpenStoryShare}
             className="flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-white transition active:brightness-95"
-            style={{ background: "linear-gradient(90deg, #7b3fe4, #e1306c, #f77737)" }}
+            style={{ background: `linear-gradient(90deg, ${UI_COLORS.nightSky}, #3b4680)` }}
           >
-            {/* 12.4: 이름을 "내 집 업그레이드"로 바꿔 집 아이콘으로 (색은 스토리 공유와 이어지게 인스타 색 그대로) */}
-            <House className="size-5 shrink-0" aria-hidden="true" />
+            {/* 12.5: 인스타 전용이 아니게 돼서(LINE이 주 경로) 인스타 색 대신 밤하늘 남색 + 금빛 집 아이콘 (창 안 Lv.5 금색 별과 이어지게) */}
+            <House className="size-5 shrink-0" style={{ color: "#f6d27a" }} aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{labels.storyShare}</span>
             <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
           </button>
