@@ -46,6 +46,9 @@ interface HowToPlayProps {
   onLater?: () => void;
 }
 
+/** 「나중에」 글자 색: 설명 글자(UI_COLORS.muted)보다 옅은 회색. 이 버튼에서만 씁니다 */
+const LATER_COLOR = "#9aa0b3";
+
 /** 단계별 그림 파일 이름의 앞부분 (뒤에 -ko.jpg / -ja.jpg 가 붙습니다) */
 const STEP_IMAGES = {
   friends: ["invite", "letter", "decor", "ornament", "story4"],
@@ -202,7 +205,8 @@ function HowToSteps({
           </button>
         )}
       </div>
-      {/* 「나중에」: 숨기지 않고 잘 보이는 글자 버튼으로 둡니다 (누르면 그냥 닫힘) */}
+      {/* 「나중에」: 누르면 그냥 닫힘. 초대 버튼으로 시선이 가도록 작고 옅게 둡니다 (12.5 사용자 요청)
+          💡 글자만 작게 하고 누르는 영역(px-4 py-2)은 그대로 두어 손가락으로 누르기 어려워지지 않게 합니다 */}
       {isLast && onInvite && (
         <button
           type="button"
@@ -210,8 +214,8 @@ function HowToSteps({
             onLater?.();
             onClose();
           }}
-          className="mt-2 self-center px-4 py-2 text-sm font-semibold underline-offset-4 hover:underline"
-          style={{ color: UI_COLORS.muted }}
+          className="mt-1 self-center px-4 py-2 text-xs font-normal underline-offset-4 hover:underline"
+          style={{ color: LATER_COLOR }}
         >
           {t.howToLater}
         </button>
