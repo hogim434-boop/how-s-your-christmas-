@@ -16,6 +16,7 @@ import type { PaperKey } from "@/lib/letters/papers";
 import { UI_COLORS } from "@/lib/village/theme";
 import { sendGuestLetterAction } from "@/app/to/[code]/actions";
 import { HouseLevelPicture } from "./HouseLevelPicture";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface GuestLetterFormProps {
   code: string;
@@ -109,7 +110,9 @@ export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormP
       >
         {error && (
           <p role="alert" className="shrink-0 text-center text-sm font-semibold" style={{ color: UI_COLORS.accent }}>
-            {error === "too_many" ? t.guestTooMany : error === "closed" ? t.guestClosedDesc : error === "invalid_code" ? t.guestInvalidDesc : t.guestSendFailed}
+            <Sentences
+              text={error === "too_many" ? t.guestTooMany : error === "closed" ? t.guestClosedDesc : error === "invalid_code" ? t.guestInvalidDesc : t.guestSendFailed}
+            />
           </p>
         )}
         <LetterForm
@@ -140,7 +143,7 @@ export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormP
       </div>
       <h1 className="mt-1 break-words text-xl font-bold tracking-tight">{t.guestPageTitle.replace("{name}", recipientName)}</h1>
       <p className="text-sm" style={{ color: UI_COLORS.muted }}>
-        {t.guestPageDesc.replaceAll("{name}", recipientName)}
+        <Sentences text={t.guestPageDesc.replaceAll("{name}", recipientName)} />
       </p>
       <form
         className="mt-2 flex w-full flex-col gap-3"

@@ -23,6 +23,7 @@ import { buildStoryImage } from "@/lib/guest/storyImage";
 import { UI_COLORS } from "@/lib/village/theme";
 import { HouseLevelPicture } from "./HouseLevelPicture";
 import type { StoryCaptureFn } from "@/components/village/StoryCapture";
+import { Sentences } from "@/components/ui/Sentences";
 
 interface StoryShareSheetProps {
   open: boolean;
@@ -328,7 +329,7 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
               <img src={ready.previewUrl} alt={t.storyImageHeadline} className="size-full object-cover" />
             ) : failed ? (
               <button type="button" onClick={() => setAttempt((n) => n + 1)} className="px-2 text-center text-[11px] text-white/80 underline">
-                {t.storyLoadFailed}
+                <Sentences text={t.storyLoadFailed} />
               </button>
             ) : (
               <Loader2 className="size-5 animate-spin text-white/70" aria-hidden="true" />
