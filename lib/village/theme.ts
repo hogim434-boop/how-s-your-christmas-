@@ -52,4 +52,6 @@ export const UI_COLORS = {
   muted: "#6d7388",
   /** 강조색: 크리스마스 빨강 (진행률 막대, 지우기) */
   accent: "#c8324a",
+  /** 마을 만들기 화면 배경: 밤하늘 남색 (12.5 시안 C2) */
+  nightSky: "#1c2346",
 } as const;

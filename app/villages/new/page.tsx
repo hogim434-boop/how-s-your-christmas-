@@ -10,7 +10,7 @@ import { LocaleProvider } from "@/components/LocaleProvider";
 import { CreateVillageForm } from "@/components/villages/CreateVillageForm";
 import { parseNotice } from "@/lib/auth/next";
 import { getCurrentUserId, getLastVillageId, getMyLoginName, getMyVillageIds } from "@/lib/auth/session";
-import { VILLAGE_COLORS } from "@/lib/village/theme";
+import { UI_COLORS } from "@/lib/village/theme";
 
 // 주소의 ?notice= 값을 읽어 안내를 보여 주는 부분.
 // cacheComponents 모드라서 "요청마다 달라지는 값"을 읽는 이 부분만 <Suspense>로 감쌉니다.
@@ -46,7 +46,8 @@ export default function NewVillagePage({ searchParams }: PageProps<"/villages/ne
   return (
     <main
       className="flex min-h-dvh w-full flex-col items-center justify-center gap-3 p-3"
-      style={{ backgroundColor: VILLAGE_COLORS.sky }}
+      // 12.5 시안 C2: 밤하늘 배경 위에 그림 카드 두 장
+      style={{ backgroundColor: UI_COLORS.nightSky }}
     >
       <Suspense fallback={null}>
         <NoticeContent searchParams={searchParams} />
