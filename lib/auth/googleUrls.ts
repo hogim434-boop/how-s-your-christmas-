@@ -95,8 +95,8 @@ export type InAppBrowser = "kakaotalk" | "line" | "other" | null;
 export function detectInAppBrowser(userAgent: string): InAppBrowser {
   if (/KAKAOTALK/i.test(userAgent)) return "kakaotalk";
   if (/\bLine\//i.test(userAgent)) return "line";
-  // Instagram·Facebook·네이버 앱·안드로이드 웹뷰(; wv))
-  if (/Instagram|FBAN|FBAV|NAVER\(inapp|; wv\)/i.test(userAgent)) return "other";
+  // Instagram·Facebook·X(트위터)·네이버 앱·안드로이드 웹뷰(; wv))
+  if (/Instagram|FBAN|FBAV|Twitter for iP|TwitterAndroid|NAVER\(inapp|; wv\)/i.test(userAgent)) return "other";
   return null;
 }
 

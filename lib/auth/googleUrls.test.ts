@@ -56,6 +56,7 @@ describe("detectInAppBrowser / externalBrowserUrl", () => {
     expect(detectInAppBrowser("Mozilla/5.0 (iPhone) KAKAOTALK 10.4.5")).toBe("kakaotalk");
     expect(detectInAppBrowser("Mozilla/5.0 (iPhone) Line/14.0.0")).toBe("line");
     expect(detectInAppBrowser("Mozilla/5.0 (iPhone) Instagram 300.0")).toBe("other");
+    expect(detectInAppBrowser("Mozilla/5.0 (iPhone) Mobile/15E148 Twitter for iPhone/10.70")).toBe("other");
     expect(detectInAppBrowser("Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1")).toBeNull();
   });
 
