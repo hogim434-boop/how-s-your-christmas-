@@ -51,7 +51,7 @@ export const en = {
   capacityWhenUp: "Some decorations may come off",
   capacityCreatorOnly: "Only the person who made the village can change this",
   capacitySave: "Save",
-  capacityNextInvite: "Next: invite friends",
+  capacityNextInvite: "Invite friends",
   capacityLaterHint: "Not sure? 3 is fine",
   capacitySaved: "Group size is now {n}",
   capacityFailed: "Couldn't change the group size. Please try again.",
