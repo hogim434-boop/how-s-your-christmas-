@@ -14,19 +14,20 @@ import {
 } from "./questions";
 
 describe("질문 모음", () => {
-  it("20개: 1~10 ⚡, 11~20 ⏳, 🎲는 8·9·10번", () => {
-    expect(QUESTIONS).toHaveLength(20);
-    expect(QUESTIONS.filter((q) => q.group === "quick").map((q) => q.no)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(QUESTIONS.filter((q) => q.type === "choice").map((q) => q.no)).toEqual([8, 9, 10]);
+  it("23개: 1~10·21·22 ⚡, 11~20·23 ⏳, 🎲는 8·9·10·22번", () => {
+    expect(QUESTIONS).toHaveLength(23);
+    expect(QUESTIONS.filter((q) => q.group === "quick").map((q) => q.no)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 21, 22]);
+    expect(QUESTIONS.filter((q) => q.type === "choice").map((q) => q.no)).toEqual([8, 9, 10, 22]);
     expect(questionOf(11)?.group).toBe("deep");
+    expect(questionOf(23)?.group).toBe("deep");
     expect(questionOf(0)).toBeNull();
-    expect(questionOf(21)).toBeNull();
+    expect(questionOf(24)).toBeNull();
   });
 
-  it("모든 언어의 문구가 20개 모두 있고, 🎲는 선택지 두 개가 있음", () => {
+  it("모든 언어의 문구가 23개 모두 있고, 🎲는 선택지 두 개가 있음", () => {
     for (const locale of LOCALES) {
       const texts = getMessages(locale).coupleQuestions;
-      expect(texts).toHaveLength(20);
+      expect(texts).toHaveLength(23);
       for (const q of QUESTIONS) {
         const text = texts[q.no - 1];
         expect(text.q.trim().length).toBeGreaterThan(0);
@@ -40,8 +41,9 @@ describe("질문 모음", () => {
 });
 
 describe("normalizeQuestionSet", () => {
-  it("범위 밖·겹침·소수를 빼고 작은 번호부터", () => {
-    expect(normalizeQuestionSet([17, 3, 3, 0, 21, 2.5, 11])).toEqual([3, 11, 17]);
+  it("범위 밖·겹침·소수를 빼고 ⚡ 먼저, 같은 종류 안에서는 작은 번호부터", () => {
+    expect(normalizeQuestionSet([17, 3, 3, 0, 24, 2.5, 11])).toEqual([3, 11, 17]);
+    expect(normalizeQuestionSet([23, 21, 12, 4, 22])).toEqual([4, 21, 22, 12, 23]);
     expect(normalizeQuestionSet(null)).toEqual([]);
   });
 });

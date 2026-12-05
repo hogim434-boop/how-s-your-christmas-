@@ -1,7 +1,8 @@
 // 커플 마을 질문지의 "질문 모음"과 답을 다루는 순수 함수들입니다. (로드맵 Task 018, D-14 확정 11.30)
 //
 // 규칙
-//  - 질문 모음 20개: 1~10번 ⚡ 간단히 답하는 질문, 11~20번 ⏳ 생각하는 질문
+//  - 질문 모음 23개: ⚡ 간단히 답하는 질문(1~10·21·22번), ⏳ 생각하는 질문(11~20·23번)
+//    (12.5에 21~23번 추가 — 이미 저장된 번호가 바뀌지 않게 새 질문은 뒤에 붙입니다)
 //  - 마을마다 ⚡ 5개 + ⏳ 4개를 데이터베이스가 한 번 뽑아 둡니다 (villages.couple_questions)
 //  - 두 사람이 같은 질문 9개에 답한 뒤, 마지막에 상대에게 편지 1통 → 한 사람 10개, 둘이 20개, 하나에 5%
 //
@@ -9,7 +10,7 @@
 //    데이터베이스에는 질문 번호만 저장하므로, 문구를 고쳐도 이미 저장된 답은 그대로 맞습니다.
 
 /** 질문 모음의 질문 수 */
-export const QUESTION_POOL_SIZE = 20;
+export const QUESTION_POOL_SIZE = 23;
 
 /** 마을마다 뽑는 질문 수 (⚡ 5 + ⏳ 4) */
 export const QUESTIONS_PER_VILLAGE = 9;
@@ -21,21 +22,24 @@ export type QuestionGroup = "quick" | "deep";
 export type QuestionType = "text" | "choice";
 
 export type QuestionDef = {
-  /** 질문 번호 (1~20). 데이터베이스 couple_answers.question_no 와 같은 값 */
+  /** 질문 번호 (1~23). 데이터베이스 couple_answers.question_no 와 같은 값 */
   no: number;
   group: QuestionGroup;
   type: QuestionType;
 };
 
-/** 🎲 선택형 질문 번호 (⚡ 8~10번) */
-const CHOICE_QUESTIONS: readonly number[] = [8, 9, 10];
+/** ⚡ 간단히 답하는 질문 번호 (나머지는 ⏳ 생각하는 질문) — 데이터베이스 pick_couple_questions 와 같아야 합니다 */
+const QUICK_QUESTIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 21, 22];
 
-/** 질문 모음 20개 (번호 순서) */
+/** 🎲 선택형 질문 번호 (⚡ 8~10번, 22번) */
+const CHOICE_QUESTIONS: readonly number[] = [8, 9, 10, 22];
+
+/** 질문 모음 23개 (번호 순서) */
 export const QUESTIONS: readonly QuestionDef[] = Array.from({ length: QUESTION_POOL_SIZE }, (_, i) => {
   const no = i + 1;
   return {
     no,
-    group: no <= 10 ? "quick" : "deep",
+    group: QUICK_QUESTIONS.includes(no) ? "quick" : "deep",
     type: CHOICE_QUESTIONS.includes(no) ? "choice" : "text",
   } satisfies QuestionDef;
 });
@@ -47,13 +51,14 @@ export function questionOf(no: number): QuestionDef | null {
 
 /**
  * 데이터베이스에서 읽은 질문 번호 목록을 안전하게 정리합니다.
- * 1~20 사이의 정수만 남기고, 겹치는 번호는 빼고, 작은 번호부터 줄 세웁니다.
- * (⚡ 질문이 앞, ⏳ 질문이 뒤에 오게 됩니다 — 가벼운 질문부터 답하도록)
+ * 1~23 사이의 정수만 남기고, 겹치는 번호는 빼고, ⚡ 질문 먼저 → ⏳ 질문 순으로, 같은 종류 안에서는 작은 번호부터 줄 세웁니다.
+ * (가벼운 질문부터 답하도록. 21·22번처럼 뒤에 붙은 ⚡ 질문도 ⏳ 질문보다 앞에 옵니다)
  */
 export function normalizeQuestionSet(raw: readonly unknown[] | null | undefined): number[] {
   if (!raw) return [];
   const valid = raw.filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= QUESTION_POOL_SIZE);
-  return [...new Set(valid)].sort((a, b) => a - b);
+  const groupRank = (no: number) => (questionOf(no)?.group === "quick" ? 0 : 1);
+  return [...new Set(valid)].sort((a, b) => groupRank(a) - groupRank(b) || a - b);
 }
 
 // ── 🎲 선택형 답 ──
