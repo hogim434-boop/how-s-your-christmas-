@@ -10,7 +10,7 @@
 //    다음 단계 상자는 가끔 흔들리고 「あと1通！」 말풍선이 뜹니다. 마지막 Lv.5는 금색 별.
 //    막대는 한 줄에 두 색: 남색 = 마을(연인) 편지, 분홍 = 마을 밖 편지 (합쳐서 집 단계가 정해짐)
 //
-// 📮 LINE: 공식 공유 주소로 "글 + 링크"를 대화방에 바로 보냅니다 (LINE 안에서는 링크를 바로 누를 수 있음, 12.5 A안)
+// 📮 LINE: 공식 공유 주소로 링크를 대화방에 바로 보냅니다 (12.5: 미리보기 카드에 설명이 떠서 글은 뺌) (LINE 안에서는 링크를 바로 누를 수 있음, 12.5 A안)
 // 📸 스토리: 💡 인스타그램은 다른 앱이 스토리에 "링크"를 직접 넣는 것을 허락하지 않습니다.
 //    그래서 누르면 ① 링크를 복사하고 ② 이미지 공유 창을 열어 주고, 사용자가 "링크 스티커"에 붙여 넣도록 안내합니다.
 // 💡 navigator.share: 휴대폰의 "공유하기" 창을 여는 브라우저 기능. 없는 브라우저(대부분의 컴퓨터)는 저장·복사로 대신합니다.
@@ -21,7 +21,7 @@ import { Download, Ellipsis, Gift, Link2, Loader2, MessageCircle, Star } from "l
 import Overlay from "@/components/overlay/Overlay";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
-import { getPlainMessages, type Locale } from "@/i18n/messages";
+import type { Locale } from "@/i18n/messages";
 import { GUEST_LEVEL_THRESHOLDS, lettersToNextLevel } from "@/lib/guest/levels";
 import { fetchMyGuestLetters, fetchMyStoryCode, recordStoryShare, storyUrl, type StoryShareKind } from "@/lib/guest/store";
 import { buildStoryImage } from "@/lib/guest/storyImage";
@@ -264,9 +264,8 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
   }, [open, isDemo, villageId, level, captureRef, attempt, t.storyImageHeadline, t.storyImageSub, t.storyImageSticker, t.appName]);
 
   const link = ready ? storyUrl(window.location.origin, ready.code, locale) : "";
-  // 밖으로 보내는 글: 화면용 보이지 않는 줄바꿈 글자가 없는 "원래 글자" 문구를 씁니다
-  const outboundMessage = getPlainMessages(locale).storyLineMessage;
-  const lineUrl = ready ? lineShareUrl(outboundMessage, link) : "";
+  // LINE에는 링크만 보냅니다. 받는 쪽 대화방에 링크 미리보기 카드(제목·설명·그림)가 떠서 따로 글을 붙이지 않음 (12.5 사용자 결정)
+  const lineUrl = ready ? lineShareUrl("", link) : "";
 
   // kind: 어느 버튼인지 (line = LINE으로 보내기, share = 스토리 공유를 마침, copy = 링크 복사) → 관리용 표 story_share_log에서 따로 셉니다
   function record(kind: StoryShareKind) {
@@ -322,11 +321,11 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
     onToast(t.storyShareUnsupported);
   }
 
-  // 더 보기: 휴대폰 공유 창에 "글 + 링크"를 넘깁니다 (카톡·X·메시지 등 다른 앱으로). 공유 창이 없으면 링크 복사로 대신
+  // 더 보기: 휴대폰 공유 창에 링크만 넘깁니다 (카톡·X·메시지 등 다른 앱으로). 공유 창이 없으면 링크 복사로 대신
   // 💡 관리용 기록은 남기지 않습니다 (기록 종류가 line·share·copy 셋뿐이라, 스토리 공유와 섞이지 않게)
   async function shareMore() {
     if (!ready) return;
-    const data = { text: outboundMessage, url: link };
+    const data = { url: link };
     if (typeof navigator.share === "function" && navigator.canShare?.(data) !== false) {
       try {
         await navigator.share(data);
