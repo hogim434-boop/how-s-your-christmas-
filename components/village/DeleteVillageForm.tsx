@@ -20,7 +20,7 @@ interface DeleteVillageFormProps {
 }
 
 /** 위험한 버튼 (빨간 바탕 + 흰 글자). 체크하기 전에는 회색으로 잠겨 있습니다 */
-const DANGER_BUTTON =
+export const DANGER_BUTTON =
   "flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#d64545] text-[15px] font-semibold text-white transition active:scale-[0.98] disabled:bg-[#c9ccd8]";
 
 export default function DeleteVillageForm({ villageName, onConfirm }: DeleteVillageFormProps) {
