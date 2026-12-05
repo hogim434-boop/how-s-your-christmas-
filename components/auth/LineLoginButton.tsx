@@ -7,9 +7,11 @@
 //    예전 버튼은 우리 서버(/auth/line/start)를 한 번 거쳐 LINE으로 갔는데, 그러면 X 안의 브라우저 등에서
 //    LINE 앱이 열리지 않고 LINE 아이디·비밀번호를 직접 치는 화면이 떴습니다 (광고로 온 사람 대부분이 여기서 멈춤).
 //    그래서 화면이 열리면 LINE 주소를 미리 받아(/auth/line/url) 버튼에 직접 달아 둡니다.
+// 💡 X 안의 브라우저로 보이면 LINE 로그인 주소도 LINE 앱을 열지 못해서(12.6 실기 확인), LINE 앱을 여는 LIFF 주소를 답니다.
 // 💡 주소를 받지 못했거나 오래되었으면(위조 방지 값은 10분만 유효) 예전처럼 /auth/line/start 로 갑니다.
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { liffLoginUrl, prefersLiffLogin } from "@/lib/auth/liff";
 
 /** 미리 받은 주소를 쓰는 최대 시간(밀리초). 위조 방지 값의 유효 시간(10분)보다 넉넉히 짧게 */
 const FRESH_MS = 8 * 60 * 1000;
@@ -45,9 +47,14 @@ export function LineLoginButton({ query, className, style, children }: LineLogin
   }, [query]);
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (!directUrl || Date.now() - fetchedAt.current < FRESH_MS) return; // 링크가 그대로 이동합니다
-    // 화면을 오래 켜 두어 주소가 오래되었으면, 새 값을 만드는 예전 방식으로 갑니다.
+    // X 안의 브라우저로 보이면: LINE 로그인 주소도 LINE 앱을 열지 못하므로, LINE 앱을 여는 LIFF 주소로 갑니다 (12.6, lib/auth/liff.ts)
     // 누르는 순간 링크 주소만 바꾸면 브라우저가 바뀐 주소로 이동합니다
+    if (prefersLiffLogin(navigator.userAgent, window.location.search, document.referrer)) {
+      e.currentTarget.href = liffLoginUrl(query);
+      return;
+    }
+    if (!directUrl || Date.now() - fetchedAt.current < FRESH_MS) return; // 링크가 그대로 이동합니다
+    // 화면을 오래 켜 두어 주소가 오래되었으면, 새 값을 만드는 예전 방식으로 갑니다
     e.currentTarget.href = fallbackHref;
   };
 
