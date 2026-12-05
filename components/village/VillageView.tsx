@@ -1664,8 +1664,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
                 setOverlay({ kind: "readGuest", letter, firstOpen });
               }}
               houseCount={shownGuestCount}
-              couple={village.kind === "couple"}
-              // 12.25 전(편지 받는 동안)에만 스토리 공유 창으로 바로 가는 버튼
+              // 12.25 전(편지 받는 동안)에만 「家をアップグレード」 창으로 바로 가는 버튼
               onOpenStoryShare={locked ? openStoryShareFromTag : undefined}
             />
           }

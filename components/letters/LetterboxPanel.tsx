@@ -10,11 +10,11 @@
 //  - 커플 마을(12.4): 질문지 답도 편지로 칩니다. 보낸 편지 = 내 답 + 마지막 편지,
 //    받은 편지 = 상대 답(12.25 전에는 잠긴 줄) + 상대 편지. 답은 [고치기]만 있고 지우기는 없습니다.
 
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { ChevronRight, Lock, Mail, MailOpen, Pencil, Trash2 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { useMessages } from "@/i18n/LocaleContext";
-import { countText } from "@/i18n/messages";
+import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
+import { countText, type Locale } from "@/i18n/messages";
 import type { ReceivedLetter } from "@/lib/letters/types";
 import type { PaperKey } from "@/lib/letters/papers";
 import { isUnread, unreadCount } from "@/lib/letters/reading";
@@ -23,6 +23,7 @@ import { PAPER_LOOK } from "./paperLook";
 import { UI_COLORS } from "@/lib/village/theme";
 import { TEXT_BUTTON } from "@/components/ui/styles";
 import { Sentences } from "@/components/ui/Sentences";
+import { LetterListEmpty, LetterListHeader } from "./LetterListHeader";
 
 /** 보낸 편지 한 줄에 필요한 정보 */
 export type SentLetterRow = {
@@ -78,9 +79,17 @@ interface LetterboxPanelProps {
 
 type Tab = "received" | "sent";
 
+/** 마을 안 편지 칸 제목 (마을 밖 편지 칸과 나누려고, 12.5 사용자 요청) */
+const VILLAGE_TITLE: Record<Locale, { village: string; partner: string }> = {
+  ja: { village: "村のみんなから届いた手紙", partner: "恋人から届いた手紙" },
+  ko: { village: "마을 사람들에게서 온 편지", partner: "연인에게서 온 편지" },
+  en: { village: "Letters from your village", partner: "Letters from your partner" },
+};
+
 export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete, guestSection, couple }: LetterboxPanelProps) {
   const t = useMessages();
   const [tab, setTab] = useState<Tab>("received");
+  const locale = useContext(LocaleContext);
   // 지금 "정말 지울까요?"를 묻고 있는 편지 (없으면 null)
   const [confirming, setConfirming] = useState<string | null>(null);
   // 아직 열어 보지 않은 편지 수 (잠긴 편지는 세지 않습니다)
@@ -144,9 +153,19 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
       />
 
       {tab === "received" && guestSection}
+      {/* 마을 밖 편지 칸이 있으면: 마을 안 편지에도 제목 줄을 달아 두 칸을 확실히 나눕니다 (12.5) */}
+      {tab === "received" && guestSection && (
+        <div className="mt-2">
+          <LetterListHeader
+            title={couple ? VILLAGE_TITLE[locale].partner : VILLAGE_TITLE[locale].village}
+            countLabel={countText(t.guestLettersCount, receivedTotal)}
+            dot={UI_COLORS.navy}
+          />
+        </div>
+      )}
       {tab === "received" && (
         <ul className="flex flex-col gap-2">
-          {receivedTotal === 0 && empty(t.letterboxEmptyReceived)}
+          {receivedTotal === 0 && (guestSection ? <LetterListEmpty /> : empty(t.letterboxEmptyReceived))}
           {/* 커플 마을: 상대의 답. 12.25 전에는 개수만큼 잠긴 줄, 12.25부터는 누르면 둘의 답 보기 */}
           {couple &&
             (locked
