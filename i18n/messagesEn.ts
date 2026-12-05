@@ -437,7 +437,6 @@ export const en = {
   storyShareDesc: "Get letters from friends outside the village",
   storySaveImage: "Save image",
   storyLineButton: "Send on LINE",
-  storyLineMessage: "Would you write me a letter to open on Christmas? 🎄\nNo login needed, takes about a minute 👇",
   storyLinkCopied: "Link copied",
   storyShareUnsupported: "This browser can't share directly. Save the image and copy the link instead",
   storyLoadFailed: "Couldn't create a link. Please try again",

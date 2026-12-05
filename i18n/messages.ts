@@ -497,8 +497,6 @@ export type Messages = {
   storySaveImage: string;
   /** 「LINEで送る」 버튼과 그 아래 한 줄, LINE으로 나가는 글, 인스타 쪽 구분선 (12.5 A안) */
   storyLineButton: string;
-  /** LINE 대화방으로 나가는 글 (바로 다음 줄에 링크가 붙습니다) */
-  storyLineMessage: string;
   storyLinkCopied: string;
   storyShareUnsupported: string;
   storyLoadFailed: string;
@@ -935,7 +933,6 @@ const messages = {
     storyShareDesc: "村の外の友だちからも、手紙をもらおう",
     storySaveImage: "画像を保存",
     storyLineButton: "LINEで送る",
-    storyLineMessage: "クリスマスに開ける手紙、書いてくれたらうれしいな🎄\nログインなしで1分で書けるよ👇",
     storyLinkCopied: "リンクをコピーしました",
     storyShareUnsupported: "このブラウザでは直接シェアできません。画像を保存して、リンクをコピーしてください",
     storyLoadFailed: "リンクを作成できませんでした。もう一度お試しください",
@@ -1362,7 +1359,6 @@ const messages = {
     storyShareDesc: "마을 밖 친구들한테도 편지를 받아 보세요",
     storySaveImage: "이미지 저장",
     storyLineButton: "LINE으로 보내기",
-    storyLineMessage: "크리스마스에 열어 볼 편지, 써 주면 좋겠어🎄\n로그인 없이 1분이면 쓸 수 있어👇",
     storyLinkCopied: "편지 링크를 복사했어요",
     storyShareUnsupported: "이 브라우저에서는 바로 공유할 수 없어요. 이미지를 저장하고 링크를 복사해 주세요",
     storyLoadFailed: "링크를 만들지 못했어요. 다시 시도해 주세요",
