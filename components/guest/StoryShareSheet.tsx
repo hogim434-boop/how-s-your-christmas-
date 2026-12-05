@@ -18,6 +18,7 @@
 
 import { useContext, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
 import { Download, Ellipsis, Gift, Link2, Loader2, MessageCircle, Star } from "lucide-react";
+import { KakaoSdkScript } from "@/components/kakao/KakaoSdkScript";
 import Overlay from "@/components/overlay/Overlay";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
@@ -25,6 +26,7 @@ import type { Locale } from "@/i18n/messages";
 import { GUEST_LEVEL_THRESHOLDS, lettersToNextLevel } from "@/lib/guest/levels";
 import { fetchMyGuestLetters, fetchMyStoryCode, recordStoryShare, storyUrl, type StoryShareKind } from "@/lib/guest/store";
 import { buildStoryImage } from "@/lib/guest/storyImage";
+import { readyKakaoSdk } from "@/lib/kakao/sdk";
 import { lineShareUrl } from "@/lib/village/invite";
 import { UI_COLORS } from "@/lib/village/theme";
 import { HouseLevelPicture } from "./HouseLevelPicture";
@@ -60,6 +62,11 @@ const LEGEND_TEXT: Record<Locale, { village: string; partner: string; outside: s
   ko: { village: "마을 편지", partner: "연인 편지", outside: "마을 밖" },
   en: { village: "Village", partner: "Partner", outside: "Outside" },
 };
+
+/** 카카오톡 버튼 이름 (5칸 줄에 들어가게 짧게) */
+const KAKAO_LABEL: Record<Locale, string> = { ja: "カカオ", ko: "카카오톡", en: "Kakao" };
+/** 카카오톡 공식 노랑 (초대 창의 카카오 버튼과 같은 색) */
+const KAKAO_STYLE: CSSProperties = { backgroundColor: "#FEE500", color: "#191600" };
 
 /** 막대 아래 단계마다 필요한 통수 */
 const UNIT_TEXT: Record<Locale, string> = { ja: "{n}通", ko: "{n}통", en: "{n}" };
@@ -187,10 +194,10 @@ function LevelTrack({ total, villagePart, shortNames, unit, leftText }: LevelTra
 function ShareIcon({ label, circle, disabled, href, onClick, children }: { label: string; circle: CSSProperties; disabled: boolean; href?: string; onClick: () => void; children: ReactNode }) {
   const inner = (
     <>
-      <span className="flex size-[58px] items-center justify-center rounded-full" style={circle}>
+      <span className="flex size-[52px] items-center justify-center rounded-full" style={circle}>
         {children}
       </span>
-      <span className="text-xs font-bold">{label}</span>
+      <span className="whitespace-nowrap text-[11px] font-bold tracking-tight">{label}</span>
     </>
   );
   const cls = "flex flex-col items-center gap-2 rounded-2xl py-1 transition-opacity active:opacity-70 disabled:opacity-40 aria-disabled:opacity-40";
@@ -321,6 +328,28 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
     onToast(t.storyShareUnsupported);
   }
 
+  // 카카오톡: 카카오 스크립트(SDK)로 링크를 카톡 대화방에 보냅니다 (초대 창 InviteSharePanel과 같은 방법)
+  // 💡 sendScrap: 링크만 주면 카카오가 그 페이지의 미리보기(제목·그림)를 읽어 카드로 만들어 줍니다
+  // 💡 관리용 기록은 남기지 않습니다 (기록 종류가 line·share·copy 셋뿐. 세려면 DB에 kakao 종류를 더해야 함)
+  function shareKakao() {
+    if (!ready) return;
+    // ⚠️ 휴대폰은 "누른 그 순간"에만 다른 앱을 열어 주므로 기다리지 않고 바로 부릅니다
+    const sdk = readyKakaoSdk();
+    if (sdk) {
+      try {
+        sdk.Share.sendScrap({ requestUrl: link });
+        return;
+      } catch {
+        // 스크립트가 실패하면 아래 예비 방법으로
+      }
+    }
+    // 예비 방법: 링크를 복사해 두고 카톡에 붙여 넣으라고 안내합니다
+    navigator.clipboard?.writeText(link).then(
+      () => onToast(t.inviteKakaoFallback),
+      () => onToast(t.inviteCopyFailed),
+    );
+  }
+
   // 더 보기: 휴대폰 공유 창에 링크만 넘깁니다 (카톡·X·메시지 등 다른 앱으로). 공유 창이 없으면 링크 복사로 대신
   // 💡 관리용 기록은 남기지 않습니다 (기록 종류가 line·share·copy 셋뿐이라, 스토리 공유와 섞이지 않게)
   async function shareMore() {
@@ -345,6 +374,12 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
   const villagePart = shownCount - storyPart;
   const houseLevel = Math.min(Math.max(level, 0), t.guestLevelNames.length - 1);
   const disabled = !ready;
+  // 카카오톡 버튼 (언어에 따라 줄의 앞·뒤 자리가 달라서 한 번 만들어 두고 끼워 넣습니다)
+  const kakaoIcon = (
+    <ShareIcon label={KAKAO_LABEL[locale]} circle={KAKAO_STYLE} disabled={disabled} onClick={shareKakao}>
+      <MessageCircle className="size-7" fill="currentColor" aria-hidden="true" />
+    </ShareIcon>
+  );
 
   return (
     <Overlay open={open} onClose={onClose} title={t.storyShare}>
@@ -391,11 +426,15 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
           <HouseLevelPicture level={0} />
         </div>
 
-        {/* ③ 공유 아이콘 줄: LINE · 스토리 · 이미지 저장 · 더 보기 */}
-        <div className="mt-4 grid grid-cols-4 gap-1">
+        {/* ③ 공유 아이콘 줄: (카카오톡·LINE 순서는 언어별) · 스토리 · 이미지 저장 · 더 보기
+            한국어는 카카오톡을 맨 앞에, 일본어·영어는 LINE을 맨 앞에 둡니다 (초대 창과 같은 규칙) */}
+        <KakaoSdkScript />
+        <div className="mt-4 grid grid-cols-5">
+          {locale === "ko" && kakaoIcon}
           <ShareIcon label="LINE" circle={{ backgroundColor: LINE_GREEN, color: "#ffffff" }} disabled={disabled} href={lineUrl} onClick={() => record("line")}>
             <MessageCircle className="size-7" aria-hidden="true" />
           </ShareIcon>
+          {locale !== "ko" && kakaoIcon}
           <ShareIcon label={t.storyIconStory} circle={{ background: INSTAGRAM_BG, color: "#ffffff" }} disabled={disabled} onClick={shareStory}>
             <InstagramIcon className="size-[26px]" aria-hidden="true" />
           </ShareIcon>
