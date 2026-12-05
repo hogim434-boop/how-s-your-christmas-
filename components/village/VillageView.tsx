@@ -56,6 +56,8 @@ import type { StoryCaptureFn } from "./StoryCapture";
 import NicknameForm from "./NicknameForm";
 import VillageNameForm from "./VillageNameForm";
 import DeleteVillageForm from "./DeleteVillageForm";
+import DeleteAccountForm from "@/components/account/DeleteAccountForm";
+import { deleteAccountAction } from "@/app/account/actions";
 import { Toast, type ToastMessage } from "./hud/Toast";
 import Overlay from "@/components/overlay/Overlay";
 import { LetterForm } from "@/components/letters/LetterForm";
@@ -156,6 +158,8 @@ type OverlayState =
   | { kind: "capacity"; next?: "invite" }
   // 마을 삭제 확인 (12.4): 마을 목록에서 고른 마을. 주민이면 누구나, "다른 주민들에게 허락을 받았나요?" 경고 뒤에 삭제
   | { kind: "deleteVillage"; id: string; name: string }
+  // 계정 삭제 확인 (12.5): 메뉴 맨 아래 링크에서
+  | { kind: "deleteAccount" }
   | { kind: "menu" }
   // 진행률 게이지 (F008): 단계별 장식 목록. 달성한 줄을 누르면 마을에서 그 장식이 깜빡임
   | { kind: "gauge" }
@@ -1155,6 +1159,20 @@ export default function VillageView({ id, options, village: realVillage, level, 
     setOverlay({ kind: "villages" });
   };
 
+  // 계정 삭제 (12.5). 확인 창에서 "계정 삭제하기"를 누르면 불립니다
+  //  성공하면 첫 화면을 "새로 열기" → 로그인이 풀려 있으므로 로그인 화면이 나옵니다
+  const handleDeleteAccount = async () => {
+    if (village.isDemo) return;
+    const result = await deleteAccountAction().catch(() => ({ ok: false as const, reason: "failed" as const }));
+    if (!result.ok) {
+      showToast(t.accountDeleteFailed);
+      return;
+    }
+    // 일부러 router.push가 아닌 "새로 열기"를 씁니다 (지운 계정의 화면 기억을 비우기 위해)
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/");
+  };
+
   const writeTarget = overlay?.kind === "write" ? village.residents.find((r) => r.id === overlay.residentId) : undefined;
   // 그 친구에게 이미 보낸 편지가 있으면 "고치기" 모드가 됩니다
   const writeExisting = writeTarget ? sentLetters.find((l) => l.recipientId === writeTarget.id) : undefined;
@@ -1770,6 +1788,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
           />
         )}
       </Overlay>
+      {/* 계정 삭제 확인 (12.5): 닫으면 메뉴로 돌아갑니다 */}
+      <Overlay open={overlay?.kind === "deleteAccount"} onClose={() => setOverlay({ kind: "menu" })} title={t.accountDeleteTitle}>
+        {overlay?.kind === "deleteAccount" && <DeleteAccountForm onConfirm={handleDeleteAccount} />}
+      </Overlay>
       {/* 마을 목록 (F017): 칸을 누르면 그 마을로 이동합니다 */}
       <Overlay open={overlay?.kind === "villages"} onClose={closeOverlay} title={t.villages}>
         <VillageListPanel
@@ -1827,6 +1849,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           language: t.language,
           howTo: t.howToOpen,
           logout: t.logout,
+          deleteAccount: t.accountDelete,
           comingSoon: t.appComingSoon,
           instagram: t.instagram,
         }}
@@ -1850,6 +1873,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
         onClose={closeOverlay}
         // 로그아웃: 로그인 상태(쿠키)를 지우고 로그인 화면으로 갑니다.
         // window.location으로 "새로 열기"를 해서, 브라우저에 남아 있던 이전 사람의 화면 기억도 함께 비웁니다
+        // 계정 삭제는 진짜 마을에서만 (연습용 마을은 로그인 전일 수 있음)
+        onDeleteAccount={village.isDemo ? undefined : () => setOverlay({ kind: "deleteAccount" })}
         onLogout={() => {
           closeOverlay();
           void createSupabaseClient()

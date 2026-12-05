@@ -41,6 +41,8 @@ interface MenuSheetProps {
     language: string;
     howTo: string;
     logout: string;
+    /** 계정 삭제 링크 (12.5) */
+    deleteAccount: string;
     comingSoon: string;
     /** 인스타그램 아이콘의 이름 (화면 읽기 도구용) */
     instagram: string;
@@ -68,6 +70,8 @@ interface MenuSheetProps {
   onLocaleChange: (locale: Locale) => void;
   onClose: () => void;
   onLogout: () => void;
+  /** 계정 삭제 확인 창 열기 (12.5). 없으면 링크를 숨깁니다 (연습용 마을) */
+  onDeleteAccount?: () => void;
 }
 
 /** 하늘 버튼 아이콘: 아침 해 / 달 */
@@ -106,6 +110,7 @@ export function MenuSheet({
   onLocaleChange,
   onClose,
   onLogout,
+  onDeleteAccount,
 }: MenuSheetProps) {
   const legal = legalUi(locale);
   return (
@@ -265,6 +270,17 @@ export function MenuSheet({
             <LogOut className="size-4" aria-hidden="true" />
             {labels.logout}
           </button>
+          {/* 계정 삭제 (12.5): 실수로 누르지 않게 로그아웃 아래에 작고 흐린 글자로만 둡니다 */}
+          {onDeleteAccount && (
+            <button
+              type="button"
+              onClick={onDeleteAccount}
+              className="min-h-11 rounded-xl px-4 text-xs underline underline-offset-2 transition active:bg-black/5"
+              style={{ color: UI_COLORS.muted }}
+            >
+              {labels.deleteAccount}
+            </button>
+          )}
           <p className="text-center text-xs" style={{ color: UI_COLORS.muted }}>
             {labels.comingSoon}
           </p>
