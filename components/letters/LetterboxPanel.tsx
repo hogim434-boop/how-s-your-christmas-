@@ -22,6 +22,7 @@ import { letterPreview } from "@/lib/letters/rules";
 import { PAPER_LOOK } from "./paperLook";
 import { UI_COLORS } from "@/lib/village/theme";
 import { TEXT_BUTTON } from "@/components/ui/styles";
+import { Sentences } from "@/components/ui/Sentences";
 
 /** 보낸 편지 한 줄에 필요한 정보 */
 export type SentLetterRow = {
@@ -91,7 +92,7 @@ export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdi
   const iconBox = "flex size-10 shrink-0 items-center justify-center rounded-xl";
   const empty = (text: string) => (
     <li className="py-10 text-center text-sm" style={{ color: UI_COLORS.muted }}>
-      {text}
+      <Sentences text={text} />
     </li>
   );
   // 잠긴 편지 한 줄: 보낸 사람·내용 없이 자물쇠와 남은 날만 (누를 수 없음)

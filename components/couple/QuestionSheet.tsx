@@ -29,6 +29,7 @@ import {
   type ChoiceKey,
 } from "@/lib/couple/questions";
 import { UI_COLORS } from "@/lib/village/theme";
+import { Sentences } from "@/components/ui/Sentences";
 
 /** 봉투에 담기는 연출 시간 (편지 보내기 연출과 같음, components/letters/LetterForm.tsx) */
 const SEAL_ANIMATION_MS = 1300;
@@ -61,7 +62,7 @@ export function QuestionSheet({ questions, answers, partnerName, letterSent, onS
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <p className="shrink-0 px-1 text-[13px] leading-relaxed" style={{ color: UI_COLORS.muted }}>
-        {t.coupleIntro.replace("{name}", partnerName)}
+        <Sentences text={t.coupleIntro.replace("{name}", partnerName)} />
       </p>
 
       {/* 지금 장의 이름: "질문 3" / "마지막 편지".
