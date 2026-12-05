@@ -741,6 +741,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
     logInviteStep("invite_open");
     setOverlay({ kind: "invite" });
   }, [village.isDemo, village.id, logInviteStep]);
+  // 이용 방법 마지막 단계의 「친구 초대하기」 (12.5): 마을을 만든 사람이 아직 혼자일 때만 보입니다
+  // 💡 초대 창을 자동으로 띄우지 않고, 다 읽은 사람이 직접 고르게 합니다 (친구 마을은 여기서도 정원 창을 먼저 거침)
+  const offerInviteInHowTo = village.isCreator && residentCount <= 1;
+  const inviteFromHowTo = useCallback(() => {
+    // 이용 방법은 끝까지 본 것이므로 "봤음"으로 기억합니다 (closeHowTo와 같은 일)
+    saveIntroSeen(village.kind);
+    introOnJoin.current = false;
+    logInviteStep("howto_invite");
+    openInvite();
+  }, [village.kind, logInviteStep, openInvite]);
+  const laterFromHowTo = useCallback(() => logInviteStep("howto_later"), [logInviteStep]);
   // 초대하러 가는 길에 열린 정원 창을 그냥 닫으면 기록하고 닫습니다 (메뉴에서 연 정원 창은 기록하지 않음)
   const closeCapacity = useCallback(() => {
     if (overlay?.kind === "capacity" && overlay.next === "invite") logInviteStep("capacity_close");
@@ -1793,7 +1804,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
           </div>
         )}
       </Overlay>
-      <HowToPlay open={overlay?.kind === "howto"} onClose={closeHowTo} kind={village.kind} />
+      <HowToPlay
+        open={overlay?.kind === "howto"}
+        onClose={closeHowTo}
+        kind={village.kind}
+        onInvite={offerInviteInHowTo ? inviteFromHowTo : undefined}
+        onLater={offerInviteInHowTo ? laterFromHowTo : undefined}
+      />
       <MenuSheet
         open={overlay?.kind === "menu"}
         labels={{
