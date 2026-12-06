@@ -189,3 +189,29 @@ python3 scripts/trailer/school-story.py
 - 자르는 구간·전환은 `school-story.py`의 `CUTS` 표, 로고·페이드아웃 시각은 `ENDING` 표 숫자만 고치면 돼요 (총 15초인지 검사함)
 - Premiere 파일에서 로고는 위 트랙(V2)에 들어가요. 화면을 어둡게 덮는 막과 로고가 떠오르는 움직임은 빠져 있어요
 - 💡 다른 촬영이 3300번 서버를 쓰는 중이면 `PORT=3310 bash scripts/trailer/build-server.sh ~/Movies/hyc-reels/shoot-app-ss`처럼 따로 띄우고 `--base http://localhost:3310`으로 찍으세요
+
+## 사용법 영상 1편 「村を作って友達を招待」 (12.6 추가)
+
+구성: `docs/marketing/howto-series.md`. 클립표는 `lib/trailer/clips.ts`의 `HOWTO1_CLIPS`(HT1a~HT1c), 마을 만들기 화면(K1)은
+`components/guest/GuestShootDirector.tsx`의 `CREATE_CLIPS`, 편집은 `scripts/trailer/howto-1.py`예요. **일본어판**만 만들었어요.
+
+```bash
+export NODE_PATH=~/Movies/hyc-reels/tools/node_modules
+PORT=3320 bash scripts/trailer/build-server.sh ~/Movies/hyc-reels/shoot-app-ht   # 다른 창에서 (이 서버를 계속 켜 둠)
+# 빠른 확인
+node scripts/trailer/shoot.cjs K1 HT1a HT1b HT1c --preview --lang ja --base http://localhost:3320 --out ~/Movies/hyc-reels/howto-1/preview
+python3 scripts/trailer/howto-1.py --preview
+# 최종
+node scripts/trailer/shoot.cjs K1 HT1a HT1b HT1c --hq --lang ja --base http://localhost:3320 --out ~/Movies/hyc-reels/howto-1/clips
+SET=howto1 node scripts/trailer/render-captions.cjs          # 글자 → ~/Movies/hyc-reels/howto-1/captions
+python3 scripts/trailer/howto-1.py --music ~/Movies/hyc-reels/school-story/music/leberch-christmas-440431.mp3
+```
+
+**새로 생긴 촬영 기능**
+- `/dev/create-demo?shoot=K1&lang=ja`: 진짜 마을 만들기 화면과 똑같지만 로그인·데이터베이스 없이, 카드를 누르면 「作っています」 모습만 보임
+- 클립 `residents`(처음 집 수)와 `api.setResidents(n)`: 늘어난 집은 톡 솟아오르듯 나타남 (`components/village/trailer/PopIn.tsx`)
+- `api.openInvite()`: 정원 창을 건너뛰고 초대 창. 촬영 모드의 초대 링크는 운영 주소 + 가짜 코드로 보임
+- `api.ringText(글자)`: 누르지 않고 손가락 동그라미만 (LINE 버튼처럼 누르면 다른 곳으로 가는 버튼용)
+- `api.tapShape`: 옷 칸이 목록의 화면 밖이면 0.45초 동안 옆으로 넘긴 뒤 누름
+- 클립 `hideTopBar`: 앱 화면을 보이면서 위쪽 막대만 빼서, 그 자리에 영상 글자를 얹음
+- 글자: `render-captions.cjs`에 `SET=howto1` 묶음 추가 (일본어 글꼴 Zen Maru Gothic, 카드마다 높이 `y`)
