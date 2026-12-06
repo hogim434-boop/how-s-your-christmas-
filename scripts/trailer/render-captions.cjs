@@ -11,6 +11,7 @@
 //
 // 쓰는 법: NODE_PATH=~/Movies/hyc-reels/tools/node_modules node scripts/trailer/render-captions.cjs
 //   → ~/Movies/hyc-reels/school-story/captions/<id>/0000.png ...
+//   SET=howto1 을 앞에 붙이면 사용법 영상 1편 글자 → ~/Movies/hyc-reels/howto-1/captions/
 
 const path = require("path");
 const fs = require("fs");
@@ -34,6 +35,26 @@ const CARDS = [
   { id: "tagline", kind: "tagline", seconds: 3.35, line1: "편지를 보내", line2: "트리를 꾸며봐요", line2At: 1.4 },
   { id: "open", kind: "card", seconds: 1.9, kicker: "12월 25일에", big: "모인 편지들을<br>함께 확인해봐요" },
 ];
+/**
+ * 사용법 영상 1편 「村を作って友達を招待」 (SET=howto1, 일본어). docs/marketing/howto-series.md
+ *  - kicker: 단계 번호 / big: 짧은 한마디. 한 장면에 한 줄만
+ *  - y: 카드 가운데 높이 (없으면 CARD_Y). 앱 화면(창·버튼)을 가리지 않는 빈자리에 둡니다
+ *  ⚠ 길이(seconds)를 바꾸면 scripts/trailer/howto-1.py의 CAPTIONS도 함께 맞춰 주세요
+ */
+const HOWTO1_CARDS = [
+  { id: "step1", kind: "card", seconds: 2.5, kicker: "STEP 1", big: "村を作って", y: 0.1 },
+  { id: "step2", kind: "card", seconds: 3.3, kicker: "STEP 2", big: "キャラを着せ替え", y: 0.055 },
+  { id: "step3", kind: "card", seconds: 2.6, kicker: "STEP 3", big: "LINEで友達を招待", y: 0.12 },
+  { id: "done", kind: "card", seconds: 3.0, big: "皆の家が並んでいく", y: 0.2 },
+];
+const SETS = {
+  school: { cards: CARDS, dir: "school-story" },
+  // ja: 일본어 글꼴(Zen Maru Gothic)을 먼저 씁니다. 나중에 두면 한자만 한국어 글꼴로 그려져 글자 모양이 섞여요
+  howto1: { cards: HOWTO1_CARDS, dir: "howto-1", ja: true },
+};
+const SET = SETS[process.env.SET || "school"];
+if (!SET) throw new Error(`SET은 ${Object.keys(SETS).join(", ")} 중 하나로 적어 주세요`);
+
 /** 기능 카드 가운데 높이 (화면 위에서부터 비율). 위 13%(250px)는 인스타 계정 이름 자리라 비웁니다 */
 const CARD_Y = 0.21;
 const IN = 0.35; // 나타나는 시간(초)
@@ -41,7 +62,7 @@ const OUT = 0.25; // 사라지는 시간(초)
 
 // 배율: 3이면 1080×1920, SCALE=6이면 4K(2160×3840)로 찍어 captions4k 폴더에 저장합니다
 const SCALE = Number(process.env.SCALE || 3);
-const out = path.join(os.homedir(), `Movies/hyc-reels/school-story/${SCALE === 3 ? "captions" : "captions4k"}`);
+const out = path.join(os.homedir(), `Movies/hyc-reels/${SET.dir}/${SCALE === 3 ? "captions" : "captions4k"}`);
 const fontB = fs.readFileSync(path.join(__dirname, "../../app/fonts/NanumSquareRoundB.woff2")).toString("base64");
 
 function findChromium() {
@@ -82,9 +103,10 @@ function html(card) {
     }
     @keyframes shine { 0% { background-position: 120% 0; } 100% { background-position: -40% 0; } }`;
   const common = `
+    @import url("https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&display=block");
     @font-face { font-family: "NSR"; src: url(data:font/woff2;base64,${fontB}) format("woff2"); font-weight: 700; }
     html, body { margin: 0; width: 360px; height: 640px; background: transparent; overflow: hidden; }
-    * { font-family: "NSR", "Apple Color Emoji"; font-weight: 700; }`;
+    * { font-family: ${SET.ja ? '"Zen Maru Gothic", "NSR"' : '"NSR", "Zen Maru Gothic"'}, "Apple Color Emoji"; font-weight: 700; }`;
 
   if (card.kind === "bubble") {
     // 말풍선: 꼬리 끝이 화면 한가운데(180, 320)에 오게 놓습니다. 크기가 꼬리 끝을 기준으로 커졌다 작아집니다
@@ -162,7 +184,7 @@ function html(card) {
     : `font-size: 27px; color: #fffaf0;
        text-shadow: 0 0 12px rgba(11, 16, 48, 0.9), 0 0 26px rgba(11, 16, 48, 0.6), 0 0 18px rgba(255, 214, 140, 0.3), 0 2px 3px rgba(10, 15, 40, 0.85);`;
   return `<!doctype html><html><head><style>${common}${keyframes}
-    .card { position: absolute; left: 0; right: 0; top: ${CARD_Y * 640}px; display: flex; flex-direction: column;
+    .card { position: absolute; left: 0; right: 0; top: ${(card.y ?? CARD_Y) * 640}px; display: flex; flex-direction: column;
             align-items: center; transform-origin: 50% 50%; margin-top: -24px; animation: life ${total}s linear both; }
     .kicker { font-size: 13px; letter-spacing: 0.18em; color: #f0d9a4; margin-bottom: 6px;
               text-shadow: 0 0 10px rgba(11, 16, 48, 0.95), 0 1px 2px rgba(10, 15, 40, 0.9); }
@@ -183,11 +205,13 @@ function html(card) {
 (async () => {
   const browser = await chromium.launch({ executablePath: findChromium() });
   const tab = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: SCALE });
-  for (const card of CARDS) {
+  for (const card of SET.cards) {
     const dir = path.join(out, card.id);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     await tab.setContent(html(card));
+    // 글꼴을 다 받을 때까지 (Google Fonts의 일본어 글꼴은 조금 걸림)
+    await tab.waitForLoadState("networkidle");
     await tab.evaluate(() => document.fonts.ready);
     // 너무 넓으면 경고 (화면 가로 88% 안)
     const width = await tab.evaluate(() => {
