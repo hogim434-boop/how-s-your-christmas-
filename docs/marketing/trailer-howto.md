@@ -124,3 +124,68 @@ node scripts/trailer/shoot.cjs V01 V02 V03a V03b V04 V05 V06 V07 V08 --out ~/Mov
 
 - 이름표를 모두 꺼서 화면에 글자가 없어요. **한 번만 찍어서 한국어·일본어판에 함께** 써요(파일 이름의 `_KR`은 무시해도 돼요).
 - 💡 캐릭터는 걸어온 방향을 그대로 보고 섭니다. 앞모습을 찍으려면 카메라를 캐릭터가 걸어가는 쪽 앞에 둬야 해요.
+
+## 인스타 업데이트 게시물: 집 업그레이드·감정표현 (12.5 추가)
+
+요청서: 콘텐츠제작부서 「서비스 화면 캡처 요청: 감정표현 · 집 업그레이드 (한국어 UI)」. 클립표는 `lib/trailer/clips.ts`의 `PROMO_CLIPS`예요.
+**한국어판만** 찍어요. 모든 샷은 연습용 페이지라 데이터베이스(운영 DB)에 아무것도 남지 않아요.
+
+```bash
+export NODE_PATH=~/Movies/hyc-reels/tools/node_modules
+OUT=~/Movies/hyc-reels/promo-1205
+node scripts/trailer/shoot.cjs H0 H1 H2 H3 H4 H5 --stills 5 --hq --out $OUT   # 집 단계 (영상 + 5초 PNG)
+node scripts/trailer/shoot.cjs U1 U2 U3 S1 E1 E2 E3 E4 E5 F2 F3 F4 V1 --hq --out $OUT
+node scripts/trailer/shoot.cjs E0 --stills 3 --hq --out $OUT                    # 감정표현 메뉴 PNG
+node scripts/trailer/shoot.cjs G1 --stills 18 --hq --out $OUT                   # 편지 쓰기 (18초 PNG = G2 완료 화면)
+```
+
+| 클립 | 내용 | 메모 |
+|---|---|---|
+| H0~H5 (10초) | 내 집 Lv.0~5 고정 화면 | 집은 Lv.5가 마지막. 카메라가 트리 가지 속에 있어서 `near`로 렌즈 앞 가지만 빼고 그림 |
+| U1 / U2 (12초) | Lv.1→2 / Lv.4→5: 2초에 레벨 업(배너 + 「Lv.n!」) → 6.6초에 배너 눌러 업그레이드 창 | |
+| U3 (9초) | 다시 들어왔을 때 「없는 동안 내 집이 레벨 업했어요」 배너 → 눌러서 창 | |
+| S1 (10초) | 메뉴 → 「내 집 업그레이드」 → 「스토리」 | 스토리 이미지 원본이 `S2_story_image.png`로 함께 저장됨 |
+| E0 (4초) / E1~E5 (6.5초) | 감정표현 꽃잎 메뉴 / 안녕·좋아·축하해·추워·놀람 | |
+| F2·F3·F4 | 둘이서·셋이서·넷이서 하이파이브 | 가짜 주민(민수·서연·하준)이 정해진 자리로 걸어와 정해진 시각에 받음 (`ghostSpots`, `acceptGreet`) |
+| V1 (10초) | 엔딩 배경: 마을 전경, 위 25% 비움, 천천히 좌→우 | UI·이름표 없음 |
+| G1 (20초) | `/to/demo` 마을 밖 편지 쓰기: 이름 「서연」 → 편지 → 보내기 → 완료(Lv.2→3) | 감독: `components/guest/GuestShootDirector.tsx` |
+
+- `hud: true` 클립은 평소 화면 UI(위쪽 막대·메뉴·배너·토스트·감정표현)를 그대로 보여 줘요. 마을 이름은 「지은이네 마을」.
+- `/to/demo`는 개발 도구가 켜진 서버에서만 열려요. 주소 뒤 `?name=지은&lv=2&after=3`으로 받는 사람·집 단계를 바꿀 수 있고, 보내기는 서버에 가지 않아요.
+
+## 모교 학생회 스토리 트레일러: 15초, 로고 엔딩, 자막 없음 (12.5 추가)
+
+구성: `docs/marketing/school-story-prompt.md`. 클립표는 `lib/trailer/clips.ts`의 `SCHOOL_STORY_CLIPS`(SS1~SS5), 편집은 `scripts/trailer/school-story.py`예요.
+이름표·화면 글자가 없어서 **한 번 찍어 한국어·일본어판에 함께** 써요.
+
+```bash
+export NODE_PATH=~/Movies/hyc-reels/tools/node_modules
+# 빠른 구도 확인 (개발 서버로도 됨: --base http://localhost:3000)
+node scripts/trailer/shoot.cjs SS1 SS2 SS3 SS4 SS5 --preview --out ~/Movies/hyc-reels/school-story/preview
+python3 scripts/trailer/school-story.py --preview
+# 최종 (빌드 서버 3300)
+node scripts/trailer/shoot.cjs SS1 SS2 SS3 SS4 SS5 --hq --out ~/Movies/hyc-reels/school-story/clips
+node scripts/trailer/render-logo.cjs        # 로고 그림(logo.png). 로그인 화면 로고와 같은 글꼴·색
+python3 scripts/trailer/school-story.py
+```
+
+| 클립 | 내용 |
+|---|---|
+| SS1 오프닝 | 높은 곳에서 밤 마을로 호를 그리며 내려옴 (집 4·5번 사이 틈에서만 돌아서 지붕이 가리지 않음) |
+| SS2 걸어가기 | 산타 캐릭터가 트리를 둥글게 돌아 친구 우체통까지 → 편지 쏙 |
+| SS3 편지 날기 | 편지가 트리 꼭대기로. 카메라는 집 3·5번 사이로 물러나며 올려다봄 |
+| SS4 트리 자라기 | 나선으로 돌며 올라가는 원테이크, 0.4초마다 장식 → 2.75초에 100% |
+| SS5 엔딩 (6초) | 100% 마을 전경, 천천히 뒤로 빠짐 → 11.4초부터 화면이 살짝 어두워지며 로고가 떠오르고, 14초부터 1초 동안 까맣게 페이드아웃 |
+
+**부드러운 움직임 도구** (촬영 모드에서만 씀)
+- 카메라: `curvePose`(여러 자세를 지나는 곡선), `glide`(끝에서도 멈추지 않는 시간 곡선) — `lib/trailer/camera.ts`
+- 캐릭터: `api.walkCurve(경유지, 초)` — 둥근 길을 천천히 출발 → 천천히 멈춤, 걸음 빠르기도 속도에 맞춤 (`lib/trailer/curveWalk.ts`). 장애물을 피하지 않으니 집(트리에서 15칸)·가로등(7.8칸)을 비켜 경유지를 정하세요
+- 💡 대왕별은 정면(+z)을 보는 납작한 모양이라 옆·아래에서 보면 번개처럼 찌그러져 보여요. 별이 나오는 장면은 정면 근처에서 찍어요
+
+**결과물** (`~/Movies/hyc-reels/school-story/`)
+- `school-story_15s_30fps.mp4`: 60fps를 두 장씩 섞은 30fps (자연스러운 움직임 번짐, 인스타용 권장)
+- `school-story_15s_60fps.mp4`: 60fps 그대로
+- `school-story.xml`: Premiere Pro에서 `파일 > 가져오기`로 열면 같은 컷·디졸브의 시퀀스가 생김. 흰빛 전환은 디졸브로 들어가니 "Dip to White"로 바꿔 주세요
+- 자르는 구간·전환은 `school-story.py`의 `CUTS` 표, 로고·페이드아웃 시각은 `ENDING` 표 숫자만 고치면 돼요 (총 15초인지 검사함)
+- Premiere 파일에서 로고는 위 트랙(V2)에 들어가요. 화면을 어둡게 덮는 막과 로고가 떠오르는 움직임은 빠져 있어요
+- 💡 다른 촬영이 3300번 서버를 쓰는 중이면 `PORT=3310 bash scripts/trailer/build-server.sh ~/Movies/hyc-reels/shoot-app-ss`처럼 따로 띄우고 `--base http://localhost:3310`으로 찍으세요
