@@ -45,7 +45,18 @@ import { VillageKindArt } from "@/components/villages/VillageKindArt";
  * - defaultNickname: 로그인 이름 (LINE·카카오·Google). 마을 이름과 이 마을의 닉네임에 씁니다
  * - backHref: 이미 들어간 마을이 있을 때, 만들지 않고 돌아갈 마을 주소 (없으면 돌아가기 링크를 숨김, Task 017)
  */
-export function CreateVillageForm({ defaultNickname = "", backHref = null }: { defaultNickname?: string; backHref?: string | null }) {
+/**
+ * - demo: 개발용 연습 화면(/dev/create-demo, 홍보 영상 촬영)에서만 true. 카드를 눌러도 데이터베이스에 가지 않고 「만드는 중」 모습만 보여 줍니다
+ */
+export function CreateVillageForm({
+  defaultNickname = "",
+  backHref = null,
+  demo = false,
+}: {
+  defaultNickname?: string;
+  backHref?: string | null;
+  demo?: boolean;
+}) {
   const t = useMessages();
   const router = useRouter();
   // 만들고 있는 종류 (누른 카드에만 도는 표시를 보이고, 그동안 두 카드를 모두 잠가 마을이 두 개 생기지 않게 합니다)
@@ -56,6 +67,7 @@ export function CreateVillageForm({ defaultNickname = "", backHref = null }: { d
     if (creating) return;
     setCreating(kind);
     setFailed(false);
+    if (demo) return;
     const nickname = initialNickname(defaultNickname);
     const supabase = createClient();
     const { data, error } = await supabase.rpc("create_village", {

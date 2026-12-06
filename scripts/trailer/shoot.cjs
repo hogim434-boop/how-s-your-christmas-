@@ -86,12 +86,15 @@ const LANG_TAG = { ko: "KR", ja: "JP" };
 
 /**
  * 클립을 찍을 페이지 주소. 대부분은 연습용 마을이고,
- * G로 시작하는 클립(G1 등)은 마을 밖 편지 쓰기 연습 페이지(/to/demo, 데이터베이스를 쓰지 않음)입니다.
+ * G로 시작하는 클립(G1 등)은 마을 밖 편지 쓰기 연습 페이지(/to/demo, 데이터베이스를 쓰지 않음),
+ * K로 시작하는 클립(K1)은 마을 만들기 연습 화면(/dev/create-demo)입니다.
  * (받는 사람 지은, 지금 집 Lv.2 → 보낸 뒤 Lv.3)
  */
 function pagePath(id, lang) {
   const shot = `shoot=${encodeURIComponent(id)}&lang=${lang}`;
   if (/^G\d/.test(id)) return `/to/demo?${shot}&lv=2&after=3`;
+  // K로 시작하는 클립(K1)은 마을 만들기 연습 화면 (로그인·데이터베이스 없이, 사용법 영상 1편)
+  if (/^K\d/.test(id)) return `/dev/create-demo?${shot}`;
   return `/village/demo?${shot}${seed ? `&ghostseed=${seed}` : ""}`;
 }
 

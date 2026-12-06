@@ -45,11 +45,21 @@ function setValue(selector: string, value: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-export function GuestShootDirector({ clipId }: { clipId: string }) {
+/** 사용법 영상 1편: 마을 만들기 화면(/dev/create-demo)에서 「友達と」 카드를 누름 → 「만드는 중」 */
+// 💡 종류 카드에만 aria-busy가 붙어 있어서 언어 버튼과 헷갈리지 않습니다. 첫 번째가 「友達と」
+const FRIENDS_CARD = "main button[aria-busy]";
+const CREATE_CLIPS: GuestClip[] = [{ id: "K1", name: "마을만들기", duration: 3.6, events: [{ t: 1.0, run: ({ tap }) => tap(FRIENDS_CARD) }] }];
+
+/**
+ * set: 어느 화면의 클립 묶음인지 ("guest" = 마을 밖 편지 쓰기 G1, "create" = 마을 만들기 K1)
+ * 💡 클립 안에 함수가 있어 서버 페이지에서 목록을 넘길 수 없으므로, 이름으로 고릅니다
+ */
+export function GuestShootDirector({ clipId, set = "guest" }: { clipId: string; set?: "guest" | "create" }) {
+  const clips = set === "create" ? CREATE_CLIPS : GUEST_CLIPS;
   const [rings, setRings] = useState<Ring[]>([]);
 
   useEffect(() => {
-    const clip = GUEST_CLIPS.find((c) => c.id === clipId);
+    const clip = clips.find((c) => c.id === clipId);
     if (!clip) return;
     resetShootState();
     let cancelled = false;
@@ -95,7 +105,7 @@ export function GuestShootDirector({ clipId }: { clipId: string }) {
     window.__shoot = {
       ready: false,
       clip: { id: clip.id, name: clip.name, duration: clip.duration },
-      list: GUEST_CLIPS.map((c) => ({ id: c.id, name: c.name, duration: c.duration })),
+      list: clips.map((c) => ({ id: c.id, name: c.name, duration: c.duration })),
       begin: () => {
         shootState.start = performance.now();
         raf = requestAnimationFrame(tick);
@@ -111,7 +121,7 @@ export function GuestShootDirector({ clipId }: { clipId: string }) {
       cancelled = true;
       cancelAnimationFrame(raf);
     };
-  }, [clipId]);
+  }, [clipId, clips]);
 
   return <TapRings rings={rings} />;
 }
