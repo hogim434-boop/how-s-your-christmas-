@@ -1,17 +1,14 @@
 // LINE 로그인을 시작할 준비(로그인 화면 주소 + 맡겨 둘 쿠키)를 만드는 서버 전용 코드입니다. (12.6)
 // 두 곳에서 함께 씁니다.
-//  - /auth/line/start : 버튼을 누르면 서버가 LINE으로 보내는 예전 방식 (바로 주소를 못 받았을 때의 대비책)
-//  - /auth/line/url   : 첫 화면이 미리 LINE 주소를 받아 버튼에 달아 두는 방식
-//
-// 💡 왜 미리 받아 두나요? 아이폰은 "사람이 직접 누른 링크"가 LINE 주소일 때만 LINE 앱을 엽니다.
-//    버튼 → 우리 서버 → LINE 처럼 한 번 거쳐 가면, X 안의 브라우저 등에서 LINE 앱 대신 아이디·비밀번호 화면이 떴습니다.
+//  - /auth/line/start : 보통 브라우저에서 「LINEではじめる」를 눌렀을 때
+//  - /auth/line/liff  : X 광고로 와서 LINE 앱 안(LIFF)으로 열렸을 때 (lib/auth/liff.ts)
 
 import "server-only";
+import { randomBytes } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { appOrigin } from "./finish";
 import { lineChannel } from "./line";
-import { createSignedLineState } from "./lineSignedState";
-import { LINE_STATE_COOKIE, LINE_STATE_MAX_AGE, encodeLineState } from "./lineState";
+import { LINE_STATE_COOKIE, LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "./lineState";
 import { LINE_CALLBACK_PATH, buildLineAuthorizeUrl } from "./lineUrls";
 import { safeInviteCode, safeNextPath } from "./next";
 
@@ -26,9 +23,10 @@ export function prepareLineLogin(request: NextRequest): PreparedLineLogin | null
   const channel = lineChannel();
   if (!channel) return null;
 
-  // 도장 찍힌 state: 로그인 도중 브라우저가 바뀌어 쿠키가 없어도 확인할 수 있습니다 (lib/auth/lineSignedState.ts)
-  // 초대 코드도 state 뒤에 실려 있어 브라우저가 바뀌어도 남습니다 (lib/auth/lineState.ts)
-  const { state, nonce } = createSignedLineState(channel.secret, Math.floor(Date.now() / 1000), invite);
+  // randomBytes: 예측할 수 없는 무작위 값 (Math.random은 예측될 수 있어 보안용으로 쓰지 않습니다)
+  // state 뒤에 초대 코드를 붙여 둡니다: 로그인 도중 브라우저가 바뀌어도 초대 코드를 잃지 않게 (lib/auth/lineState.ts)
+  const state = stateWithInvite(randomBytes(24).toString("base64url"), invite);
+  const nonce = randomBytes(24).toString("base64url");
   const origin = appOrigin(request);
   return {
     url: buildLineAuthorizeUrl({ channelId: channel.id, redirectUri: `${origin}${LINE_CALLBACK_PATH}`, state, nonce }),

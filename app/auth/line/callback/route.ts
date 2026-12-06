@@ -2,7 +2,7 @@
 // ⚠️ LINE 개발자 콘솔의 Callback URL에 이 주소(예: http://localhost:3000/auth/line/callback)가 등록돼 있어야 합니다.
 //
 // 흐름
-//  ① 시작할 때 쿠키에 맡겨 둔 state와 LINE이 돌려준 state가 같은지 확인 (위조 방지). 쿠키가 없으면 state의 도장으로 확인 (12.6)
+//  ① 시작할 때 쿠키에 맡겨 둔 state와 LINE이 돌려준 state가 같은지 확인 (위조 방지)
 //  ② 1회용 코드 → 확인증(ID 토큰)                      (lib/auth/line.ts)
 //  ③ 확인증을 LINE 공식 검사 창구로 확인 → 사용자 번호·닉네임
 //  ④ Supabase 계정 찾기·만들기 + 로그인 상태(쿠키) 만들기  (lib/auth/lineSession.ts)
@@ -13,7 +13,6 @@ import type { NextRequest } from "next/server";
 import { appOrigin, destinationAfterLogin, redirectTo } from "@/lib/auth/finish";
 import { exchangeLineCode, lineChannel, verifyLineIdToken } from "@/lib/auth/line";
 import { signInLineUser } from "@/lib/auth/lineSession";
-import { verifySignedLineState } from "@/lib/auth/lineSignedState";
 import { LINE_STATE_COOKIE, decodeLineState, inviteFromState } from "@/lib/auth/lineState";
 import { LINE_CALLBACK_PATH } from "@/lib/auth/lineUrls";
 import { loginUrl, type AuthError } from "@/lib/auth/next";
@@ -44,32 +43,20 @@ export async function GET(request: NextRequest) {
   const oauthError = params.get("error");
   if (oauthError) return fail(oauthError === "access_denied" ? "cancelled" : "failed");
 
-  const channel = lineChannel();
-  if (!channel) return fail("config");
-
   // ① state 확인
-  //  - 쿠키가 있으면: 맡겨 둔 state와 같은지 비교 (로그인을 시작한 "그 브라우저"인지까지 확인)
-  //  - 쿠키가 없으면: 로그인 도중 브라우저가 바뀐 경우(예: X 안 브라우저 → LINE 앱 → Safari).
-  //    state에 찍어 둔 도장으로 "우리 서버가 10분 안에 만든 진짜 state"인지 확인합니다 (12.6, lib/auth/lineSignedState.ts)
   const state = params.get("state");
-  if (!state) return fail("state_mismatch");
-  let nonce: string;
-  if (saved) {
-    if (!sameText(state, saved.state)) return fail("state_mismatch");
-    nonce = saved.nonce;
-  } else {
-    const signed = verifySignedLineState(channel.secret, state, Math.floor(Date.now() / 1000));
-    if (!signed) return fail("state_mismatch");
-    nonce = signed.nonce;
-  }
+  if (!saved || !state || !sameText(state, saved.state)) return fail("state_mismatch");
 
   const code = params.get("code");
   if (!code) return fail("failed");
 
+  const channel = lineChannel();
+  if (!channel) return fail("config");
+
   try {
     // ②③ LINE과 통신
     const idToken = await exchangeLineCode({ code, redirectUri: `${appOrigin(request)}${LINE_CALLBACK_PATH}`, channel });
-    const profile = await verifyLineIdToken({ idToken, nonce, channelId: channel.id });
+    const profile = await verifyLineIdToken({ idToken, nonce: saved.nonce, channelId: channel.id });
 
     // ④ Supabase 로그인 상태 만들기
     const supabase = await createClient();
