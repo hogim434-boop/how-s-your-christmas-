@@ -4,17 +4,14 @@
 // 하는 일
 //  1) /auth/line/start 와 똑같이 위조 방지 값을 쿠키에 맡기고 LINE 로그인 화면으로 보냅니다.
 //     LINE 앱 안이라서 아이디·비밀번호 없이 로그인됩니다.
-//  2) "LINE 앱 안에서 계속 쓰기" 표시 쿠키를 둡니다. 로그인 상태가 LINE 안의 브라우저에 생기므로,
-//     InAppEscape가 Safari로 넘기면 로그인이 풀려 버리기 때문입니다.
+//  2) "LIFF로 로그인을 시작했다" 표시 쿠키(10분)를 둡니다. 로그인 상태가 LINE 안의 브라우저에 생기므로,
+//     InAppEscape가 이 LIFF 화면을 Safari로 넘기면 로그인이 풀려 버리기 때문입니다 (자세한 방식은 lib/auth/liff.ts).
 
 import { NextResponse, type NextRequest } from "next/server";
 import { redirectTo } from "@/lib/auth/finish";
-import { STAY_IN_LINE_COOKIE } from "@/lib/auth/liff";
+import { LIFF_LOGIN_COOKIE, LIFF_LOGIN_COOKIE_MAX_AGE } from "@/lib/auth/liff";
 import { prepareLineLogin, setLineStateCookie } from "@/lib/auth/lineStart";
 import { loginUrl, safeInviteCode, safeNextPath } from "@/lib/auth/next";
-
-/** 표시 쿠키를 두는 기간(초): 30일. 크리스마스가 지날 때까지 LINE 안에서 다시 열어도 Safari로 넘기지 않습니다 */
-const STAY_MAX_AGE = 60 * 60 * 24 * 30;
 
 export async function GET(request: NextRequest) {
   const prepared = prepareLineLogin(request);
@@ -26,12 +23,12 @@ export async function GET(request: NextRequest) {
     );
   }
   const response = setLineStateCookie(NextResponse.redirect(prepared.url), prepared);
-  // httpOnly 아님: 화면의 InAppEscape가 읽어야 합니다. 비밀 값이 아니라 "1" 표시뿐입니다
-  response.cookies.set(STAY_IN_LINE_COOKIE, "1", {
+  // httpOnly 아님: 화면의 InAppEscape가 읽고 지워야 합니다. 비밀 값이 아니라 "1" 표시뿐입니다
+  response.cookies.set(LIFF_LOGIN_COOKIE, "1", {
     path: "/",
     sameSite: "lax",
     secure: prepared.secure,
-    maxAge: STAY_MAX_AGE,
+    maxAge: LIFF_LOGIN_COOKIE_MAX_AGE,
   });
   return response;
 }

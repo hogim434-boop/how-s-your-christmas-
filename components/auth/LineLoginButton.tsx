@@ -8,7 +8,8 @@
 //    그 밖의 브라우저는 예전처럼 /auth/line/start 로 갑니다.
 
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import { liffLoginUrl, prefersLiffLogin } from "@/lib/auth/liff";
+import { liffLoginUrl } from "@/lib/auth/liff";
+import { currentInAppSource } from "@/lib/browser/inApp";
 
 interface LineLoginButtonProps {
   /** 주소 뒤에 붙일 값 (?next=...&invite=...). 없으면 빈 글자 */
@@ -21,7 +22,7 @@ interface LineLoginButtonProps {
 export function LineLoginButton({ query, className, style, children }: LineLoginButtonProps) {
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
     // 누르는 순간 링크 주소만 바꾸면 브라우저가 바뀐 주소로 이동합니다
-    if (prefersLiffLogin(navigator.userAgent, window.location.search, document.referrer)) {
+    if (currentInAppSource()) {
       e.currentTarget.href = liffLoginUrl(query);
     }
   };
