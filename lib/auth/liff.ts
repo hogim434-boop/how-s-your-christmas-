@@ -9,7 +9,7 @@
 // 흐름
 //  ① X 안에서 「LINEではじめる」 → https://liff.line.me/{LIFF ID}/auth/line/liff?invite=...
 //  ② LINE 앱이 열리고, 콘솔의 엔드포인트(첫 화면 /)를 ?liff.state=/auth/line/liff?invite=... 로 엽니다
-//  ③ 첫 화면(app/page.tsx)이 liff.state의 경로로 보냅니다 → /auth/line/liff 가 LINE 로그인을 시작합니다
+//  ③ 서버 입구(proxy.ts)가 liff.state의 경로로 보냅니다 → /auth/line/liff 가 LINE 로그인을 시작합니다
 //  ④ 로그인 뒤에는 LINE 앱 안에서 계속 씁니다 (InAppEscape가 Safari로 넘기지 않게 표시 쿠키를 둡니다)
 
 /** LINE 개발자 콘솔에 등록한 LIFF 앱 번호 (공개되어도 괜찮은 값) */
