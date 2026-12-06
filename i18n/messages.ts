@@ -281,6 +281,9 @@ export type Messages = {
   loginWithGoogle: string;
   /** 카카오톡·LINE 같은 앱 안 브라우저에서 구글 버튼을 눌렀을 때 안내 (구글이 앱 안 로그인을 막음) */
   googleInAppHint: string;
+  /** 위 안내 밑의 「링크 복사」 버튼 (12.6). Safari·Chrome에 붙여 넣어 열게 합니다 */
+  googleInAppCopy: string;
+  googleInAppCopied: string;
   invitedTo: string;
   /** 마을 화면의 "이용 방법" 안내 (마을에 처음 들어오면 한 번 자동으로 뜨고, 메뉴에서 다시 볼 수 있습니다) */
   howToOpen: string;
@@ -770,7 +773,9 @@ const messages = {
     loginWithLine: "LINEではじめる",
     loginWithKakao: "カカオではじめる",
     loginWithGoogle: "Googleではじめる",
-    googleInAppHint: "アプリ内ブラウザではGoogleログインが使えません。SafariやChromeで開いてください",
+    googleInAppHint: "アプリ内ではGoogleログインが使えません。画面の「…」からブラウザで開いてください",
+    googleInAppCopy: "リンクをコピー",
+    googleInAppCopied: "コピーしました",
     invitedTo: "「{name}」に招待されました",
     howToOpen: "使い方",
     howToTitle: "How's your Christmas の使い方",
@@ -1210,7 +1215,9 @@ const messages = {
     loginWithLine: "LINE으로 시작하기",
     loginWithKakao: "카카오로 시작하기",
     loginWithGoogle: "Google로 시작하기",
-    googleInAppHint: "앱 안의 브라우저에서는 Google 로그인을 쓸 수 없어요. Safari나 Chrome으로 열어 주세요",
+    googleInAppHint: "앱 안에서는 Google 로그인을 쓸 수 없어요. 화면의 「…」에서 브라우저로 열어 주세요",
+    googleInAppCopy: "링크 복사",
+    googleInAppCopied: "복사했어요",
     invitedTo: "{name} 마을에서 초대가 왔어요",
     howToOpen: "이용 방법",
     howToTitle: "How's your Christmas 이용 방법",

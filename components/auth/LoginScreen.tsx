@@ -151,7 +151,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
 
       {/* ── 아래: 로그인 버튼 ── 흰 카드 없이 배경 위에 바로 올립니다 (참고: 동물의 숲·젤다의 타이틀 화면) */}
       <div className="pointer-events-auto relative mx-auto flex w-full max-w-xs flex-col gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {/* LINE: LINE 주소를 미리 받아 버튼에 직접 달아 둡니다. 그래야 X 안의 브라우저 등에서도 LINE 앱이 열립니다 (LineLoginButton.tsx) */}
+        {/* LINE: X·인스타·TikTok 안에서는 LINE 앱을 여는 LIFF 주소로 보냅니다 (LineLoginButton.tsx) */}
         <LineLoginButton
           query={query}
           className={`${BUTTON} shadow-[0_8px_24px_rgba(6,199,85,0.3),inset_0_1px_0_rgba(255,255,255,0.35)]`}
@@ -169,10 +169,12 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
           <MessageCircle className="size-[18px]" aria-hidden="true" />
           {t.loginWithKakao}
         </KakaoLoginButton>
-        {/* 구글: 카카오톡·LINE 안의 브라우저에서는 구글이 로그인을 막아서, 바깥 브라우저로 열어 줍니다 (GoogleLoginButton.tsx) */}
+        {/* 구글: 앱 안의 브라우저에서는 구글이 로그인을 막아서, 바깥 브라우저로 열어 줍니다 (GoogleLoginButton.tsx) */}
         <GoogleLoginButton
           query={query}
           inAppHint={t.googleInAppHint}
+          copyLabel={t.googleInAppCopy}
+          copiedLabel={t.googleInAppCopied}
           className={`${BUTTON} border shadow-[0_8px_24px_rgba(0,0,0,0.25)] [font-family:Roboto,var(--font-sans)]`}
           style={{ ...delay(720), ...BRAND.google }}
         >

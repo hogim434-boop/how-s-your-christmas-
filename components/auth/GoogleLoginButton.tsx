@@ -1,18 +1,21 @@
 "use client";
 
-// "Google로 시작하기" 버튼입니다. (12.1)
+// "Google로 시작하기" 버튼입니다. (12.1, 12.6 고침)
 //
 // 💡 왜 따로 만들었나요?
-//    구글은 카카오톡·LINE·인스타그램 같은 "앱 안의 브라우저"에서 로그인을 막습니다 (오류 403 disallowed_useragent).
-//    초대 링크는 대부분 카카오톡·LINE으로 받기 때문에, 그냥 두면 버튼을 눌렀을 때 구글 오류 화면이 뜹니다.
+//    구글은 카카오톡·LINE·인스타그램·X·TikTok 같은 "앱 안의 브라우저"에서 로그인을 막습니다 (오류 403 disallowed_useragent).
 //    그래서 버튼을 누르는 순간 어디서 열렸는지 보고,
 //     - 카카오톡: 카카오톡 전용 주소로 Safari/Chrome을 열어 그곳에서 구글 로그인을 시작합니다
 //     - LINE: 주소에 openExternalBrowser=1을 붙여 바깥 브라우저로 엽니다
-//     - 그 밖의 앱: 바깥 브라우저로 열어 달라는 안내를 보여 줍니다
+//     - 인스타·X·TikTok (12.6): 공식 방법이 없어서, 누르는 순간 휴대폰 기능 주소(아이폰 x-safari-, 안드로이드 intent)로
+//       Safari·Chrome을 열어 봅니다. 앱이 막으면 화면이 그대로 남으므로, 잠시 뒤 안내와 「링크 복사」를 보여 줍니다
+//       (자동 이동은 앱이 막지만, 사람이 누른 순간의 이동은 통한다는 보고가 있음)
+//     - 그 밖의 앱: 바깥 브라우저로 열어 달라는 안내와 「링크 복사」를 보여 줍니다
 //    보통 브라우저(Safari·Chrome)에서는 평범한 링크처럼 /auth/google/start로 갑니다.
 
 import { useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { detectInAppBrowser, externalBrowserUrl } from "@/lib/auth/googleUrls";
+import { currentInAppSource, outsideBrowserUrl } from "@/lib/browser/inApp";
 import { Sentences } from "@/components/ui/Sentences";
 
 interface GoogleLoginButtonProps {
@@ -20,24 +23,54 @@ interface GoogleLoginButtonProps {
   query: string;
   /** 앱 안 브라우저에서 바깥으로 열 방법이 없을 때 보여 줄 안내 */
   inAppHint: string;
+  /** 안내 밑 「링크 복사」 버튼 글자와, 복사한 뒤 글자 */
+  copyLabel: string;
+  copiedLabel: string;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }
 
-export function GoogleLoginButton({ query, inAppHint, className, style, children }: GoogleLoginButtonProps) {
+export function GoogleLoginButton({ query, inAppHint, copyLabel, copiedLabel, className, style, children }: GoogleLoginButtonProps) {
   const href = `/auth/google/start${query}`;
   // 안내를 보여 줄지 (앱 안 브라우저에서 눌렀는데 바깥으로 열 방법이 없을 때만 true)
   const [showHint, setShowHint] = useState(false);
+  // 「링크 복사」 결과: 아직 안 누름(idle) / 복사됨(done) / 복사가 막힘(failed → 주소를 글자로 보여 줌)
+  const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    const kind = detectInAppBrowser(navigator.userAgent);
-    if (!kind) return; // 보통 브라우저: 링크가 그대로 이동합니다
+    const userAgent = navigator.userAgent;
+    const kind = detectInAppBrowser(userAgent);
+    const source = currentInAppSource();
+    if (!kind && !source) return; // 보통 브라우저: 링크가 그대로 이동합니다
     e.preventDefault();
     // 바깥 브라우저에서는 "로그인 화면"이 아니라 "구글 로그인 시작 주소"를 바로 엽니다 → 한 번 더 누를 필요가 없습니다
-    const external = externalBrowserUrl(kind, new URL(href, window.location.origin).toString());
+    const target = new URL(href, window.location.origin).toString();
+
+    // 인스타·X·TikTok: 누른 순간 Safari·Chrome으로 넘겨 봅니다
+    if (source) {
+      window.location.href = outsideBrowserUrl(target, userAgent, window.location.href);
+      // 넘어가면 이 화면이 가려집니다(hidden). 1.5초 뒤에도 보이고 있으면 앱이 막은 것으로 보고 안내합니다
+      window.setTimeout(() => {
+        if (document.visibilityState === "visible") setShowHint(true);
+      }, 1500);
+      return;
+    }
+
+    const external = externalBrowserUrl(kind, target);
     if (external) window.location.href = external;
     else setShowHint(true);
+  };
+
+  // 지금 페이지 주소를 복사합니다 → Safari·Chrome에 붙여 넣으면 초대 정보 그대로 같은 화면이 열립니다
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopy("done");
+    } catch {
+      // 복사가 막힌 브라우저: 주소를 글자로 보여 줘서 길게 눌러 직접 복사할 수 있게 합니다
+      setCopy("failed");
+    }
   };
 
   return (
@@ -49,9 +82,19 @@ export function GoogleLoginButton({ query, inAppHint, className, style, children
       </a>
       {showHint && (
         // role="alert": 화면 읽기 도구가 바로 읽어 줍니다
-        <p role="alert" className="rounded-2xl bg-[rgba(20,26,54,0.7)] px-4 py-2 text-center text-xs leading-relaxed text-white backdrop-blur-md">
-          <Sentences text={inAppHint} />
-        </p>
+        <div role="alert" className="flex flex-col items-center gap-2 rounded-2xl bg-[rgba(20,26,54,0.7)] px-4 py-2.5 text-center text-xs leading-relaxed text-white backdrop-blur-md">
+          <p>
+            <Sentences text={inAppHint} />
+          </p>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="rounded-full border border-white/40 px-4 py-1.5 text-xs font-semibold text-white transition active:scale-95"
+          >
+            {copy === "done" ? copiedLabel : copyLabel}
+          </button>
+          {copy === "failed" && <p className="break-all select-all text-[11px] text-white/80">{window.location.href}</p>}
+        </div>
       )}
     </>
   );
