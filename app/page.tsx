@@ -13,7 +13,8 @@ import { getCurrentUserId, getLastVillageId, getMyVillageIds } from "@/lib/auth/
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { localeFromQuery, shareMetadata } from "@/i18n/shareMetadata";
-import SceneLoader from "@/components/three/SceneLoader";
+import { LandingVideo } from "@/components/auth/LandingVideo";
+import { LogoGlowProvider } from "@/components/auth/LogoGlow";
 import { findInvitedVillage } from "@/lib/village/invited";
 
 /** 주소의 ? 뒤 값은 같은 이름이 여러 번 오면 배열이 됩니다. 그때는 첫 번째만 씁니다 */
@@ -66,23 +67,26 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     // h-dvh: 휴대폰 주소창 높이까지 고려한 "실제 화면 높이"만큼 채웁니다.
     <main className="relative h-dvh w-full overflow-hidden">
-      {/* 배경: 3D 장면이 화면 전체를 차지합니다 */}
-      {/* pointer-events-none: 구경만 하는 배경이라 손가락·마우스에 반응하지 않습니다. bg: 3D가 뜨기 전의 밤하늘색 */}
-      <div className="pointer-events-none absolute inset-0 bg-[#1c2550]">
-        <SceneLoader />
-      </div>
+      {/* LogoGlowProvider: 배경 영상이 "별이 떴다"고 알리면 로고가 빛나도록 둘을 잇는 통로 (12.6) */}
+      <LogoGlowProvider>
+        {/* 배경: 마을 영상이 화면 전체를 차지합니다 (12.6: 3D 장면 → 영상, components/auth/LandingVideo.tsx) */}
+        {/* pointer-events-none: 구경만 하는 배경이라 손가락·마우스에 반응하지 않습니다. bg: 영상이 뜨기 전의 밤하늘색 */}
+        <div className="pointer-events-none absolute inset-0 bg-[#1c2550]">
+          <LandingVideo />
+        </div>
 
-      {/* LocaleProvider(언어 공급)는 Suspense "안쪽"에 둡니다.
-          바깥에 두면, 안쪽 내용이 준비되기 전에 언어가 먼저 바뀌어 서버가 그린 글자와 어긋납니다 */}
-      <Suspense
-        fallback={
-          <LocaleProvider>
-            <LoginScreen />
-          </LocaleProvider>
-        }
-      >
-        <LoginContent searchParams={searchParams} />
-      </Suspense>
+        {/* LocaleProvider(언어 공급)는 Suspense "안쪽"에 둡니다.
+            바깥에 두면, 안쪽 내용이 준비되기 전에 언어가 먼저 바뀌어 서버가 그린 글자와 어긋납니다 */}
+        <Suspense
+          fallback={
+            <LocaleProvider>
+              <LoginScreen />
+            </LocaleProvider>
+          }
+        >
+          <LoginContent searchParams={searchParams} />
+        </Suspense>
+      </LogoGlowProvider>
     </main>
   );
 }
