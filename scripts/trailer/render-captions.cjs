@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+// 학생회 스토리 트레일러의 글자(게임 트레일러식 "기능 카드"와 캐릭터 말풍선)를
+// 투명 배경 PNG 연속 그림(1080×1920, 60장/초)으로 찍습니다.
+// 편집(scripts/trailer/school-story.py)의 CAPTIONS 표가 이 그림들을 시각·자리에 맞춰 얹습니다.
+//
+// 💡 왜 이런 방식인가요?
+//    게임 트레일러는 내레이션처럼 문장을 읽어 주지 않고, 장면이 보여 준 것을 "짧은 한마디"로 못 박습니다
+//    (예: 숫자·등식·한 단어). 그래서 문장 자막 대신
+//    ① 캐릭터 머리 위 말풍선(게임 안 대사처럼)  ② 짧고 큰 기능 카드(톡 튀어나왔다 사라짐)를 씁니다.
+//    움직임은 CSS 애니메이션으로 만들고, 브라우저에서 시간을 한 장(1/60초)씩 멈춰 가며 찍습니다.
+//
+// 쓰는 법: NODE_PATH=~/Movies/hyc-reels/tools/node_modules node scripts/trailer/render-captions.cjs
+//   → ~/Movies/hyc-reels/school-story/captions/<id>/0000.png ...
+
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const { chromium } = require("playwright-core");
+
+const FPS = 60;
+/**
+ * 글자 카드 목록. seconds = 화면에 떠 있는 시간(나타나기·사라지기 포함).
+ * ⚠ 길이를 바꾸면 school-story.py의 CAPTIONS 시각도 함께 맞춰 주세요.
+ *   - kind "bubble": 캐릭터 머리 위 말풍선. 그림 한가운데(540, 960)가 말풍선 꼬리 끝이고,
+ *     편집에서 캐릭터 머리를 따라 움직입니다.
+ *   - kind "card": 화면 위쪽(CARD_Y)에 뜨는 기능 카드. kicker = 위의 작은 글씨, big = 큰 글씨.
+ *     lines = 여러 줄을 차례로: 각 줄이 at초에 톡 나타나고, 마지막에 다 같이 사라집니다.
+ */
+const CARDS = [
+  { id: "bubble", kind: "bubble", seconds: 2.35, text: "대덕고 여러분들<br>메리 크리스마스! 💌" },
+  // 한 문장을 장면(박자)에 맞춰 두 번에 나눠 보여 줍니다
+  //  1줄: 편지가 날아가는 방향(왼→오)으로 금빛 별똥별이 지나가며 글자가 써지듯 드러남
+  //  2줄: 흰빛 전환 직후, 트리에 장식이 달리듯 한 글자씩 금빛으로 톡톡 켜진 뒤 흰색으로, 주변에 반짝이
+  { id: "tagline", kind: "tagline", seconds: 3.35, line1: "편지를 보내", line2: "트리를 꾸며봐요", line2At: 1.4 },
+  { id: "open", kind: "card", seconds: 1.9, kicker: "12월 25일에", big: "모인 편지들을<br>함께 확인해봐요" },
+];
+/** 기능 카드 가운데 높이 (화면 위에서부터 비율). 위 13%(250px)는 인스타 계정 이름 자리라 비웁니다 */
+const CARD_Y = 0.21;
+const IN = 0.35; // 나타나는 시간(초)
+const OUT = 0.25; // 사라지는 시간(초)
+
+// 배율: 3이면 1080×1920, SCALE=6이면 4K(2160×3840)로 찍어 captions4k 폴더에 저장합니다
+const SCALE = Number(process.env.SCALE || 3);
+const out = path.join(os.homedir(), `Movies/hyc-reels/school-story/${SCALE === 3 ? "captions" : "captions4k"}`);
+const fontB = fs.readFileSync(path.join(__dirname, "../../app/fonts/NanumSquareRoundB.woff2")).toString("base64");
+
+function findChromium() {
+  const cache = path.join(os.homedir(), "Library/Caches/ms-playwright");
+  const dirs = fs.existsSync(cache) ? fs.readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort() : [];
+  for (const d of dirs.reverse()) {
+    const exe = path.join(cache, d, "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing");
+    if (fs.existsSync(exe)) return exe;
+  }
+  return undefined;
+}
+
+/** 카드 한 장의 HTML. 애니메이션 길이는 카드의 seconds에 맞춥니다 */
+function html(card) {
+  const total = card.seconds;
+  const outAt = total - OUT;
+  // 나타나기: 아래에서 살짝 올라오며 커졌다가(1.06) 제자리로, 흐림 → 또렷. 사라지기: 위로 살짝 + 흐려짐
+  const pct = (s) => `${((s / total) * 100).toFixed(2)}%`;
+  const keyframes = `
+    @keyframes life {
+      0%            { opacity: 0; transform: translateY(16px) scale(0.86); filter: blur(6px); }
+      ${pct(IN * 0.6)} { opacity: 1; transform: translateY(-2px) scale(1.06); filter: blur(0); }
+      ${pct(IN)}    { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+      ${pct(outAt)} { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+      100%          { opacity: 0; transform: translateY(-10px) scale(0.98); filter: blur(4px); }
+    }
+    @keyframes bubble {
+      0%            { opacity: 0; transform: scale(0.4); }
+      ${pct(IN * 0.6)} { opacity: 1; transform: scale(1.1); }
+      ${pct(IN)}    { opacity: 1; transform: scale(1); }
+      ${pct(outAt)} { opacity: 1; transform: scale(1); }
+      100%          { opacity: 0; transform: scale(0.7); }
+    }
+    @keyframes lineIn {
+      0%   { opacity: 0; transform: translateY(14px) scale(0.86); filter: blur(6px); }
+      60%  { opacity: 1; transform: translateY(-2px) scale(1.06); filter: blur(0); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    @keyframes shine { 0% { background-position: 120% 0; } 100% { background-position: -40% 0; } }`;
+  const common = `
+    @font-face { font-family: "NSR"; src: url(data:font/woff2;base64,${fontB}) format("woff2"); font-weight: 700; }
+    html, body { margin: 0; width: 360px; height: 640px; background: transparent; overflow: hidden; }
+    * { font-family: "NSR", "Apple Color Emoji"; font-weight: 700; }`;
+
+  if (card.kind === "bubble") {
+    // 말풍선: 꼬리 끝이 화면 한가운데(180, 320)에 오게 놓습니다. 크기가 꼬리 끝을 기준으로 커졌다 작아집니다
+    return `<!doctype html><html><head><style>${common}${keyframes}
+      .anchor { position: absolute; left: 180px; top: 320px; }
+      .b { position: absolute; bottom: 0; left: 0; transform-origin: 0 100%;
+           animation: bubble ${total}s linear both; }
+      .box { position: absolute; bottom: 9px; left: 0; transform: translateX(-50%); white-space: nowrap;
+             background: #fffaf0; color: #3a2416; font-size: 14px; line-height: 1.35; text-align: center; padding: 7px 13px 6px; border-radius: 14px;
+             box-shadow: 0 3px 10px rgba(10, 15, 40, 0.35), inset 0 -2px 0 rgba(160, 110, 60, 0.18); }
+      .tail { position: absolute; bottom: 1px; left: -6px; width: 12px; height: 12px; background: #fffaf0;
+              transform: rotate(45deg); border-radius: 2px; }
+    </style></head><body><div class="anchor"><div class="b"><div class="tail"></div><div class="box">${card.text}</div></div></div></body></html>`;
+  }
+
+  if (card.kind === "tagline") {
+    const REVEAL = 0.7; // 1줄이 드러나는 시간
+    const STEP = 0.06; // 2줄 글자 사이 간격
+    const chars = [...card.line2].map((ch, k) =>
+      ch === " " ? "<span>&nbsp;</span>"
+        : `<span class="ch" style="animation-delay: ${(card.line2At + k * STEP).toFixed(3)}s">${ch}</span>`).join("");
+    // 반짝이: 2줄 주변 (가로 %, 세로 px, 크기 px, 나타나는 시각)
+    const sparkles = [[-4, -6, 11, 0.25], [103, 2, 9, 0.45], [18, 26, 7, 0.7], [84, 30, 10, 0.9], [50, -14, 8, 1.15], [-2, 24, 7, 1.3]]
+      .map(([x, y, size, d]) => `<span class="sp" style="left:${x}%; top:${y}px; font-size:${size}px;
+         animation-delay:${(card.line2At + d).toFixed(2)}s">✦</span>`).join("");
+    const textStyle = `font-size: 27px; color: #fffaf0; white-space: nowrap; line-height: 1.2;
+       text-shadow: 0 0 12px rgba(11, 16, 48, 0.9), 0 0 26px rgba(11, 16, 48, 0.6), 0 2px 3px rgba(10, 15, 40, 0.85);`;
+    return `<!doctype html><html><head><style>${common}
+      .card { position: absolute; left: 0; right: 0; top: ${CARD_Y * 640}px; margin-top: -30px;
+              display: flex; flex-direction: column; align-items: center; animation: out ${total}s linear both; }
+      @keyframes out { 0%, ${pct(outAt)} { opacity: 1; transform: none; filter: blur(0); }
+                       100% { opacity: 0; transform: translateY(-12px); filter: blur(5px); } }
+      .line { position: relative; ${textStyle} margin: 3px 0; }
+
+      /* 1줄: 왼쪽부터 글자가 드러남(마스크) + 그 끝을 금빛 별똥별이 이끎 */
+      .l1 { -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 44%, transparent 56%, transparent 100%);
+            -webkit-mask-size: 260% 100%; animation: reveal ${REVEAL}s cubic-bezier(.3,.7,.4,1) both; }
+      @keyframes reveal { from { -webkit-mask-position: 100% 0; } to { -webkit-mask-position: 0% 0; } }
+      .comet { position: absolute; top: 50%; width: 0; height: 0; animation: fly ${REVEAL + 0.15}s cubic-bezier(.3,.7,.4,1) both; }
+      .comet::before { content: ""; position: absolute; right: 0; top: -2px; width: 70px; height: 4px; border-radius: 2px;
+                       background: linear-gradient(90deg, transparent, rgba(255, 220, 150, 0.9)); filter: blur(1.5px); }
+      .comet::after { content: "✦"; position: absolute; left: -8px; top: -11px; font-size: 18px; color: #fff3cf;
+                      text-shadow: 0 0 8px #ffd27a, 0 0 18px #ffb347; }
+      @keyframes fly { 0% { left: -6%; opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { left: 106%; opacity: 0; } }
+      /* 다 드러난 뒤 금빛이 한 번 스치고 지나감 */
+      .l1 .glint { position: absolute; inset: 0; color: transparent;
+                   background: linear-gradient(100deg, transparent 35%, rgba(255, 225, 160, 0.95) 50%, transparent 65%);
+                   background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
+                   animation: glint 0.8s ease-in-out ${REVEAL}s both; text-shadow: none; }
+      @keyframes glint { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+      /* 2줄: 글자마다 금빛으로 톡 튀어나왔다가 흰색으로 (장식에 불이 켜지듯) */
+      .ch { display: inline-block; animation: pop 0.5s cubic-bezier(.2,.9,.3,1.3) both; }
+      @keyframes pop {
+        0%   { opacity: 0; transform: translateY(10px) scale(0.2); color: #ffd27a; }
+        45%  { opacity: 1; transform: translateY(-3px) scale(1.25); color: #ffe7a8;
+               text-shadow: 0 0 10px #ffc861, 0 0 22px rgba(255, 190, 80, 0.8), 0 2px 3px rgba(10, 15, 40, 0.85); }
+        100% { opacity: 1; transform: none; color: #fffaf0; }
+      }
+      .sp { position: absolute; color: #fff1c4; text-shadow: 0 0 6px #ffc861; animation: tw 0.7s ease-out both; opacity: 0; }
+      @keyframes tw { 0% { opacity: 0; transform: scale(0) rotate(0deg); } 40% { opacity: 1; transform: scale(1.3) rotate(45deg); }
+                      100% { opacity: 0; transform: scale(0.2) rotate(90deg); } }
+    </style></head><body><div class="card">
+      <div class="line"><div class="l1">${card.line1}<span class="glint">${card.line1}</span></div><span class="comet"></span></div>
+      <div class="line">${chars}${sparkles}</div>
+    </div></body></html>`;
+  }
+
+  // 기능 카드: 작은 금빛 글씨(kicker) + 큰 흰 글씨(big). gold면 큰 글씨가 금빛으로 반짝 지나갑니다
+  const bigStyle = card.gold
+    ? `font-size: 52px; letter-spacing: 0.01em;
+       background: linear-gradient(100deg, #f0c86e 0%, #f0c86e 40%, #fff6d8 50%, #f0c86e 60%, #f0c86e 100%);
+       background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+       animation: shine ${total}s ease-out both; filter: drop-shadow(0 0 10px rgba(255, 200, 100, 0.55)) drop-shadow(0 2px 2px rgba(10, 15, 40, 0.7));`
+    : `font-size: 27px; color: #fffaf0;
+       text-shadow: 0 0 12px rgba(11, 16, 48, 0.9), 0 0 26px rgba(11, 16, 48, 0.6), 0 0 18px rgba(255, 214, 140, 0.3), 0 2px 3px rgba(10, 15, 40, 0.85);`;
+  return `<!doctype html><html><head><style>${common}${keyframes}
+    .card { position: absolute; left: 0; right: 0; top: ${CARD_Y * 640}px; display: flex; flex-direction: column;
+            align-items: center; transform-origin: 50% 50%; margin-top: -24px; animation: life ${total}s linear both; }
+    .kicker { font-size: 13px; letter-spacing: 0.18em; color: #f0d9a4; margin-bottom: 6px;
+              text-shadow: 0 0 10px rgba(11, 16, 48, 0.95), 0 1px 2px rgba(10, 15, 40, 0.9); }
+    .kicker::before, .kicker::after { content: "✦"; font-size: 9px; margin: 0 8px; vertical-align: 2px; }
+    .big { white-space: nowrap; line-height: 1.2; text-align: center; ${bigStyle} }
+    .line { margin: 2px 0; }
+    ${card.lines ? `.card { animation: life ${total}s linear both; animation-name: lifeOut; }
+      @keyframes lifeOut { 0%, ${pct(outAt)} { opacity: 1; transform: none; filter: blur(0); }
+                           100% { opacity: 0; transform: translateY(-10px) scale(0.98); filter: blur(4px); } }` : ""}
+  </style></head><body><div class="card">
+    ${card.kicker ? `<div class="kicker">${card.kicker}</div>` : ""}
+    ${card.lines
+      ? card.lines.map((l) => `<div class="big line" style="animation: lineIn ${IN}s linear ${l.at}s both">${l.text}</div>`).join("")
+      : `<div class="big">${card.big}</div>`}
+  </div></body></html>`;
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChromium() });
+  const tab = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: SCALE });
+  for (const card of CARDS) {
+    const dir = path.join(out, card.id);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    await tab.setContent(html(card));
+    await tab.evaluate(() => document.fonts.ready);
+    // 너무 넓으면 경고 (화면 가로 88% 안)
+    const width = await tab.evaluate(() => {
+      const els = [...document.querySelectorAll(".big, .box, .line")];
+      return Math.max(...els.map((el) => el.getBoundingClientRect().width));
+    });
+    if (width > 360 * 0.88) console.warn(`⚠ ${card.id}가 너무 넓어요 (${Math.round(width)}px / 360)`);
+    const frames = Math.round(card.seconds * FPS);
+    for (let i = 0; i < frames; i++) {
+      // 모든 애니메이션을 i번째 장의 시각에 멈춰 놓고 찍습니다
+      await tab.evaluate((ms) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = ms; }), (i / FPS) * 1000);
+      await tab.screenshot({ path: path.join(dir, `${String(i).padStart(4, "0")}.png`), omitBackground: true });
+    }
+    console.log(`글자: ${card.id} (${frames}장)`, card.text?.replace("<br>", " / ") || (card.line1 ? `${card.line1} / ${card.line2}` : `${card.kicker} ${card.big}`));
+  }
+  await browser.close();
+})();

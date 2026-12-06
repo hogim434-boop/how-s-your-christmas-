@@ -21,6 +21,7 @@
 //   --resume          이미 다 찍힌 클립은 건너뜀 (중간에 멈췄다가 이어 찍을 때)
 //   --hq              고화질: 화면을 2배 크기로 그린 뒤 줄여서 저장 (앱이 3D를 최대 2배 해상도로만 그려서,
 //                     보통 방식은 실제로 작게 그린 것을 늘린 화면이 됩니다. 이 옵션은 4K로 그려 1080p로 줄입니다)
+//   --4k              진짜 4K: --hq처럼 크게 그리되 줄이지 않고 그대로 저장 (세로면 2160×3840)
 //   --ratio 2:3       원하는 비율로 찍기 (세로형이면 가로 1080, 가로형이면 세로 1080 기준. 파일 이름 끝에 _2x3처럼 붙음)
 //   --square          정사각형(1:1, 1080×1080)으로 찍기 (X 광고 1:1 조합용. 파일 이름 끝에 _1x1이 붙음)
 //   --landscape       가로 화면(16:9, 1920×1080)으로 찍기 (X 광고용. 파일 이름 끝에 _16x9가 붙음)
@@ -66,7 +67,8 @@ const ratioViewport = ratio.length === 2 && ratio[0] > 0 && ratio[1] > 0
 const VIEWPORT = ratioViewport ?? (square ? { width: 360, height: 360 } : landscape ? { width: 640, height: 360 } : { width: 360, height: 640 });
 const SCALE = preview ? 1.5 : 3;
 // --hq: 화면 크기를 3배로 키우고 배율 2로 그려(가로면 3840×2160) 영상에 넣을 때 1920×1080으로 줄입니다
-const hq = has("hq") && !preview;
+const k4 = has("4k") && !preview;
+const hq = (has("hq") || k4) && !preview;
 const OUT_SIZE = { width: VIEWPORT.width * SCALE, height: VIEWPORT.height * SCALE };
 
 // Playwright 1.64가 기대하는 브라우저 대신, 이 컴퓨터에 이미 받아 둔 Chromium을 씁니다
@@ -82,6 +84,17 @@ function findChromium() {
 
 const LANG_TAG = { ko: "KR", ja: "JP" };
 
+/**
+ * 클립을 찍을 페이지 주소. 대부분은 연습용 마을이고,
+ * G로 시작하는 클립(G1 등)은 마을 밖 편지 쓰기 연습 페이지(/to/demo, 데이터베이스를 쓰지 않음)입니다.
+ * (받는 사람 지은, 지금 집 Lv.2 → 보낸 뒤 Lv.3)
+ */
+function pagePath(id, lang) {
+  const shot = `shoot=${encodeURIComponent(id)}&lang=${lang}`;
+  if (/^G\d/.test(id)) return `/to/demo?${shot}&lv=2&after=3`;
+  return `/village/demo?${shot}${seed ? `&ghostseed=${seed}` : ""}`;
+}
+
 async function openClip(browser, id, lang) {
   const context = hq
     ? await browser.newContext({ viewport: { width: VIEWPORT.width * 3, height: VIEWPORT.height * 3 }, deviceScaleFactor: 2, reducedMotion: "no-preference" })
@@ -95,7 +108,7 @@ async function openClip(browser, id, lang) {
   page.on("console", (m) => {
     if (process.env.SHOOT_DEBUG || m.type() === "error" || m.text().includes("[shoot]")) console.log(`  [console] ${m.text().slice(0, 200)}`);
   });
-  await page.goto(`${base}/village/demo?shoot=${encodeURIComponent(id)}&lang=${lang}${seed ? `&ghostseed=${seed}` : ""}`, { waitUntil: "load" });
+  await page.goto(`${base}${pagePath(id, lang)}`, { waitUntil: "load" });
   // 개발 서버의 "N" 표시 등 Next.js 개발 도구를 숨깁니다
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await page.waitForFunction(() => window.__shoot && (window.__shoot.ready || window.__shoot.error), null, { timeout: 120000 });
@@ -113,8 +126,9 @@ function startEncoder(file) {
     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
     "-map", "0:v", "-map", "1:a", "-shortest",
     // 고화질: 크게 그린 장면을 부드럽게 줄입니다
-    ...(hq ? ["-vf", `scale=${OUT_SIZE.width}:${OUT_SIZE.height}:flags=lanczos`] : []),
-    "-c:v", "libx264", "-preset", preview ? "veryfast" : "slow", "-crf", preview ? "22" : hq ? "12" : "16",
+    // (--4k면 줄이지 않고 그린 크기 그대로)
+    ...(hq && !k4 ? ["-vf", `scale=${OUT_SIZE.width}:${OUT_SIZE.height}:flags=lanczos`] : []),
+    "-c:v", "libx264", "-preset", preview ? "veryfast" : "slow", "-crf", preview ? "22" : k4 ? "14" : hq ? "12" : "16",
     "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     "-c:a", "aac", "-b:a", "128k",
@@ -157,6 +171,21 @@ async function shoot(browser, id, lang) {
   ff.stdin.end();
   await done;
   fs.renameSync(partial, file);
+  // 화면이 따로 저장해 달라고 남긴 파일 (예: S1의 스토리 이미지 → S2_story_image.png). 가공 없이 원본 그대로 씁니다
+  const extra = await page.evaluate(async () => {
+    const x = window.__shootExtra;
+    if (!x) return null;
+    const bytes = new Uint8Array(await x.blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { label: x.label, type: x.blob.type, b64: btoa(bin) };
+  });
+  if (extra) {
+    const ext = extra.type === "image/jpeg" ? "jpg" : extra.type === "image/webp" ? "webp" : "png";
+    const extraFile = path.join(out, `${extra.label}.${ext}`);
+    fs.writeFileSync(extraFile, Buffer.from(extra.b64, "base64"));
+    console.log(`\n  + ${path.basename(extraFile)} 저장`);
+  }
   await context.close();
   console.log(`\r  ✓ ${path.basename(file)} (${frames}장, ${((Date.now() - started) / 1000).toFixed(0)}초 걸림)`);
   return file;
