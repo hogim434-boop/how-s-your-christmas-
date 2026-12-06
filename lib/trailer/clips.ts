@@ -42,6 +42,9 @@ export const SHOOT_NAMES: Record<ShootLang, readonly string[]> = {
   ko: ["유나", "민준", "서연", "지우", "도윤", "하은"],
   ja: ["ゆうき", "はると", "ひなた", "りん", "あおい", "さくら"],
 };
+/** 촬영 모드의 초대 창에 보이는 링크: 운영 주소 + 진짜처럼 생긴 가짜 초대 코드 (헷갈리는 글자를 뺀 12자, 데이터베이스 규칙과 같은 모양) */
+export const SHOOT_INVITE_ORIGIN = "https://www.howsyourchristmas.com";
+export const SHOOT_INVITE_CODE = "x7k2m9qp4hwt";
 /** 걸어 다니는 다른 주민(가짜 주민)의 이름 */
 export const SHOOT_GHOST_NAMES: Record<ShootLang, readonly string[]> = {
   ko: ["민준", "서연", "지우", "도윤"],
@@ -85,6 +88,12 @@ export interface ShootApi {
   showHouseRevisit(): void;
   /** ghostSpots의 i번째 주민이 내 인사(👋 안녕)를 받아 하이파이브합니다 (홍보 샷 F2~F4) */
   acceptGreet(index: number): void;
+  /** 마을에 보이는 집(주민) 수를 n으로 바꿉니다. 늘어난 집은 톡 솟아오르듯 나타납니다 (사용법 영상 1편 HT1c) */
+  setResidents(n: number): void;
+  /** 초대 창을 엽니다 (정원 창을 건너뜀). 링크는 운영 주소로 보입니다 (HT1b) */
+  openInvite(): void;
+  /** 화면 읽기 이름이나 글자가 text인 버튼 자리에 손가락 동그라미만 그립니다 (누르지 않음. LINE처럼 누르면 다른 곳으로 가는 버튼용) */
+  ringText(text: string): void;
 }
 
 export type ShootEvent = { t: number; run: (api: ShootApi) => void };
@@ -132,8 +141,12 @@ export type Clip = {
   ghostSpots?: { from: Point; to: Point }[];
   /** true면 hud 클립에서도 화면 아래 줄(트리 보기 버튼·안내 문구·메뉴 버튼)은 빼고 보여 줍니다 */
   hideBottomBar?: boolean;
+  /** true면 hud 클립에서도 위쪽 막대(마을 이름·D-n·진행률)는 빼고 보여 줍니다. 그 자리에 영상 글자를 얹을 때 */
+  hideTopBar?: boolean;
   /** 가짜 주민의 옷·머리 중 바꿀 칸만 (번호 순서). 나머지는 평소처럼 주민마다 정해진 무작위 모습 */
   ghostPartsPatch?: readonly Partial<CharacterParts>[];
+  /** 처음에 보일 집(주민) 수 (1~6). 없으면 6. 내 집은 늘 0번이라 1이면 내 집만 있는 마을 */
+  residents?: number;
   /** 촬영 시작 전에 해 둘 일 (창 열어 두기 등). 끝난 뒤 화면이 자리 잡을 때까지 기다렸다가 찍기 시작합니다 */
   prepare?: (api: ShootApi) => void;
   events: ShootEvent[];
@@ -937,6 +950,81 @@ const SCHOOL_STORY_CLIPS: Clip[] = [
   },
 ];
 
+// ───────── 사용법 영상 1편 「村を作って友達を招待」 (HT1a~HT1c, 12.6 추가) ─────────
+// 구성: docs/marketing/howto-series.md. 학생회 스토리 트레일러처럼 곡선 카메라·디졸브로 잇되,
+// 실제 앱 화면(꾸미기 창·초대 창)을 보여 줍니다. 마을 만들기 화면(K1)은 /dev/create-demo에서 찍습니다 (components/guest/GuestShootDirector.tsx)
+// 💡 막 만든 마을이라 트리 장식은 0단계(아직 편지 없음), 처음에는 내 집 한 채뿐입니다
+
+/** 사용법 1편의 내 캐릭터가 서 있는 자리 (트리 앞 광장) */
+const HT_STAND: Point = { x: 0, z: 9.2 };
+/** 사용법 1편 위쪽 막대의 마을 이름: 만들면 자동으로 붙는 이름(「○○さんの村」)과 같은 모양. 0번 주민(나) 이름 */
+const HT_VILLAGE = "ゆうきさんの村";
+
+const HOWTO1_CLIPS: Clip[] = [
+  {
+    // 꾸미기 창: 상의를 니트 → 패딩 → 산타 옷으로 차례로 누름 (만들자마자 꾸미기 창이 열리는 실제 흐름)
+    // 산타 옷 칸은 목록의 화면 밖이라, 2.3초에 옆으로 넘긴 뒤 2.85초에 누릅니다 (tapShape가 알아서 넘김)
+    id: "HT1a",
+    name: "꾸미기",
+    duration: 4.4,
+    level: 0,
+    sky: "night",
+    parts: { ...OUTFIT.basic, top: "cardigan" },
+    start: () => HT_STAND,
+    residents: 1,
+    hud: true,
+    hideTopBar: true,
+    villageName: HT_VILLAGE,
+    prepare: (api) => api.openCustomize(),
+    events: [
+      { t: 0.6, run: (api) => api.tapShape("sweater") },
+      { t: 1.4, run: (api) => api.tapShape("puffer") },
+      { t: 2.3, run: (api) => api.tapShape("santa") },
+    ],
+    camera: (ctx) => chase(ctx),
+  },
+  {
+    // 초대 창: 링크와 LINE 버튼 → LINE 버튼 자리에 손가락 동그라미 (누르면 LINE으로 넘어가서, 동그라미만)
+    id: "HT1b",
+    name: "초대",
+    duration: 3.2,
+    level: 0,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: () => HT_STAND,
+    residents: 1,
+    hud: true,
+    hideTopBar: true,
+    villageName: HT_VILLAGE,
+    prepare: (api) => api.openInvite(),
+    events: [{ t: 1.1, run: (api) => api.ringText(api.t.inviteShareLine) }],
+    camera: () => ({ pos: around(deg(4), 23.5, 9), look: [0, 6.0, 3.0], fov: 46 }),
+  },
+  {
+    // 친구 집이 하나씩 톡톡 생김 (이름표와 함께) → 천천히 뒤로 빠지며 마을 전경. 뒤 3초는 로고가 얹히는 자리
+    id: "HT1c",
+    name: "친구집",
+    duration: 7.0,
+    level: 0,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: () => HT_STAND,
+    residents: 1,
+    events: [2, 3, 4, 5, 6].map((n, i) => ({ t: 0.7 + i * 0.55, run: (api: ShootApi) => api.setResidents(n) })),
+    // 집이 좌우 ±14칸까지 퍼져 있어서, 세로 화면에 6채가 다 들어오도록 높은 곳에서 내려다봅니다. 아주 천천히 돌며 물러남
+    // 바라보는 점을 왼쪽(-x)으로 조금 옮겨, 내 집(왼쪽 뒤) 이름표가 화면 왼쪽에서 잘리지 않게 합니다
+    camera: ({ t }) =>
+      curvePose(
+        [
+          { pos: around(deg(-4), 41, 43), look: [-1.4, -1, -1.5], fov: 57 },
+          { pos: around(deg(0), 44, 45.5), look: [-1.4, -1, -2.0], fov: 57 },
+          { pos: around(deg(4), 47, 48), look: [-1.4, -1, -2.5], fov: 57 },
+        ],
+        glide(t, 0, 7.0, 0.3),
+      ),
+  },
+];
+
 const LETTER_TEXT: Record<ShootLang, string> = { ko: "올해 고마웠어", ja: "今年もありがとう" };
 /** 편지 쓰기 창의 "보내기" 버튼 */
 const SEND_BUTTON = '[role="dialog"] button[type="submit"]';
@@ -1188,6 +1276,7 @@ export const CLIPS: readonly Clip[] = [
   ...PHOTO_CLIPS,
   ...PROMO_CLIPS,
   ...SCHOOL_STORY_CLIPS,
+  ...HOWTO1_CLIPS,
 ];
 
 export function findClip(id: string | undefined): Clip | undefined {

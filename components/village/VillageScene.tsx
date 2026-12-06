@@ -39,6 +39,7 @@ import { GuestHouseDecor } from "./GuestHouseDecor";
 import { deckBaseY, deckSurfaceAt } from "@/lib/guest/houseLooks";
 import type { GuestLevels } from "@/lib/guest/levels";
 import { SkyEffects } from "./SkyEffects";
+import { PopIn } from "./trailer/PopIn";
 import type { DummyResident } from "@/lib/dummy/village";
 import type { CharacterParts } from "@/types/domain";
 import { hasDecor } from "@/lib/decor/decorTable";
@@ -233,12 +234,24 @@ function VillageScene({
           const slot = slots[i];
           return (
             <group key={resident.id}>
-              <House
-                position={[slot.x, 0, slot.z]}
-                rotation={slot.rotation}
-                wallColor={VILLAGE_COLORS.walls[i % VILLAGE_COLORS.walls.length]}
-                guestLevel={drawnLevels[i]}
-              />
+              {trailer ? (
+                // 촬영 모드: 촬영 중에 새로 생긴 집은 톡 솟아오르듯 나타납니다 (사용법 영상 1편)
+                <PopIn position={[slot.x, 0, slot.z]}>
+                  <House
+                    position={[0, 0, 0]}
+                    rotation={slot.rotation}
+                    wallColor={VILLAGE_COLORS.walls[i % VILLAGE_COLORS.walls.length]}
+                    guestLevel={drawnLevels[i]}
+                  />
+                </PopIn>
+              ) : (
+                <House
+                  position={[slot.x, 0, slot.z]}
+                  rotation={slot.rotation}
+                  wallColor={VILLAGE_COLORS.walls[i % VILLAGE_COLORS.walls.length]}
+                  guestLevel={drawnLevels[i]}
+                />
+              )}
             </group>
           );
         })}

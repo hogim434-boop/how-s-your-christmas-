@@ -115,7 +115,7 @@ import { ORNAMENT_LEVELS, sameDesigns, treeOrnaments as buildTreeOrnaments, type
 import { OrnamentEditSheet } from "./hud/OrnamentEditSheet";
 import { SKY_THEMES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
 // 개발용 홍보 영상 촬영 모드 (?shoot=, docs/marketing/intro-reel-prompt.md)
-import { findClip, SHOOT_GHOST_NAMES, SHOOT_NAMES, SHOOT_RESIDENTS } from "@/lib/trailer/clips";
+import { findClip, SHOOT_GHOST_NAMES, SHOOT_INVITE_CODE, SHOOT_INVITE_ORIGIN, SHOOT_NAMES, SHOOT_RESIDENTS } from "@/lib/trailer/clips";
 import { shootState, shootTime } from "@/lib/trailer/shootState";
 import { TrailerCamera } from "./trailer/TrailerCamera";
 import { FlyingLetter } from "./trailer/FlyingLetter";
@@ -235,7 +235,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, [id, options.n, options.level, options.couple, options.guest, options.cap, clip, shootLang]);
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
   // 두 쪽의 모양이 같아서(lib/village/data.ts) 아래 코드는 어느 쪽인지 신경 쓰지 않아도 됩니다
-  const village: VillageData = realVillage ?? dummyVillage;
+  // 촬영 모드: 보이는 집(주민) 수. 사용법 영상 1편(HT1c)에서 친구 집이 하나씩 생기는 연출에 씁니다 (내 집은 늘 0번)
+  const [shootResidents, setShootResidents] = useState(() => clip?.residents ?? SHOOT_RESIDENTS);
+  const shownDummy = useMemo(
+    () => (clip && shootResidents < dummyVillage.residents.length ? { ...dummyVillage, residents: dummyVillage.residents.slice(0, shootResidents) } : dummyVillage),
+    [clip, shootResidents, dummyVillage],
+  );
+  const village: VillageData = realVillage ?? shownDummy;
 
   // 장식 단계와 트리 보기: 화면 안에서 바뀌는 값(state)이고, props로 주면 그 값이 우선합니다
   const [devLevel, setDevLevel] = useState(village.level);
@@ -381,7 +387,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
   // 초대 링크: 이 마을의 초대 코드로 주소를 만듭니다 (초대 창이 열려 있을 때만. 서버에서 그릴 때는 window가 없기 때문)
   // 지금 화면 언어를 링크에 담습니다 → 미리보기와 받는 사람의 첫 화면이 같은 언어로 나옵니다
-  const inviteLink = overlay?.kind === "invite" ? inviteUrl(window.location.origin, village.inviteCode, locale) : "";
+  // 촬영 모드에서는 운영 주소와 진짜처럼 생긴 코드로 보여 줍니다 (localhost·"demo"가 영상에 나오지 않게)
+  const inviteLink =
+    overlay?.kind === "invite"
+      ? clip
+        ? inviteUrl(SHOOT_INVITE_ORIGIN, SHOOT_INVITE_CODE, locale)
+        : inviteUrl(window.location.origin, village.inviteCode, locale)
+      : "";
 
   // 이름표: 내 집은 "내 집"이라고, 나머지는 주민 이름을 집 위(높이 6, 2층집은 더 위)에 띄웁니다. 마을 밖 편지 5단계 집은 금색 이름표
   // (useMemo·useCallback: 값이 같으면 같은 것을 다시 써서, 3D 장면이 "바뀐 게 없다"고 알아채게 합니다)
@@ -1415,6 +1427,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
               const spot = clip.ghostSpots?.[i];
               if (spot) greetStore.receiveAccept(ghostId(i), MY_EMOTE_ID, spot.to);
             },
+            setResidents: (n) => setShootResidents(Math.max(1, Math.min(SHOOT_RESIDENTS, Math.round(n)))),
+            // 정원 창을 건너뛰고 초대 창을 바로 엽니다
+            openInvite: () => setOverlay({ kind: "invite" }),
           }
         : null,
     [clip, walkStore, village.residents, handleMailboxSelect, slots, myGuestLevel, greetStore],
@@ -1518,7 +1533,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
       {showHud && (
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between">
         <div className="flex flex-col gap-2">
-          <TopBar
+          {/* 촬영 모드의 hideTopBar 클립(사용법 영상 1편)은 위쪽 막대를 빼서, 그 자리에 영상 글자를 얹습니다 */}
+          {!clip?.hideTopBar && <TopBar
             villageName={villageName}
             ddayText={
               phase === "before" ? countText(t.ddayLabel, dday.days) : phase === "christmas" ? t.merryChristmas : ""
@@ -1530,7 +1546,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
             stampLabel={t.gaugeStampCount.replace("{n}", String(decorLevel))}
             onOpenGauge={toggleGauge}
             night={SKY_THEMES[sky].lightText}
-          />
+          />}
           {/* ?dev면 단계 슬라이더 (초대 카드는 없앴습니다 → 초대는 메뉴에서, 아래 메뉴 버튼 위의 말풍선이 알려 줍니다) */}
           <div className="flex flex-col gap-2 px-4">
             {options.dev && (

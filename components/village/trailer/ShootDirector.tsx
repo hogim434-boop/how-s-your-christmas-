@@ -17,7 +17,20 @@ import { resetShootState, shootState, shootTime } from "@/lib/trailer/shootState
 /** VillageView가 넘겨 주는 "화면 상태를 바꾸는" 일들 */
 export type ShootActions = Pick<
   ShootApi,
-  "setLevel" | "setSky" | "walkTo" | "walkToMailbox" | "openWrite" | "openCustomize" | "flyLetter" | "dropLetter" | "markSent" | "raiseHouse" | "showHouseRevisit" | "acceptGreet"
+  | "setLevel"
+  | "setSky"
+  | "walkTo"
+  | "walkToMailbox"
+  | "openWrite"
+  | "openCustomize"
+  | "flyLetter"
+  | "dropLetter"
+  | "markSent"
+  | "raiseHouse"
+  | "showHouseRevisit"
+  | "acceptGreet"
+  | "setResidents"
+  | "openInvite"
 >;
 
 interface ShootDirectorProps {
@@ -110,6 +123,9 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
     let cancelled = false;
     let raf = 0;
     const typing: { text: string; from: number; seconds: number }[] = [];
+    // 옆으로 넘기기(가로 스크롤)와, 넘긴 뒤에 누를 버튼 (꾸미기 창에서 화면 밖에 있는 옷 칸을 누를 때)
+    const scrolling: { box: HTMLElement; from: number; to: number; at: number; seconds: number }[] = [];
+    const laterTaps: { el: HTMLElement; at: number }[] = [];
     const fired = new Set<number>();
     let ringId = 0;
 
@@ -121,14 +137,18 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       setter?.call(el, value);
       el.dispatchEvent(new Event("input", { bubbles: true }));
     };
-    const tapElement = (el: HTMLElement | null) => {
+    // 버튼 가운데에 손가락 동그라미를 그립니다. 찾았으면 true
+    const ringAt = (el: HTMLElement | null) => {
       if (!el) {
         console.warn("[shoot] 누를 버튼을 찾지 못했어요");
-        return;
+        return false;
       }
       const r = el.getBoundingClientRect();
       setRings((prev) => [...prev, { id: ++ringId, x: r.left + r.width / 2, y: r.top + r.height / 2, at: shootTime() }]);
-      el.click();
+      return true;
+    };
+    const tapElement = (el: HTMLElement | null) => {
+      if (ringAt(el)) el?.click();
     };
 
     const messages = getMessages(lang);
@@ -151,6 +171,9 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       raiseHouse: (v) => actionsRef.current.raiseHouse(v),
       showHouseRevisit: () => actionsRef.current.showHouseRevisit(),
       acceptGreet: (i) => actionsRef.current.acceptGreet(i),
+      setResidents: (n) => actionsRef.current.setResidents(n),
+      openInvite: () => actionsRef.current.openInvite(),
+      ringText: (text) => void ringAt(findByText(text)),
       tapText: (text) => tapElement(findByText(text)),
       type: (text, seconds) => {
         if (seconds <= 0) {
@@ -162,7 +185,22 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       tap: (selector) => tapElement(document.querySelector<HTMLElement>(selector)),
       tapShape: (shape) => {
         const names = messages.shapeNames as Record<string, string>;
-        tapElement(document.querySelector<HTMLElement>(`[role="dialog"] [role="radio"][aria-label="${names[shape]}"]`));
+        const el = document.querySelector<HTMLElement>(`[role="dialog"] [role="radio"][aria-label="${names[shape]}"]`);
+        // 옷 칸이 가로 목록의 화면 밖에 있으면, 손가락으로 넘기듯 0.45초 동안 부드럽게 넘긴 뒤에 누릅니다
+        const box = el?.parentElement;
+        if (el && box && box.scrollWidth > box.clientWidth) {
+          const max = box.scrollWidth - box.clientWidth;
+          const to = Math.max(0, Math.min(max, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2));
+          if (Math.abs(to - box.scrollLeft) > 4) {
+            // 칸에 딱 붙는 기능(scroll-snap)이 넘기는 도중에 끼어들지 않게 끕니다 (촬영 화면에서만)
+            box.style.scrollSnapType = "none";
+            const t = shootTime();
+            scrolling.push({ box, from: box.scrollLeft, to, at: t, seconds: 0.45 });
+            laterTaps.push({ el, at: t + 0.55 });
+            return;
+          }
+        }
+        tapElement(el);
       },
     };
 
@@ -182,6 +220,16 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
         setTextarea(chars.slice(0, Math.round(k * chars.length)).join(""));
       }
       for (let i = typing.length - 1; i >= 0; i--) if (t - typing[i].from >= typing[i].seconds) typing.splice(i, 1);
+      // 가로로 넘기기: 천천히 출발해 천천히 멈춤 (사인 곡선)
+      for (let i = scrolling.length - 1; i >= 0; i--) {
+        const job = scrolling[i];
+        const k = Math.min(1, (t - job.at) / job.seconds);
+        job.box.scrollLeft = job.from + (job.to - job.from) * (0.5 - 0.5 * Math.cos(Math.PI * k));
+        if (k >= 1) scrolling.splice(i, 1);
+      }
+      for (let i = laterTaps.length - 1; i >= 0; i--) {
+        if (laterTaps[i].at <= t) tapElement(laterTaps.splice(i, 1)[0].el);
+      }
       // 탭 표시가 떠 있는 동안에는 매 장면 다시 그려 동그라미가 퍼지게 합니다
       setRings((prev) => (prev.length ? prev.filter((r) => t - r.at <= RING_SECONDS) : prev));
       raf = requestAnimationFrame(tick);
