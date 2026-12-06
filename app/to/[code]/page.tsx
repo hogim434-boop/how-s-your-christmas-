@@ -9,14 +9,37 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { GuestLetterForm, GuestNotice } from "@/components/guest/GuestLetterForm";
+import { GuestShootDirector } from "@/components/guest/GuestShootDirector";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { guestShareMetadata, localeFromQuery } from "@/i18n/shareMetadata";
 import { findStoryTarget } from "@/lib/guest/target";
+import { clampGuestLevel } from "@/lib/guest/levels";
+import { DEMO_VILLAGE_ID, devToolsEnabled } from "@/lib/auth/next";
 import { VILLAGE_COLORS } from "@/lib/village/theme";
+
+/** 주소 값 하나를 글자로 (여러 개면 첫 번째) */
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function GuestContent({ params, searchParams }: PageProps<"/to/[code]">) {
   const code = (await params).code;
   const query = await searchParams;
+
+  // 개발용 연습 페이지 /to/demo (개발 도구가 켜진 서버에서만). 데이터베이스를 읽거나 쓰지 않고, 보내기도 가짜로 끝납니다.
+  // 홍보 영상 촬영(?shoot=G1)과 화면 확인용. 예: /to/demo?lang=ko&name=지은&lv=2&after=3
+  //  - name: 받는 사람 이름 / lv: 지금 집 단계 / after: 보낸 뒤 집 단계 (없으면 lv 그대로)
+  if (code === DEMO_VILLAGE_ID && devToolsEnabled()) {
+    const level = clampGuestLevel(Number(one(query.lv) ?? 2));
+    const after = clampGuestLevel(Number(one(query.after) ?? level));
+    const shoot = one(query.shoot);
+    return (
+      <LocaleProvider linkLocale={localeFromQuery(query.lang)} linkFirst>
+        {/* 촬영 감독은 폼 바깥에 둡니다 (폼은 단계마다 다른 화면을 그려서, 안에 두면 단계가 바뀔 때 감독이 처음부터 다시 시작됨) */}
+        {shoot && <GuestShootDirector clipId={shoot} />}
+        <GuestLetterForm code={code} recipientName={one(query.name) || "지은"} level={level} demo={{ after }} />
+      </LocaleProvider>
+    );
+  }
+
   const target = await findStoryTarget(code);
 
   return (

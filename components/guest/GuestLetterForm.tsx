@@ -24,6 +24,8 @@ interface GuestLetterFormProps {
   recipientName: string;
   /** 지금 받는 사람 집 단계 (0~5) */
   level: number;
+  /** 개발용 연습 페이지(/to/demo)면 값이 있습니다: 기록을 남기지 않고, 보내기는 가짜로 끝나며 집이 after 단계가 됩니다 */
+  demo?: { after: number };
 }
 
 /** 보낸 사람 이름을 기억해 두는 브라우저 저장 칸 이름 */
@@ -35,7 +37,7 @@ export const GUEST_CARD =
 
 type Step = "name" | "write" | "sending" | "sent";
 
-export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormProps) {
+export function GuestLetterForm({ code, recipientName, level, demo }: GuestLetterFormProps) {
   const t = useMessages();
   const [step, setStep] = useState<Step>("name");
   const [name, setName] = useState("");
@@ -53,9 +55,10 @@ export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormP
   const [error, setError] = useState<GuestLetterError | null>(null);
   const [newLevel, setNewLevel] = useState(level);
   // 페이지가 열렸다는 기록을 한 번 남깁니다 (12.5, 마이그레이션 33: 공유 → 페이지 열림 → 편지 흐름을 보려고)
+  // (연습 페이지는 데이터베이스에 남기지 않습니다)
   useEffect(() => {
-    recordStoryView(code);
-  }, [code]);
+    if (!demo) recordStoryView(code);
+  }, [code, demo]);
 
   const trimmedName = name.trim();
   const nameLength = [...trimmedName].length;
@@ -65,6 +68,13 @@ export function GuestLetterForm({ code, recipientName, level }: GuestLetterFormP
     setLetter({ content, paper });
     setStep("sending");
     setError(null);
+    // 연습 페이지: 서버에 보내지 않고, 잠깐 "보내는 중"을 보여 준 뒤 완료 화면으로
+    if (demo) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      setNewLevel(demo.after);
+      setStep("sent");
+      return;
+    }
     try {
       const result = await sendGuestLetterAction({ code, senderName: trimmedName, content, paper });
       if (result.ok) {
