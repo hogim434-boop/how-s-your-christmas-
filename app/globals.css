@@ -191,6 +191,43 @@
   }
 }
 
+/* 첫 화면 배경 영상에서 트리 꼭대기 별이 뜨는 순간, 로고 뒤 금빛 번짐이 커졌다가 잦아듭니다 (LoginScreen.tsx의 logoGlow) */
+/* 처음·끝 값은 로고의 평소 그림자와 같아서, 움직임이 끝나도 덜컹거리지 않습니다 */
+@keyframes logo-glow {
+  0%,
+  100% {
+    text-shadow: 0 2px 24px rgba(255, 214, 140, 0.45), 0 1px 2px rgba(10, 15, 40, 0.6);
+  }
+  35% {
+    text-shadow: 0 0 18px rgba(255, 226, 160, 0.95), 0 0 56px rgba(255, 200, 110, 0.75), 0 1px 2px rgba(10, 15, 40, 0.6);
+  }
+}
+/* 같은 순간(별이 뜰 때), 금빛 띠가 「Christmas」 글자를 왼쪽에서 오른쪽으로 한 번 훑고 지나갑니다 (LoginScreen.tsx의 빛 줄기)
+   배경 그림 크기가 글자의 3배라서, 위치 100% → 0%로 옮기면 가운데의 띠가 글자 왼쪽 밖 → 오른쪽 밖으로 지나갑니다.
+   "동작 줄이기"를 켠 사람에게는 움직임이 없고 opacity-0이라 아예 안 보입니다 */
+@keyframes logo-shine {
+  0% {
+    opacity: 1;
+    background-position: 100% 0;
+  }
+  100% {
+    opacity: 1;
+    background-position: 0% 0;
+  }
+}
+/* 로고 위 작은 별(✦)이 같은 순간 반짝 커졌다가 돌아옵니다 */
+@keyframes logo-star-twinkle {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+  35% {
+    transform: scale(1.6) rotate(45deg);
+    filter: drop-shadow(0 0 8px rgba(255, 220, 150, 0.95));
+  }
+}
+
 /* 장식 단계가 올랐을 때의 "레벨 업" 연출 (components/village/hud/LevelUpEffect.tsx) */
 /* 1) 글자가 작게 시작해 살짝 넘치게 커졌다가 제 크기로 돌아옵니다 */
 @keyframes levelup-pop {

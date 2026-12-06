@@ -17,6 +17,7 @@ import { INSTAGRAM_URL } from "@/lib/links";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { KakaoLoginButton } from "./KakaoLoginButton";
 import { LineLoginButton } from "./LineLoginButton";
+import { useLogoGlow } from "./LogoGlow";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Messages } from "@/i18n/messages";
 import type { AuthError, Notice } from "@/lib/auth/next";
@@ -80,6 +81,9 @@ const BUTTON = `${RISE} flex h-12 items-center justify-center gap-2 rounded-full
 
 export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice }: LoginScreenProps) {
   const t = useMessages();
+  // 로고 빛내기 신호: 배경 영상에서 트리 꼭대기 별이 뜰 때마다 1씩 올라갑니다(LogoGlow.tsx, 12.6).
+  // 숫자가 바뀔 때마다 로고 뒤 금빛 번짐·작은 별 반짝임·금빛 줄기가 한 번씩 나옵니다. 0이면 아직 빛나지 않습니다
+  const { count: logoGlow } = useLogoGlow();
   // 로그인 뒤 돌아갈 곳과 초대 코드를 주소 뒤(?next=...&invite=...)에 붙여 서버로 넘깁니다
   const params = new URLSearchParams();
   if (next) params.set("next", next);
@@ -106,19 +110,44 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
       <header className="relative flex flex-col items-center px-6 pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))] text-center">
         {/* 작은 별: 트리 꼭대기 별(✦)과 같은 모양 */}
         <span aria-hidden="true" className={`${RISE} text-lg leading-none`} style={{ ...delay(0), color: TITLE_COLORS.gold }}>
-          ✦
+          {/* 안쪽 span: 바깥은 "떠오르기" 움직임을 쓰고 있어서, 반짝임은 안쪽에 따로 겁니다.
+              key가 바뀌면 React가 새로 그려서 움직임이 처음부터 다시 나옵니다 */}
+          <span key={logoGlow} className={`inline-block ${logoGlow > 0 ? "motion-safe:animate-[logo-star-twinkle_1800ms_ease-out]" : ""}`}>
+            ✦
+          </span>
         </span>
         {/* 화면 읽기 도구는 h1을 "How's your Christmas" 한 문장으로 읽습니다 */}
         <h1 aria-label={t.appName} style={delay(120)} className={`${RISE} mt-3 flex flex-col items-center`}>
           <span aria-hidden="true" className="text-[11px] font-semibold uppercase tracking-[0.42em] text-white/80 [font-family:var(--font-sans)]">
             How&rsquo;s your
           </span>
-          <span
-            aria-hidden="true"
-            className={`${logoFont.className} mt-1 text-[3.5rem] leading-none sm:text-7xl`}
-            style={{ color: "#fffaf0", textShadow: "0 2px 24px rgba(255, 214, 140, 0.45), 0 1px 2px rgba(10, 15, 40, 0.6)" }}
-          >
-            Christmas
+          {/* relative: 아래 "빛 줄기" 글자를 이 글자 위에 정확히 겹쳐 놓는 기준점입니다 */}
+          <span aria-hidden="true" className="relative mt-1">
+            <span
+              key={logoGlow}
+              className={`${logoFont.className} block text-[3.5rem] leading-none sm:text-7xl ${logoGlow > 0 ? "motion-safe:animate-[logo-glow_1800ms_ease-out]" : ""}`}
+              style={{ color: "#fffaf0", textShadow: "0 2px 24px rgba(255, 214, 140, 0.45), 0 1px 2px rgba(10, 15, 40, 0.6)" }}
+            >
+              Christmas
+            </span>
+            {/* 빛 줄기: 같은 글자를 한 번 더 겹쳐 쓰고, 글자 모양 안에만 금빛 띠를 칠합니다(bg-clip-text).
+                띠가 왼쪽 → 오른쪽으로 한 번 지나가면 금박 글씨에 빛이 스치는 것처럼 보입니다.
+                글자색은 투명이라 띠가 없는 곳에서는 아래 글자가 그대로 보입니다.
+                신호(logoGlow)가 올 때만 그리고, key로 매번 처음부터 다시 움직입니다 */}
+            {logoGlow > 0 && (
+              <span
+                key={`shine-${logoGlow}`}
+                className={`${logoFont.className} pointer-events-none absolute inset-0 block bg-clip-text text-[3.5rem] leading-none text-transparent opacity-0 sm:text-7xl motion-safe:animate-[logo-shine_1300ms_ease-in-out_200ms_both]`}
+                style={{
+                  // 로고 글자가 거의 흰색이라 흰 빛은 티가 안 납니다 → 진한 금색 띠로 "금빛이 훑고 지나가는" 느낌을 냅니다
+                  backgroundImage:
+                    "linear-gradient(100deg, transparent 38%, rgba(255, 196, 92, 0.55) 45%, #ffc65c 50%, rgba(255, 196, 92, 0.55) 55%, transparent 62%)",
+                  backgroundSize: "300% 100%",
+                }}
+              >
+                Christmas
+              </span>
+            )}
           </span>
         </h1>
         {/* 한 줄 소개: 양옆의 가는 선은 장식입니다 */}
