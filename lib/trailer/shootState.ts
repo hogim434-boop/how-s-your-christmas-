@@ -5,6 +5,7 @@
 //    (scripts/trailer/time-shim.js) 1/60초씩 정확히 흘러갑니다.
 
 import type { Vec3 } from "./camera";
+import type { Point } from "./curveWalk";
 
 export const shootState: {
   /** 촬영이 시작된 시각(ms). 시작 전이면 null */
@@ -15,7 +16,9 @@ export const shootState: {
   letter: Vec3 | null;
   /** 우체통에 쏙 들어가는 편지(V02): 우체통 자리, 광장 쪽 방향(우체통 입구가 보는 쪽), 시작한 시간(초). 없으면 null */
   drop: { mailbox: Vec3; toward: [number, number]; at: number } | null;
-} = { start: null, fly: null, letter: null, drop: null };
+  /** 곡선 걷기(학생회 스토리): 내 캐릭터가 지금 자리에서 points를 지나 seconds초 동안 걸어감. at = 시작 시간(초). 없으면 null */
+  walk: { points: Point[]; at: number; seconds: number } | null;
+} = { start: null, fly: null, letter: null, drop: null, walk: null };
 
 /** 촬영이 시작된 뒤 흐른 시간(초). 시작 전이면 0 */
 export function shootTime(): number {
@@ -28,4 +31,5 @@ export function resetShootState() {
   shootState.fly = null;
   shootState.letter = null;
   shootState.drop = null;
+  shootState.walk = null;
 }

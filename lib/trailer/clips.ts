@@ -7,6 +7,7 @@
 //    - 정면(+z)은 마을 앞쪽입니다. 6명 마을에서 내 집은 왼쪽 뒤, 편지 받는 친구(6번째 주민) 집은 오른쪽 앞입니다.
 
 import type { CharacterParts } from "@/types/domain";
+import type { Messages } from "@/i18n/messages";
 import type { SkyMode } from "@/lib/village/theme";
 import { houseSlots, type HouseSlot } from "@/lib/village/layout";
 import type { OrnamentDesigns } from "@/lib/decor/treeOrnaments";
@@ -14,6 +15,8 @@ import { approachPoint } from "@/lib/village/proximity";
 import { BASE_DEFAULTS } from "@/lib/character/parts";
 import {
   around,
+  curvePose,
+  glide,
   deg,
   fromPlayer,
   linear,
@@ -51,6 +54,11 @@ export interface ShootApi {
   setLevel(level: number): void;
   setSky(sky: SkyMode): void;
   walkTo(p: Point): void;
+  /**
+   * 지금 자리에서 points를 차례로 지나는 둥근 곡선으로 seconds초 동안 걷기 (천천히 출발 → 천천히 멈춤).
+   * 💡 장애물을 피해 가지 않으니, 트리·집·가로등(트리에서 7.8칸 둘레)을 비켜 가게 점을 정하세요 (lib/trailer/curveWalk.ts)
+   */
+  walkCurve(points: Point[], seconds: number): void;
   /** i번째 주민의 우체통 앞으로 걸어가기 */
   walkToMailbox(index: number): void;
   openWrite(index: number): void;
@@ -67,6 +75,16 @@ export interface ShootApi {
   dropLetter(index: number): void;
   /** i번째 주민 우체통에 "보냄" 불을 켭니다 (창 없이) */
   markSent(index: number): void;
+  /** 이 언어의 화면 문구 묶음 (버튼 이름으로 누를 때 씁니다) */
+  t: Messages;
+  /** 화면 읽기 이름(aria-label)이나 글자가 text인 버튼을 누릅니다. 예: api.tapText(api.t.menu) */
+  tapText(text: string): void;
+  /** 편지가 도착한 것처럼 내 집 단계를 level로 올립니다 → 위쪽 배너 + "Lv.n!" 폭죽 (12.5 홍보 샷 U1·U2) */
+  raiseHouse(level: number): void;
+  /** "없는 동안 내 집이 레벨 업했어요" 배너를 띄웁니다 (다시 들어왔을 때의 알림, 홍보 샷 U3) */
+  showHouseRevisit(): void;
+  /** ghostSpots의 i번째 주민이 내 인사(👋 안녕)를 받아 하이파이브합니다 (홍보 샷 F2~F4) */
+  acceptGreet(index: number): void;
 }
 
 export type ShootEvent = { t: number; run: (api: ShootApi) => void };
@@ -97,6 +115,25 @@ export type Clip = {
   nameTags?: boolean;
   /** 우체통 가까이에서 뜨는 "편지 쓰기" 말풍선 버튼을 보일지 (기본 false) */
   prompt?: boolean;
+  /** true면 평소 화면 UI(위쪽 막대·메뉴 버튼·배너·토스트·감정표현)를 그대로 보여 줍니다 (기본 false = 3D만). 서비스 화면 캡처용 */
+  hud?: boolean;
+  /** 주민 이름 (0번이 나). 없으면 SHOOT_NAMES */
+  names?: readonly string[];
+  /** 위쪽 막대에 보일 마을 이름 (hud 클립용). 없으면 연습용 마을 이름 */
+  villageName?: string;
+  /** 가짜 주민 이름. 없으면 SHOOT_GHOST_NAMES */
+  ghostNames?: readonly string[];
+  /** 내 집 단계 (마을 밖 편지, 0~5). 없으면 0 */
+  myHouse?: number;
+  /**
+   * 걸어 다니지 않고 정해진 자리에 서는 가짜 주민 (ghosts 대신 씀). 촬영이 시작되면 from에서 to로 한 걸음 걸어와 그쪽을 보고 섭니다.
+   * acceptGreet(i)로 내 인사를 받게 할 수 있습니다
+   */
+  ghostSpots?: { from: Point; to: Point }[];
+  /** true면 hud 클립에서도 화면 아래 줄(트리 보기 버튼·안내 문구·메뉴 버튼)은 빼고 보여 줍니다 */
+  hideBottomBar?: boolean;
+  /** 가짜 주민의 옷·머리 중 바꿀 칸만 (번호 순서). 나머지는 평소처럼 주민마다 정해진 무작위 모습 */
+  ghostPartsPatch?: readonly Partial<CharacterParts>[];
   /** 촬영 시작 전에 해 둘 일 (창 열어 두기 등). 끝난 뒤 화면이 자리 잡을 때까지 기다렸다가 찍기 시작합니다 */
   prepare?: (api: ShootApi) => void;
   events: ShootEvent[];
@@ -490,7 +527,415 @@ const PHOTO_CLIPS: Clip[] = [
   },
 ];
 
+// ───────── 인스타 업데이트 게시물: 집 업그레이드·감정표현 (12.5) ─────────
+// 요청서: 콘텐츠제작부서 「서비스 화면 캡처 요청: 감정표현 · 집 업그레이드 (한국어 UI)」
+// 한국어판만 찍습니다(--lang ko). 샷 앞뒤로 2초씩 여유를 둡니다. 결과물 이름 정리는 docs/marketing/trailer-howto.md 참고.
+// 💡 서비스 화면 그대로가 필요한 샷(U·S·E·F)은 hud: true로 평소 UI를 보여 줍니다.
+
+/** 요청서의 테스트 계정 이름: 지은(나, 받는 사람) + 민수·서연·하준. 나머지 두 집은 가짜 이름 */
+const PROMO_NAMES = ["지은", "민수", "서연", "하준", "유나", "도윤"];
+/** 하이파이브에 함께하는 주민 (집 주인 1~3번과 같은 이름) */
+const PROMO_GHOSTS = ["민수", "서연", "하준"];
+/** 트리 장식 단계 (80%: 화려하지만 아직 "완성 전"인 마을) */
+const PROMO_LEVEL = 8;
+/** 내 캐릭터를 화면 밖에 둘 자리 (집만 찍는 샷) */
+const OFFSCREEN: Point = { x: 0, z: 40 };
+
+/**
+ * H·U·S1 샷이 함께 쓰는 고정 카메라: 내 집(0번, 왼쪽 뒤)을 정면에서 12° 비껴 조금 위에서 내려다봄.
+ * 💡 집 정면은 광장 트리 쪽을 봐서, 집이 화면 폭의 55~60%가 되는 거리에서는 카메라가 트리 가지 속에 들어갑니다.
+ *    그래서 near(8.5칸)로 렌즈 바로 앞의 트리만 그리지 않습니다. 12° 비낀 것은 광장 가로등이 우체통·문을 가리지 않게 하려고요
+ */
+const MY_HOUSE_CAM: CamPose = { pos: [0.5, 7.5, 3.85], look: [-14.3, 2.4, -4.5], fov: 52, near: 8.5 };
+/** 서비스 화면 샷의 마을 이름 */
+const PROMO_VILLAGE = "지은이네 마을";
+/** E 샷: 트리 앞 광장에 선 내 캐릭터 전신 (화면 높이의 35~40%) */
+const EMOTE_SPOT: Point = { x: 0, z: 8 };
+const EMOTE_CAM: CamPose = { pos: [0, 2.8, 16.5], look: [0, 1.15, 8], fov: 36 };
+/** F 샷: 광장에서 2~4명이 한 화면에 (캐릭터 하나가 화면 높이의 15~20%) */
+const HIGHFIVE_SPOT: Point = { x: 0, z: 10 };
+const HIGHFIVE_CAM: CamPose = { pos: [0, 6.5, 24], look: [0, 1.2, 9.6], fov: 46 };
+/** 하이파이브 주민이 걸어와 설 자리: 내 왼쪽·오른쪽·왼쪽 뒤
+ *  💡 캐릭터는 걸어온 방향을 보고 서서, 트리 쪽(뒤)에서 카메라 쪽으로 걸어 나오게 해 얼굴이 보이게 합니다.
+ *     뒤에 선 주민은 내 캐릭터에 가리지 않게 나와 왼쪽 주민 사이로 비껴 세웁니다 */
+const HIGHFIVE_FRIENDS: { from: Point; to: Point }[] = [
+  { from: { x: -3.4, z: 7.0 }, to: { x: -2.4, z: 9.8 } },
+  { from: { x: 3.4, z: 7.0 }, to: { x: 2.4, z: 9.8 } },
+  { from: { x: -1.6, z: 5.0 }, to: { x: -1.3, z: 7.6 } },
+];
+/** 꾸민 옷 (니트·치마·목도리) */
+const PROMO_OUTFIT = OUTFIT.sweater;
+
+/** 꽃잎 메뉴 열기 → 감정표현 하나 누르기 (메뉴 이름은 화면 읽기 이름으로 찾음) */
+const tapEmote = (kind: keyof Messages["emoteNames"]) => (api: ShootApi) => api.tapText(api.t.emoteNames[kind]);
+const openEmoteMenu = (api: ShootApi) => api.tapText(api.t.emote);
+/** 레벨 업 배너(위쪽 남색 알약)의 본문 버튼 */
+const REVISIT_BANNER = '[role="status"] > button';
+
+/** H0~H5: 집 단계별 정지 화면 (10초 = 앞뒤 여유 2초 + 6초). PNG는 --stills 5 로 */
+function houseClip(level: number): Clip {
+  return {
+    id: `H${level}`,
+    name: `house_lv${level}`,
+    duration: 10,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => OFFSCREEN,
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    myHouse: level,
+    events: [],
+    camera: () => MY_HOUSE_CAM,
+  };
+}
+
+/** U1·U2: 편지가 도착해 내 집 레벨이 오르는 순간 → 배너·폭죽 → 배너를 눌러 업그레이드 창 */
+function levelUpClip(id: string, from: number): Clip {
+  return {
+    id,
+    name: `levelup_lv${from}to${from + 1}`,
+    duration: 12,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => OFFSCREEN,
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    myHouse: from,
+    hud: true,
+    events: [
+      { t: 2.0, run: (api) => api.raiseHouse(from + 1) },
+      // 가운데 폭죽 "Lv.n!"은 4초 동안 → 사라진 뒤 배너를 누릅니다 (배너는 누르면 닫히고 창이 열림)
+      { t: 6.6, run: (api) => api.tap(REVISIT_BANNER) },
+    ],
+    camera: () => MY_HOUSE_CAM,
+  };
+}
+
+/** E1~E5: 감정표현 하나 (꽃잎 메뉴 열기 → 누르기 → 동작 → 여유) */
+function emoteClip(id: string, kind: keyof Messages["emoteNames"]): Clip {
+  return {
+    id,
+    name: `emote_${kind}`,
+    duration: 6.5,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => EMOTE_SPOT,
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    hud: true,
+    events: [
+      { t: 1.2, run: openEmoteMenu },
+      { t: 2.0, run: tapEmote(kind) },
+    ],
+    camera: () => EMOTE_CAM,
+  };
+}
+
+/** F2~F4: 내가 👋 안녕(인사 요청) → 1~3명이 차례로 받아 하이파이브 → 배너가 사라질 때까지 */
+function highfiveClip(people: 2 | 3 | 4): Clip {
+  const friends = HIGHFIVE_FRIENDS.slice(0, people - 1);
+  return {
+    id: `F${people}`,
+    name: `highfive_${people}`,
+    // 마지막으로 받은 뒤 배너 2.6초 + 여유 2초
+    duration: 3.2 + (people - 2) * 0.7 + 2.6 + 2.2,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => HIGHFIVE_SPOT,
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    ghostNames: PROMO_GHOSTS,
+    ghostSpots: friends,
+    hud: true,
+    events: [
+      { t: 1.4, run: openEmoteMenu },
+      { t: 2.0, run: tapEmote("hello") },
+      // 가짜 주민이 1초 뒤부터 0.7초 간격으로 받습니다 (평소 ?ghostaccept= 시험과 같은 박자)
+      ...friends.map((_, i): ShootEvent => ({ t: 3.2 + i * 0.7, run: (api) => api.acceptGreet(i) })),
+    ],
+    camera: () => HIGHFIVE_CAM,
+  };
+}
+
+/**
+ * F3ja: F3(셋이서 하이파이브)의 일본어판 (12.6). 이름·마을 이름을 일본어로,
+ * 남자 주민(はると = 한국어판 민수)은 분홍 머리·치마 대신 검정 머리·남색 바지, 화면 아래 버튼·안내 문구는 뺌
+ */
+const PROMO_NAMES_JA = ["ゆい", "はると", "ひなた", "そうた", "りん", "さくら"];
+const F3_JA: Clip = {
+  ...highfiveClip(3),
+  id: "F3ja",
+  name: "highfive_3",
+  names: PROMO_NAMES_JA,
+  villageName: "ゆいの村",
+  ghostNames: PROMO_NAMES_JA.slice(1, 4),
+  ghostPartsPatch: [{ hairColor: "black", bottom: "pants", bottomColor: "navy" }],
+  hideBottomBar: true,
+};
+
+const PROMO_CLIPS: Clip[] = [
+  ...[0, 1, 2, 3, 4, 5].map(houseClip),
+  // 집은 Lv.5가 마지막이라 요청서의 "Lv.5→6"은 Lv.4→5로 찍습니다
+  levelUpClip("U1", 1),
+  levelUpClip("U2", 4),
+  {
+    // 다시 들어왔을 때(재접속) "없는 동안 내 집이 레벨 업했어요" 배너 → 눌러서 업그레이드 창
+    id: "U3",
+    name: "revisit_lv3",
+    duration: 9,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => OFFSCREEN,
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    myHouse: 3,
+    hud: true,
+    events: [
+      { t: 1.0, run: (api) => api.showHouseRevisit() },
+      { t: 4.5, run: (api) => api.tap(REVISIT_BANNER) },
+    ],
+    camera: () => MY_HOUSE_CAM,
+  },
+  {
+    // 메뉴 → 「내 집 업그레이드」 창 → 2초 넘게 가만히 → 「스토리」 누르기 → 링크 복사 안내 토스트
+    // 스토리 이미지(1080×1920)는 촬영 프로그램이 S2_story_image.png로 따로 저장합니다
+    id: "S1",
+    name: "story_share",
+    duration: 10,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: (slots) => myMailbox(slots),
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    myHouse: 2,
+    hud: true,
+    events: [
+      { t: 1.5, run: (api) => api.tapText(api.t.menu) },
+      { t: 2.4, run: (api) => api.tapText(api.t.storyShare) },
+      { t: 5.6, run: (api) => api.tapText(api.t.storyIconStory) },
+    ],
+    camera: () => MY_HOUSE_CAM,
+  },
+  {
+    // E0: 감정표현 꽃잎 메뉴를 연 화면 (PNG는 --stills 3)
+    id: "E0",
+    name: "emote_menu",
+    duration: 4,
+    level: PROMO_LEVEL,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => EMOTE_SPOT,
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    hud: true,
+    events: [{ t: 1.0, run: openEmoteMenu }],
+    camera: () => EMOTE_CAM,
+  },
+  emoteClip("E1", "hello"),
+  emoteClip("E2", "like"),
+  emoteClip("E3", "party"),
+  emoteClip("E4", "cold"),
+  emoteClip("E5", "wow"),
+  highfiveClip(2),
+  highfiveClip(3),
+  highfiveClip(4),
+  F3_JA,
+  {
+    // 엔딩 배경: 밤·눈, 마을을 위에서 넓게. 위쪽 25%는 금색 타이틀 자리라 비워 둡니다. 아주 천천히 왼쪽→오른쪽
+    id: "V1",
+    name: "village_ending",
+    duration: 10,
+    level: 10,
+    sky: "night",
+    parts: PROMO_OUTFIT,
+    start: () => ({ x: -2.5, z: 9.5 }),
+    names: PROMO_NAMES,
+    villageName: PROMO_VILLAGE,
+    ghosts: 3,
+    ghostNames: PROMO_GHOSTS,
+    nameTags: false,
+    events: [],
+    // 트리 꼭대기 별이 화면 위 27%쯤에 오도록 시선을 높게 둡니다 (위 25%는 밤하늘만)
+    camera: ({ t }) => {
+      const a = deg(mix(-16, -4, linear(t / 10)));
+      return { pos: around(a, 42.8, 30), look: [0, 9.5, 0], fov: 50 };
+    },
+  },
+];
+
 // ───────── 클립 목록 ─────────
+
+// ───────── 모교 학생회 인스타 스토리 트레일러 (12초, 12.5 추가) ─────────
+// 구성: docs/marketing/school-story-prompt.md / 편집: scripts/trailer/school-story.py
+// 💡 이 묶음은 "뚝뚝 끊기지 않는 움직임"이 목표입니다.
+//    - 카메라: 여러 자세를 곡선(curvePose)으로 잇고, 시간은 glide로 흘려 클립 끝에서도 멈추지 않습니다
+//    - 캐릭터: walkCurve로 둥근 길을 천천히 출발 → 천천히 멈춤
+//    - 이름표·화면 UI가 없어 글자가 없으므로 한 번 찍어 한국어·일본어판에 함께 씁니다
+
+/** SS2: 산타 캐릭터가 출발하는 자리 (트리 앞 왼쪽, 가로등 둘레 바깥) */
+const SS_WALK_FROM: Point = { x: -5.8, z: 6.9 };
+/** SS2: 트리를 둥글게 돌아 친구(오른쪽 앞 집) 우체통 앞까지 가는 경유지. 가로등(트리에서 7.8칸)보다 바깥쪽입니다 */
+const SS_WALK_PATH: Point[] = [
+  { x: -3.3, z: 8.6 },
+  { x: -0.4, z: 9.2 },
+  { x: 2.3, z: 8.7 },
+  { x: 3.85, z: 9.77 },
+];
+/** SS2 끝 = SS3 시작 카메라: 캐릭터가 걸어오는 쪽 앞(광장 오른쪽)에서 우체통과 캐릭터를 비스듬히. 우체통이 캐릭터를 가리지 않는 각도 */
+const SS_MAILBOX: CamPose = { pos: [10.4, 3.8, 7.2], look: [4.0, 1.5, 10.6], fov: 44 };
+
+/** SS3: SS2 끝에서 캐릭터가 보던 방향(마지막 경유지 쪽)으로 아주 조금 걸은 점. 디졸브로 이어질 때 몸 방향이 같아 보이게 합니다 */
+const SS_FACE_POINT: Point = (() => {
+  const a = SS_WALK_PATH[SS_WALK_PATH.length - 2];
+  const b = SS_WALK_PATH[SS_WALK_PATH.length - 1];
+  const len = Math.hypot(b.x - a.x, b.z - a.z);
+  return { x: b.x + ((b.x - a.x) / len) * 0.02, z: b.z + ((b.z - a.z) / len) * 0.02 };
+})();
+
+/** 캐릭터 머리 쪽 (카메라가 바라볼 점) */
+const headOf = (ctx: CamContext, fallback: Vec3): Vec3 => (ctx.player ? [ctx.player.x, ctx.player.y + 1.4, ctx.player.z] : fallback);
+
+const SCHOOL_STORY_CLIPS: Clip[] = [
+  {
+    // 오프닝: 높은 곳에서 밤 마을을 휘감듯 호를 그리며 내려옴. 장식 30% 트리, 친구들(가짜 주민)이 걸어 다님
+    id: "SS1",
+    name: "오프닝",
+    duration: 3.2,
+    level: 3,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: () => SS_WALK_FROM,
+    ghosts: 4,
+    nameTags: false,
+    events: [],
+    camera: ({ t }) =>
+      curvePose(
+        [
+          // 집 4번(-21.5°) 지붕 위를 지나가면 지붕이 화면을 가려서, 집 4·5번 사이 틈(0° 근처)에서만 돕니다
+          { pos: around(deg(-10), 34, 26), look: [0, 5.0, 0], fov: 50 },
+          { pos: around(deg(-5), 28, 16), look: [0, 5.5, 1.5], fov: 48 },
+          { pos: around(deg(4), 23.5, 9), look: [0, 6.0, 3.0], fov: 46 },
+        ],
+        glide(t, 0, 3.2, 0.4),
+      ),
+  },
+  {
+    // 걸어가기: 트리를 둥글게 돌아 친구 우체통까지 → 편지 쏙 → "보냄" 불
+    // 카메라는 캐릭터가 걸어오는 쪽 앞(광장 오른쪽, 집 3번 앞)에서 앞모습을 보며 곡선으로 다가감
+    id: "SS2",
+    name: "걸어가기",
+    duration: 4.2,
+    level: 3,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: () => SS_WALK_FROM,
+    nameTags: false,
+    events: [
+      { t: 0.15, run: (api) => api.walkCurve(SS_WALK_PATH, 3.1) },
+      { t: 3.35, run: (api) => api.dropLetter(FRIEND) },
+      { t: 3.9, run: (api) => api.markSent(FRIEND) },
+    ],
+    camera: (ctx) => {
+      const base = curvePose(
+        [
+          { pos: [9.8, 5.6, 3.6], look: [-3.5, 1.5, 8.0], fov: 42 },
+          { pos: [10.4, 4.6, 5.6], look: [0.5, 1.6, 9.2], fov: 42 },
+          SS_MAILBOX,
+        ],
+        glide(ctx.t, 0, 4.2, 0.5),
+      );
+      // 바라보는 점은 곡선 길과 캐릭터 머리를 반씩 섞어, 캐릭터를 놓치지 않으면서도 흔들리지 않게 합니다
+      // 끝으로 갈수록 캐릭터보다 우체통 쪽을 더 봅니다 (편지가 들어가는 순간이 잘 보이게)
+      return { ...base, look: mixVec(base.look, headOf(ctx, base.look), mix(0.5, 0.25, phase(ctx.t, 2.4, 3.4))) };
+    },
+    smooth: 0.2,
+  },
+  {
+    // 편지 날기: 우체통에서 빛나는 편지가 트리 꼭대기로. 카메라는 뒤로 물러나며 곡선으로 올려다봄
+    id: "SS3",
+    name: "편지날기",
+    duration: 2.6,
+    level: 3,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: (slots) => friendMailbox(slots),
+    nameTags: false,
+    prepare: (api) => {
+      api.markSent(FRIEND);
+      // 촬영 시작 직후 0.25초 동안 SS2 끝과 같은 방향으로 몸을 돌립니다 (편집에서는 0.3초부터 씀)
+      api.walkCurve([SS_FACE_POINT], 0.05);
+    },
+    events: [{ t: 0.2, run: (api) => api.flyLetter(FRIEND) }],
+    camera: (ctx) => {
+      const base = curvePose(
+        [
+          // 집 5번(5.5, 14)과 집 3번(13.5, 6.5) 사이로 곧게 물러나며 올려다봅니다 (굴뚝 연기가 트리 꼭대기 뒤에 오지 않는 방향)
+          SS_MAILBOX,
+          { pos: [10.9, 5.0, 13.5], look: [2.5, 6.0, 7.0], fov: 50 },
+          { pos: [9.3, 6.5, 19.9], look: [0, 14.0, 0], fov: 58 },
+        ],
+        glide(ctx.t, 0, 2.6, 0.5),
+      );
+      const follow = ctx.letter ?? base.look;
+      return { ...base, look: mixVec(base.look, follow, 0.55 * phase(ctx.t, 0.2, 0.7)) };
+    },
+    smooth: 0.18,
+  },
+  {
+    // 트리 자라기: 트리 둘레를 나선으로 돌며 올라가는 원테이크. 0.4초마다 장식이 늘고 2.75초에 100% → 대왕별 + 폭죽
+    // (대왕별이 다 나타나는 데 약 0.7초가 걸려서, 엔딩으로 넘어가기 전에 완성된 별이 보이게 100%를 앞당겼습니다)
+    id: "SS4",
+    name: "트리자라기",
+    duration: 4.6,
+    level: 3,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: () => OFFSCREEN,
+    nameTags: false,
+    events: [
+      ...[4, 5, 6, 7, 8, 9].map((level, i) => ({ t: 0.3 + i * 0.4, run: (api: ShootApi) => api.setLevel(level) })),
+      { t: 2.75, run: (api) => api.setLevel(10) },
+    ],
+    // 💡 대왕별은 정면(+z)을 보는 납작한 모양이라, 옆·아래에서 보면 번개처럼 찌그러져 보입니다.
+    //    그래서 나선은 정면 근처(6°)에서, 별과 비슷한 높이로 끝냅니다. 집(트리에서 15칸)에 부딪히지 않게 반지름은 12칸 이하
+    camera: ({ t }) => {
+      const k = glide(t, 0, 4.6, 0.35);
+      return {
+        pos: around(deg(mix(-45, 6, k)), mix(12, 10.5, k), mix(2.5, 14.5, k)),
+        look: [0, mix(5.5, 15.4, k), 0],
+        fov: mix(56, 52, k),
+      };
+    },
+  },
+  {
+    // 엔딩: 100% 마을 전경, 폭죽. 천천히 뒤로 빠지며 옆으로 흐름. 뒤 3초는 로고가 얹히고 페이드아웃되는 자리 (15초판)
+    id: "SS5",
+    name: "엔딩",
+    duration: 6.0,
+    level: 10,
+    sky: "night",
+    parts: OUTFIT.santa,
+    start: () => ({ x: 0, z: 9.2 }),
+    ghosts: 4,
+    nameTags: false,
+    events: [],
+    camera: ({ t }) =>
+      curvePose(
+        [
+          { pos: around(deg(24), 21, 10), look: [0, 8.0, 0], fov: 50 },
+          { pos: around(deg(32), 27, 14), look: [0, 7.5, 0], fov: 51 },
+          { pos: around(deg(38), 33, 17), look: [0, 7.0, 0], fov: 52 },
+        ],
+        glide(t, 0, 6.0, 0.3),
+      ),
+  },
+];
 
 const LETTER_TEXT: Record<ShootLang, string> = { ko: "올해 고마웠어", ja: "今年もありがとう" };
 /** 편지 쓰기 창의 "보내기" 버튼 */
@@ -741,6 +1186,8 @@ export const CLIPS: readonly Clip[] = [
   designClip("C29c", "장식디자인_파스텔", PASTEL),
   ...SANTA_LETTER_CLIPS,
   ...PHOTO_CLIPS,
+  ...PROMO_CLIPS,
+  ...SCHOOL_STORY_CLIPS,
 ];
 
 export function findClip(id: string | undefined): Clip | undefined {

@@ -242,15 +242,17 @@ const BLEND_RATE = 12;
  * - 서 있는 중: 숨 쉬듯 팔을 아주 조금 흔듭니다
  * - emote(감정표현, Task 029): 주면 그 자세를 위 자세와 섞습니다 (lib/village/emotes.ts의 emotePose)
  *   💡 걷기 시작하면 감정표현이 자연스럽게 사라집니다: 걷는 정도(blend)만큼 감정표현을 덜 섞기 때문입니다.
+ * - strideScale: 걸음 빠르기 배율 (기본 1). 촬영 모드의 곡선 걷기에서 천천히 출발·도착할 때 걸음도 같이 느려져
+ *   발이 미끄러져 보이지 않게 합니다. 평소 화면은 늘 1입니다.
  */
-export function animateChibi(chibi: Chibi, delta: number, walking: boolean, emote?: EmotePose | null) {
+export function animateChibi(chibi: Chibi, delta: number, walking: boolean, emote?: EmotePose | null, strideScale = 1) {
   const dt = Math.min(delta, 0.1);
   chibi.blend += ((walking ? 1 : 0) - chibi.blend) * Math.min(1, dt * BLEND_RATE);
   if (chibi.blend < 0.001) {
     chibi.blend = 0;
     chibi.stride = 0; // 다음에 걸을 때는 첫걸음부터
   } else {
-    chibi.stride += dt * STRIDE_RATE;
+    chibi.stride += dt * STRIDE_RATE * strideScale;
   }
   chibi.breath += dt;
   const step = Math.sin(chibi.stride) * chibi.blend;

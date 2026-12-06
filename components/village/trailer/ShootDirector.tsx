@@ -15,7 +15,10 @@ import { getMessages } from "@/i18n/messages";
 import { resetShootState, shootState, shootTime } from "@/lib/trailer/shootState";
 
 /** VillageView가 넘겨 주는 "화면 상태를 바꾸는" 일들 */
-export type ShootActions = Pick<ShootApi, "setLevel" | "setSky" | "walkTo" | "walkToMailbox" | "openWrite" | "openCustomize" | "flyLetter" | "dropLetter" | "markSent">;
+export type ShootActions = Pick<
+  ShootApi,
+  "setLevel" | "setSky" | "walkTo" | "walkToMailbox" | "openWrite" | "openCustomize" | "flyLetter" | "dropLetter" | "markSent" | "raiseHouse" | "showHouseRevisit" | "acceptGreet"
+>;
 
 interface ShootDirectorProps {
   clip: Clip;
@@ -39,9 +42,55 @@ declare global {
   }
 }
 
+/**
+ * 화면 읽기 이름(aria-label)이나 글자가 text인 버튼·링크를 찾습니다. 똑같은 것을 먼저, 없으면 text가 들어 있는 것을 고릅니다.
+ * 💡 화면에 보이는(크기가 있는) 것만 고릅니다. 숨겨 둔 같은 이름의 버튼을 누르지 않게요
+ */
+function findByText(text: string): HTMLElement | null {
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>("button, a, [role='button']")).filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+  const label = (el: HTMLElement) => [el.getAttribute("aria-label") ?? "", (el.textContent ?? "").trim()];
+  return (
+    candidates.find((el) => label(el).some((v) => v === text)) ??
+    candidates.find((el) => label(el).some((v) => v.includes(text))) ??
+    null
+  );
+}
+
 /** 탭 표시(손가락 동그라미) 하나 */
-type Ring = { id: number; x: number; y: number; at: number };
-const RING_SECONDS = 0.55;
+export type Ring = { id: number; x: number; y: number; at: number };
+export const RING_SECONDS = 0.55;
+
+/** 탭 표시들: 누른 자리에서 동그라미가 퍼지며 옅어집니다 (시간은 촬영 시계 기준이라 매 장면 정확히 같은 모습) */
+export function TapRings({ rings }: { rings: Ring[] }) {
+  const t = shootTime();
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden="true">
+      {rings.map((r) => {
+        const k = Math.min(1, (t - r.at) / RING_SECONDS);
+        const size = 26 + k * 34;
+        return (
+          <span
+            key={r.id}
+            className="absolute rounded-full"
+            style={{
+              left: r.x - size / 2,
+              top: r.y - size / 2,
+              width: size,
+              height: size,
+              border: "3px solid rgba(255,255,255,0.95)",
+              backgroundColor: `rgba(255,255,255,${0.35 * (1 - k)})`,
+              boxShadow: "0 0 0 2px rgba(35,43,82,0.25)",
+              opacity: 1 - k * k,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 /** 준비 단계의 기다림(ms). 모델을 다 받은 뒤 화면이 자리 잡을 시간 */
 const SETTLE_MS = 1500;
@@ -82,17 +131,27 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       el.click();
     };
 
+    const messages = getMessages(lang);
     const api: ShootApi = {
       lang,
+      t: messages,
       setLevel: (v) => actionsRef.current.setLevel(v),
       setSky: (v: SkyMode) => actionsRef.current.setSky(v),
       walkTo: (p) => actionsRef.current.walkTo(p),
       walkToMailbox: (i) => actionsRef.current.walkToMailbox(i),
+      // 곡선 걷기는 내 캐릭터(Player.tsx)가 shootState.walk를 보고 직접 따라 걷습니다
+      walkCurve: (points, seconds) => {
+        shootState.walk = { points, at: shootTime(), seconds };
+      },
       openWrite: (i) => actionsRef.current.openWrite(i),
       openCustomize: () => actionsRef.current.openCustomize(),
       flyLetter: (i) => actionsRef.current.flyLetter(i),
       dropLetter: (i) => actionsRef.current.dropLetter(i),
       markSent: (i) => actionsRef.current.markSent(i),
+      raiseHouse: (v) => actionsRef.current.raiseHouse(v),
+      showHouseRevisit: () => actionsRef.current.showHouseRevisit(),
+      acceptGreet: (i) => actionsRef.current.acceptGreet(i),
+      tapText: (text) => tapElement(findByText(text)),
       type: (text, seconds) => {
         if (seconds <= 0) {
           // 창이 막 열리는 중이면 칸이 아직 없을 수 있어 조금 뒤에 한 번 더 넣습니다
@@ -102,7 +161,7 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       },
       tap: (selector) => tapElement(document.querySelector<HTMLElement>(selector)),
       tapShape: (shape) => {
-        const names = getMessages(lang).shapeNames as Record<string, string>;
+        const names = messages.shapeNames as Record<string, string>;
         tapElement(document.querySelector<HTMLElement>(`[role="dialog"] [role="radio"][aria-label="${names[shape]}"]`));
       },
     };
@@ -181,30 +240,5 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
     // 클립이 바뀔 때만 처음부터 다시 준비합니다
   }, [clip, lang]);
 
-  // 탭 표시: 누른 자리에서 동그라미가 퍼지며 옅어집니다 (시간은 촬영 시계 기준이라 매 장면 정확히 같은 모습)
-  const t = shootTime();
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden="true">
-      {rings.map((r) => {
-        const k = Math.min(1, (t - r.at) / RING_SECONDS);
-        const size = 26 + k * 34;
-        return (
-          <span
-            key={r.id}
-            className="absolute rounded-full"
-            style={{
-              left: r.x - size / 2,
-              top: r.y - size / 2,
-              width: size,
-              height: size,
-              border: "3px solid rgba(255,255,255,0.95)",
-              backgroundColor: `rgba(255,255,255,${0.35 * (1 - k)})`,
-              boxShadow: "0 0 0 2px rgba(35,43,82,0.25)",
-              opacity: 1 - k * k,
-            }}
-          />
-        );
-      })}
-    </div>
-  );
+  return <TapRings rings={rings} />;
 }

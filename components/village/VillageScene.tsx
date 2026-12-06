@@ -167,7 +167,8 @@ function VillageScene({
       frameloop={paused ? "demand" : "always"}
       // dpr: 해상도 배율을 1~2배로 제한해 배터리와 속도를 아낍니다
       // (11.25: 1.5배 제한 + 자동 낮추기를 써 봤지만 화질이 눈에 띄게 나빠져 사용자 요청으로 되돌림)
-      dpr={[1, 2]}
+      // 홍보 촬영 모드에서만 3배까지 허용: 휴대폰 크기 화면(360×640)을 배율 3으로 찍으면 바로 1080×1920 원본이 됩니다 (12.5)
+      dpr={trailer ? [1, 3] : [1, 2]}
       camera={{ fov: CAMERA_FOV, near: 0.5, far: 300 }}
       // stencil: 반투명한 집 뒤의 우체통·캐릭터를 또렷하게 보이게 하는 "도장 판"을 켭니다 (showThrough.ts)
       gl={{ stencil: true }}

@@ -223,13 +223,16 @@ export default function VillageView({ id, options, village: realVillage, level, 
     document.documentElement.lang = locale;
   }, [locale]);
   // 연습용 마을의 가짜 데이터 (진짜 마을이면 쓰지 않습니다)
-  const dummyVillage = useMemo(
-    () =>
-      clip
-        ? getDummyVillage({ id, n: SHOOT_RESIDENTS, level: clip.level, names: SHOOT_NAMES[shootLang] })
-        : getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple, guest: options.guest, cap: options.cap }),
-    [id, options.n, options.level, options.couple, options.guest, options.cap, clip, shootLang],
-  );
+  const dummyVillage = useMemo(() => {
+    if (!clip) return getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple, guest: options.guest, cap: options.cap });
+    const shot = getDummyVillage({ id, n: SHOOT_RESIDENTS, level: clip.level, names: clip.names ?? SHOOT_NAMES[shootLang] });
+    return {
+      ...shot,
+      name: clip.villageName ?? shot.name,
+      // 클립이 정한 내 집 단계 (나 = 0번 주민, 다른 집은 0단계)
+      guestLevels: clip.myHouse === undefined ? shot.guestLevels : { [shot.residents[0].id]: clip.myHouse },
+    };
+  }, [id, options.n, options.level, options.couple, options.guest, options.cap, clip, shootLang]);
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
   // 두 쪽의 모양이 같아서(lib/village/data.ts) 아래 코드는 어느 쪽인지 신경 쓰지 않아도 됩니다
   const village: VillageData = realVillage ?? dummyVillage;
@@ -307,6 +310,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
     setLevelUp(decorLevel > seenDecorLevel ? { id: (levelUp?.id ?? 0) + 1, level: decorLevel } : null);
   }
   const clearLevelUp = useCallback(() => setLevelUp(null), []);
+  // 화면에 띄울 트리 단계 폭죽. 촬영 모드에서는 띄우지 않습니다 (감독이 준비하며 단계를 잠깐 올렸다 내린 것이 찍히지 않게)
+  const decorUp = clip ? null : levelUp;
   // 진행률 게이지 (F008): 알약을 누르면 화면 아래에 장식 길이 뜨고(다시 누르면 닫힘), 달성한 그림을 누르면 마을에서 그 장식이 깜빡입니다
   const toggleGauge = useCallback(() => setOverlay((prev) => (prev?.kind === "gauge" ? null : { kind: "gauge" })), []);
   const pickGaugeStage = (stage: number) => {
@@ -412,12 +417,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 개발용 가짜 주민 (?ghosts=5&ghostwalk=1). 실시간 통신 없이 다른 주민 그리기를 확인·측정합니다
   const residentTotal = village.residents.length;
   // 촬영 모드에서는 클립이 정한 수의 가짜 주민이 걸어 다닙니다
-  const ghostCount = clip ? (clip.ghosts ?? 0) : options.ghosts;
+  const ghostCount = clip ? (clip.ghostSpots?.length ?? clip.ghosts ?? 0) : options.ghosts;
   const ghostWalk = clip ? true : options.ghostwalk;
   // ?ghostemote=1: 가짜 주민이 몇 초마다 감정표현 (촬영 모드에서는 하지 않음)
   const ghostEmote = !clip && options.ghostemote;
   useEffect(() => {
-    if (ghostCount <= 0) return;
+    // 정해진 자리에 서는 가짜 주민(ghostSpots)은 아래 촬영용 효과가 따로 세웁니다
+    if (ghostCount <= 0 || clip?.ghostSpots) return;
     return startGhosts({
       store: remoteStore,
       count: ghostCount,
@@ -432,6 +438,22 @@ export default function VillageView({ id, options, village: realVillage, level, 
       seed: clip ? Number(new URLSearchParams(window.location.search).get("ghostseed")) || clip.ghostSeed : undefined,
     });
   }, [ghostCount, ghostWalk, ghostEmote, options.ghostaccept, emoteStore, greetStore, remoteStore, slots, residentTotal, clip]);
+  // 촬영 모드의 정해진 자리 가짜 주민 (clip.ghostSpots, 하이파이브 샷): from에 세워 두고, 촬영이 시작되면 to로 한 걸음 걸어와 그쪽을 봅니다
+  // (처음 받은 자리에는 바로 서고 그다음 목표부터 걸어가므로, 아래 __photoBuddy와 같은 방법으로 두 번에 나눠 보냅니다)
+  useEffect(() => {
+    const spots = clip?.ghostSpots;
+    if (!spots) return;
+    spots.forEach((s, i) => remoteStore.upsert(ghostId(i), { x: s.from.x, z: s.from.z, tx: s.from.x, tz: s.from.z }));
+    const timer = setInterval(() => {
+      if (shootState.start === null || shootTime() < 0.1) return;
+      clearInterval(timer);
+      spots.forEach((s, i) => remoteStore.upsert(ghostId(i), { x: s.from.x, z: s.from.z, tx: s.to.x, tz: s.to.z }));
+    }, 50);
+    return () => {
+      clearInterval(timer);
+      spots.forEach((_, i) => remoteStore.remove(ghostId(i)));
+    };
+  }, [clip, remoteStore]);
   // 사진 촬영 전용 (window.__photoBuddy): 내 캐릭터 옆에 함께 설 친구 캐릭터 한 명.
   // from에서 to로 한 걸음 걸어와서 to 쪽을 보고 섭니다 (캐릭터는 걸어온 방향을 봅니다)
   useEffect(() => {
@@ -451,7 +473,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const remoteNames = useMemo(() => {
     const names: Record<string, string> = ghostCount > 0 ? ghostNames(ghostCount) : {};
     // 촬영 모드: 가짜 주민 이름도 그 언어의 이름으로
-    if (clip) for (let i = 0; i < ghostCount; i++) names[ghostId(i)] = SHOOT_GHOST_NAMES[shootLang][i % SHOOT_GHOST_NAMES[shootLang].length];
+    if (clip) {
+      const list = clip.ghostNames ?? SHOOT_GHOST_NAMES[shootLang];
+      for (let i = 0; i < ghostCount; i++) names[ghostId(i)] = list[i % list.length];
+    }
     for (const r of village.residents) if (!r.isMe) names[r.id] = r.name;
     return names;
   }, [village.residents, ghostCount, clip, shootLang]);
@@ -463,7 +488,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
     // 촬영 클립이 머리 색을 정했으면 가짜 주민 모두 그 색으로
     const hairColor = clip?.ghostHairColor;
     for (let i = 0; i < ghostCount; i++) {
-      const parts = partsFromSeed(ghostId(i));
+      // 촬영 클립이 바꿀 칸(머리 색·하의 등)을 정했으면 그 칸만 덮어씁니다 (F3ja)
+      const parts = { ...partsFromSeed(ghostId(i)), ...clip?.ghostPartsPatch?.[i] };
       map[ghostId(i)] = hairColor ? { ...parts, hairColor } : parts;
     }
     for (const r of village.residents) if (!r.isMe && r.characterParts) map[r.id] = r.characterParts;
@@ -650,8 +676,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 재방문 배너 (Task 020): 없는 동안 새 장식이 달렸거나 편지 잠금이 풀렸으면, 들어온 순간 한 번 알려 줍니다
   // 💡 "들어온 순간"의 값으로 한 번만 정합니다. 들어와 있는 동안 단계가 오르는 것은 LevelUpEffect가 맡습니다
   // live: 마을을 보고 있는 동안 내 집 레벨이 올라 띄운 배너 (문구만 다름, 12.4)
+  // 촬영 모드에서는 처음부터 띄우지 않고, 클립이 정한 때에만 띄웁니다 (showHouseRevisit)
   const [revisit, setRevisit] = useState<(NonNullable<RevisitBannerData> & { live?: boolean }) | null>(() =>
-    revisitBanner({ seen: loadSeen(id), level: decorLevel, unlocked: !locked, house: myGuestLevel }),
+    clip ? null : revisitBanner({ seen: loadSeen(id), level: decorLevel, unlocked: !locked, house: myGuestLevel }),
   );
   // 내 집 레벨이 오른 순간의 작은 폭죽 "Lv.n!" (트리 단계의 LevelUpEffect를 그대로 씀)
   const [houseUp, setHouseUp] = useState<{ id: number; level: number } | null>(null);
@@ -1314,7 +1341,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
   };
   const overlayOpen = overlay !== null;
   // 감정표현을 쓸 수 있는 때: 3D가 다 뜬 뒤, 다른 창이 없고 걷는 화면일 때 (트리 전체 보기에서는 내 캐릭터가 작아서 뺌)
-  const emoteReady = entered && !overlayOpen && !isTreeView && !clip;
+  const emoteReady = entered && !overlayOpen && !isTreeView && (!clip || clip.hud === true);
   // 쓸 수 없게 되면(창이 열리거나 트리 전체 보기) 꽃잎 메뉴를 접습니다 (그리는 도중에 맞추는 방식)
   const [seenEmoteReady, setSeenEmoteReady] = useState(emoteReady);
   if (emoteReady !== seenEmoteReady) {
@@ -1341,6 +1368,12 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const promptSent = nearResident && !nearResident.isMe && sentTo.includes(nearResident.id);
 
   // ── 촬영 모드(?shoot=)에서만: 감독이 화면 상태를 바꿀 때 쓰는 일들과, 3D에 끼울 촬영용 카메라 ──
+  // 감독이 올리라고 한 내 집 단계 (홍보 샷 U1·U2). 편지가 와서 진행 숫자를 다시 읽었을 때와 같은 applyGuestLevels로 반영합니다
+  const [shootRaise, setShootRaise] = useState<number | null>(null);
+  useEffect(() => {
+    if (shootRaise === null || !me) return;
+    applyGuestLevels({ ...shownGuestLevels.current, [me.id]: shootRaise });
+  }, [shootRaise, me, applyGuestLevels]);
   const shootActions = useMemo<ShootActions | null>(
     () =>
       clip
@@ -1373,9 +1406,18 @@ export default function VillageView({ id, options, village: realVillage, level, 
               const resident = village.residents[i];
               if (resident) setShootSent((prev) => (prev.includes(resident.id) ? prev : [...prev, resident.id]));
             },
+            // 편지가 도착해 진행 숫자를 다시 읽었을 때와 같은 길로 올립니다 (배너 + "Lv.n!" 폭죽). 실제 반영은 아래 효과가 합니다
+            raiseHouse: (lv) => setShootRaise(lv),
+            showHouseRevisit: () => {
+              setRevisit({ kind: "house", to: myGuestLevel });
+            },
+            acceptGreet: (i) => {
+              const spot = clip.ghostSpots?.[i];
+              if (spot) greetStore.receiveAccept(ghostId(i), MY_EMOTE_ID, spot.to);
+            },
           }
         : null,
-    [clip, walkStore, village.residents, handleMailboxSelect, slots],
+    [clip, walkStore, village.residents, handleMailboxSelect, slots, myGuestLevel, greetStore],
   );
   const trailerScene = useMemo(
     () => (clip ? {
@@ -1390,8 +1432,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
           } : undefined),
     [clip],
   );
-  // 촬영 모드에서는 화면 위 버튼·안내를 모두 숨기고 3D만 보입니다
-  const showHud = !clip;
+  // 촬영 모드에서는 화면 위 버튼·안내를 모두 숨기고 3D만 보입니다 (서비스 화면을 찍는 클립(hud: true)만 그대로 보임)
+  const showHud = !clip || clip.hud === true;
 
   return (
     // h-dvh: 휴대폰 주소창을 뺀 실제 화면 높이
@@ -1444,7 +1486,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       )}
 
       {/* 감정표현 효과 (나와 다른 주민의 머리 주변에 터지는 겨울 만화 기호) */}
-      {!clip && <EmoteEffectLayer store={emoteStore} remoteStore={remoteStore} />}
+      {(!clip || clip.hud) && <EmoteEffectLayer store={emoteStore} remoteStore={remoteStore} />}
 
       {/* 우체통 가까이 가면 뜨는 "편지 쓰기" 말풍선 버튼 (촬영 모드에서는 클립이 보이라고 할 때만) */}
       {(!clip || clip.prompt) && (
@@ -1542,19 +1584,19 @@ export default function VillageView({ id, options, village: realVillage, level, 
             {/* 단계가 올라간 순간: 작은 폭죽과 함께 뜨는 "몇 % 달성" 글자 (말풍선 바탕 없음, 11.29 미팅 #22) */}
             <LevelUpEffect
               data={
-                levelUp && {
-                  id: levelUp.id,
-                  title: t.decorLevelUpTitle.replace("{n}", String(levelUp.level * 10)),
+                decorUp && {
+                  id: decorUp.id,
+                  title: t.decorLevelUpTitle.replace("{n}", String(decorUp.level * 10)),
                   // 트리 장식이 달리는 단계(20·40·60%)는 "장식이 추가되었습니다.", 나머지는 "새 장식 + 이름" (11.30 사용자 요청)
-                  ...(ORNAMENT_LEVELS.includes(levelUp.level)
+                  ...(ORNAMENT_LEVELS.includes(decorUp.level)
                     ? { label: t.decorOrnamentAdded, names: "" }
-                    : { label: t.decorNewLabel, names: t.decorNames[levelUp.level - 1] ?? "" }),
+                    : { label: t.decorNewLabel, names: t.decorNames[decorUp.level - 1] ?? "" }),
                 }
               }
               onDone={clearLevelUp}
             />
             {/* 내 집 레벨이 오른 순간: 같은 작은 폭죽 + "Lv.n!" + 집 이름 (트리 단계가 동시에 오르면 그쪽을 먼저) */}
-            {!levelUp && (
+            {!decorUp && (
               <LevelUpEffect
                 data={houseUp && { id: houseUp.id, title: `Lv.${houseUp.level}!`, label: "", names: t.guestLevelNames[houseUp.level] ?? "" }}
                 onDone={clearHouseUp}
@@ -1594,7 +1636,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
           </div>
         )}
 
-        <BottomBar
+        {/* 촬영 클립이 아래 줄(트리 보기·안내 문구·메뉴)을 빼라고 했으면 그리지 않습니다 (F3ja) */}
+        {!clip?.hideBottomBar && <BottomBar
           treeView={isTreeView}
           showHint={!overlayOpen && !isTreeView}
           labels={{ hint: t.tapHint, treeView: t.treeView, backToVillage: t.backToVillage, menu: t.menu, menuUnread: t.newsUnread }}
@@ -1610,7 +1653,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
               : undefined
           }
           onOpenMenu={openMenu}
-        />
+        />}
       </div>
       )}
 
@@ -1838,6 +1881,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
         couple={village.kind === "couple"}
         captureRef={storyCaptureRef}
         onToast={showToast}
+        shoot={clip !== undefined}
       />
       {/* 초대 창: 초대 링크를 카카오톡·LINE으로 보내거나 복사 (12.4) */}
       <Overlay open={overlay?.kind === "invite"} onClose={closeOverlay} title={t.invite}>

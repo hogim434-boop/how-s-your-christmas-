@@ -25,6 +25,9 @@ import { softDot } from "./particles";
 import { EMOTE_EFFECT_HEIGHT, placeEmoteBursts, placeEmoteEffect } from "./EmoteEffects";
 import { MY_EMOTE_ID, currentEmotePose, type EmoteStore } from "@/lib/village/emoteStore";
 import type { CharacterScreen } from "@/lib/village/emoteWheel";
+import { shootState, shootTime } from "@/lib/trailer/shootState";
+import { buildCurvePath, pointAt, walkProgress, type CurvePath } from "@/lib/trailer/curveWalk";
+import { WALK_SPEED } from "@/lib/village/walker";
 
 /** 효과 자리 계산용 임시 좌표 (매 장면 새로 만들지 않게 하나를 재사용합니다) */
 const EFFECT_POINT = new THREE.Vector3();
@@ -85,6 +88,10 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
   const walking = useRef(false);
   // 감정표현: 마지막으로 반영한 감정표현 번호
   const emoteSeq = useRef(-1);
+  // 걸음 빠르기 배율 (촬영 모드의 곡선 걷기에서만 1이 아님)
+  const strideScale = useRef(1);
+  // 촬영 모드의 곡선 걷기: 지금 따라가는 곡선 (shootState.walk가 바뀌면 새로 만듭니다)
+  const curve = useRef<{ key: object; path: CurvePath } | null>(null);
 
   // 새 목표가 들어오면 지금 서 있는 곳에서 그 목표까지, 트리·집을 돌아가는 길을 찾습니다 (walker.ts의 planRoute)
   useEffect(() => {
@@ -102,8 +109,48 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
     walking.current = next;
   };
 
+  /**
+   * 촬영 모드의 곡선 걷기 (학생회 스토리 트레일러, lib/trailer/curveWalk.ts)
+   * 지금 자리에서 출발해 경유지를 지나는 둥근 곡선 위를, 천천히 출발 → 일정하게 → 천천히 멈춤으로 걷습니다.
+   * 💡 평소 화면에서는 shootState.walk가 늘 비어 있어 이 함수를 부르지 않습니다.
+   */
+  const moveOnCurve = (g: THREE.Group, delta: number, walk: NonNullable<typeof shootState.walk>) => {
+    const w = walker.current;
+    if (curve.current?.key !== walk) {
+      // 새 곡선: 지금 서 있는 자리를 첫 점으로 넣습니다 (첫 경유지가 바로 이 자리이고 점이 2개 이상일 때만 빼요.
+      //  점이 하나뿐인 곡선은 방향을 정할 수 없어서입니다)
+      const first = walk.points[0];
+      const same = walk.points.length >= 2 && first && Math.hypot(first.x - w.x, first.z - w.z) < 1e-3;
+      const from = same ? [] : [{ x: w.x, z: w.z }];
+      curve.current = { key: walk, path: buildCurvePath([...from, ...walk.points]) };
+      w.route = [];
+    }
+    const path = curve.current.path;
+    const k = (shootTime() - walk.at) / walk.seconds;
+    if (k <= 0) return;
+    const p = pointAt(path, walkProgress(k));
+    const moved = Math.hypot(p.x - w.x, p.z - w.z);
+    // 몸 방향: 곡선이 향하는 쪽으로 부드럽게 (각도의 가장 짧은 길로). 도착한 뒤에도 마지막 방향을 마저 돌아봅니다
+    let diff = p.heading - w.rotY;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    w.rotY += diff * Math.min(1, 14 * Math.min(delta, 0.05));
+    w.x = p.x;
+    w.z = p.z;
+    g.rotation.y = w.rotY;
+    g.position.set(w.x, heightAt(w.x, w.z), w.z);
+    store.setPos(w.x, w.z);
+    // 실제 빠르기에 맞춰 걸음 빠르기를 바꿉니다 (천천히 걸을 땐 다리도 천천히)
+    const speed = delta > 0 ? moved / delta : 0;
+    strideScale.current = Math.min(1.5, Math.max(0.35, speed / WALK_SPEED));
+    setWalking(k < 1 && moved > 1e-4);
+  };
+
   /** 한 장면만큼 걷습니다 (서 있는 중이면 아무것도 하지 않음) */
   const move = (g: THREE.Group, delta: number) => {
+    if (shootState.walk) {
+      moveOnCurve(g, delta, shootState.walk);
+      return;
+    }
     const w = walker.current;
     // 서 있는 중이면(경유지가 없으면) 아무것도 하지 않습니다
     if (w.route.length === 0) return;
@@ -152,7 +199,7 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
     }
     const emote = emoteStore ? currentEmotePose(emoteStore, MY_EMOTE_ID, performance.now()) : null;
     // 팔다리 동작 (서 있을 때도 숨 쉬듯 조금 움직이므로 매 장면 부릅니다). 감정표현 중이면 그 자세를 섞습니다
-    animateChibi(chibi, delta, walking.current, emote);
+    animateChibi(chibi, delta, walking.current, emote, strideScale.current);
     move(g, delta);
     // 감정표현 효과를 머리 위로 옮깁니다. 캐릭터를 옮긴 "뒤"에 해야 한 장면씩 늦게 따라오지 않습니다
     if (emoteStore) {

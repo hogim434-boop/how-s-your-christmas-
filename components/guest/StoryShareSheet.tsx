@@ -49,6 +49,22 @@ interface StoryShareSheetProps {
   captureRef?: MutableRefObject<StoryCaptureFn | null>;
   /** 화면 아래 짧은 안내 띄우기 */
   onToast: (message: string) => void;
+  /**
+   * 개발용 홍보 촬영 모드(?shoot=, 연습용 마을에서만)인지. true면 서비스 화면처럼 보이게:
+   * 연습용 안내 문구를 숨기고, 링크를 운영 주소로 보여 주고, 「스토리」를 누르면 휴대폰에서 공유를 마치고 돌아왔을 때의 안내를 띄웁니다.
+   * 만든 스토리 이미지는 촬영 프로그램이 원본 그대로 저장하도록 window.__shootExtra에 넣어 둡니다
+   */
+  shoot?: boolean;
+}
+
+/** 촬영 모드에서 링크 칸에 보여 줄 운영 주소 */
+const SHOOT_ORIGIN = "https://www.howsyourchristmas.com";
+
+declare global {
+  interface Window {
+    /** 촬영 모드: 촬영 프로그램이 영상과 함께 따로 저장할 파일 (label = 파일 이름, 확장자 제외) */
+    __shootExtra?: { label: string; blob: Blob };
+  }
 }
 
 /** 연습용 마을의 가짜 코드 (주소 모양만 보여 주기 위한 값) */
@@ -216,7 +232,7 @@ function ShareIcon({ label, circle, disabled, href, onClick, children }: { label
   );
 }
 
-export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count, couple = false, captureRef, onToast }: StoryShareSheetProps) {
+export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count, couple = false, captureRef, onToast, shoot = false }: StoryShareSheetProps) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
   const houseRef = useRef<HTMLDivElement>(null);
@@ -256,6 +272,7 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
         const file = await buildStoryImage(photo, svg, { headline: t.storyImageHeadline, sub: t.storyImageSub, sticker: t.storyImageSticker, appName: t.appName }, fontFamily);
         if (cancelled) return;
         previewUrl = URL.createObjectURL(file);
+        if (shoot) window.__shootExtra = { label: "S2_story_image", blob: file };
         setReady({ code, file, previewUrl });
         setFailed(false);
       } catch {
@@ -268,9 +285,9 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setReady(null);
     };
-  }, [open, isDemo, villageId, level, captureRef, attempt, t.storyImageHeadline, t.storyImageSub, t.storyImageSticker, t.appName]);
+  }, [open, isDemo, villageId, level, captureRef, attempt, shoot, t.storyImageHeadline, t.storyImageSub, t.storyImageSticker, t.appName]);
 
-  const link = ready ? storyUrl(window.location.origin, ready.code, locale) : "";
+  const link = ready ? storyUrl(shoot ? SHOOT_ORIGIN : window.location.origin, ready.code, locale) : "";
   // LINE에는 링크만 보냅니다. 받는 쪽 대화방에 링크 미리보기 카드(제목·설명·그림)가 떠서 따로 글을 붙이지 않음 (12.5 사용자 결정)
   const lineUrl = ready ? lineShareUrl("", link) : "";
 
@@ -301,6 +318,11 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
   // 스토리: 링크 복사 + 이미지 공유 창
   async function shareStory() {
     if (!ready) return;
+    // 촬영 모드: 컴퓨터 브라우저에는 공유 창이 없어서, 휴대폰에서 공유를 마치고 돌아왔을 때 보이는 안내만 띄웁니다
+    if (shoot) {
+      onToast(PASTE_HINT[locale]);
+      return;
+    }
     // ⚠️ 공유 창은 "버튼을 누른 그 순간"에만 열 수 있어서, 복사를 기다리지 않고 복사·공유를 동시에 시작합니다
     // copying: 복사에 성공하면 true
     const copying =
@@ -476,7 +498,7 @@ export function StoryShareSheet({ open, onClose, villageId, isDemo, level, count
           </button>
         </div>
 
-        {isDemo && (
+        {isDemo && !shoot && (
           <p className="mt-3 text-center text-xs" style={{ color: UI_COLORS.muted }}>
             {t.storyDemo}
           </p>

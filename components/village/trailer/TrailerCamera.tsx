@@ -22,6 +22,8 @@ export function TrailerCamera({ clip }: { clip: Clip }) {
   const playerRef = useRef<import("three").Object3D | null>(null);
   // 지금 카메라 자세 (느슨하게 따라갈 때 이전 값이 필요합니다)
   const current = useRef<CamPose | null>(null);
+  // 카메라의 원래 near 값 (클립이 near를 안 정하면 이 값을 씁니다)
+  const baseNear = useRef<number | null>(null);
 
   useFrame(({ camera, scene }, delta) => {
     const p = findPlayer(scene, playerRef);
@@ -41,8 +43,11 @@ export function TrailerCamera({ clip }: { clip: Clip }) {
     camera.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
     camera.lookAt(pose.look[0], pose.look[1], pose.look[2]);
     const cam = camera as PerspectiveCamera;
-    if (cam.fov !== pose.fov) {
+    baseNear.current ??= cam.near;
+    const near = goal.near ?? baseNear.current;
+    if (cam.fov !== pose.fov || cam.near !== near) {
       cam.fov = pose.fov;
+      cam.near = near;
       cam.updateProjectionMatrix();
     }
   });

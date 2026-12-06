@@ -4,7 +4,11 @@
 // 카메라 자세(CamPose) = 카메라가 있는 자리(pos) + 바라보는 점(look) + 시야각(fov, 작을수록 확대)
 
 export type Vec3 = readonly [number, number, number];
-export type CamPose = { pos: Vec3; look: Vec3; fov: number };
+/**
+ * 카메라 자세. near(선택)는 "이보다 가까운 것은 그리지 않는 거리"(칸)입니다.
+ * 카메라를 대왕 트리 가지 속에 둘 때 렌즈 바로 앞의 가지만 빼고 찍으려고 씁니다 (없으면 평소 값)
+ */
+export type CamPose = { pos: Vec3; look: Vec3; fov: number; near?: number };
 
 /** 카메라를 정할 때 알 수 있는 것들 */
 export type CamContext = {
@@ -58,3 +62,53 @@ export function fromPlayer(p: NonNullable<CamContext["player"]>, forward: number
 }
 
 export const deg = (d: number) => (d * Math.PI) / 180;
+
+// ── 곡선으로 부드럽게 움직이기 (학생회 스토리 트레일러, docs/marketing/school-story-prompt.md) ──
+// 💡 mixPose는 두 점 사이를 "직선"으로 갑니다. 여러 점을 이으면 점마다 방향이 꺾여서 뚝뚝 끊겨 보여요.
+//    아래 도구는 여러 점을 "지나는 곡선"(캣멀-롬 곡선)을 그려서, 방향이 꺾이지 않고 둥글게 이어지게 합니다.
+
+/** 사인 곡선 이징: 천천히 출발해 천천히 멈춤 (easeInOut보다 부드러움) */
+export const easeInOutSine = (x: number) => -(Math.cos(Math.PI * x) - 1) / 2;
+
+/**
+ * 시간 곡선 [from, to] → 0~1. 일정한 속도(선형)와 사인 이징을 섞습니다.
+ * 💡 끝에서도 속도가 0이 되지 않아(soft가 1보다 작으면), 다음 장면으로 넘어가는 전환 구간에서도 카메라가 계속 흐릅니다.
+ * @param soft 0 = 일정한 속도, 1 = 완전히 멈췄다 출발 (기본 0.6)
+ */
+export function glide(t: number, from: number, to: number, soft = 0.6): number {
+  const x = clamp01((t - from) / (to - from));
+  return mix(x, easeInOutSine(x), soft);
+}
+
+/** 한 축의 캣멀-롬 곡선 (p1 → p2 구간, s = 0~1) */
+function catmull1(p0: number, p1: number, p2: number, p3: number, s: number): number {
+  const s2 = s * s;
+  const s3 = s2 * s;
+  return 0.5 * (2 * p1 + (-p0 + p2) * s + (2 * p0 - 5 * p1 + 4 * p2 - p3) * s2 + (-p0 + 3 * p1 - 3 * p2 + p3) * s3);
+}
+
+/**
+ * 여러 점을 차례로 "지나가는" 매끄러운 곡선 위의 자리. k = 0이면 첫 점, 1이면 마지막 점.
+ * 구간마다 같은 시간을 씁니다 (점 사이 거리를 비슷하게 두면 속도도 고르게 됩니다)
+ */
+export function catmullRom(points: readonly number[][], k: number): number[] {
+  const n = points.length;
+  if (n === 1) return [...points[0]];
+  const x = clamp01(k) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(x));
+  const s = x - i;
+  // 양 끝은 바깥으로 한 점을 더 늘린 것처럼 계산해, 처음·끝에서도 곡선이 자연스럽게 시작·끝납니다
+  const p0 = points[i - 1] ?? points[i].map((v, a) => 2 * v - points[i + 1][a]);
+  const p1 = points[i];
+  const p2 = points[i + 1];
+  const p3 = points[i + 2] ?? p2.map((v, a) => 2 * v - p1[a]);
+  return p1.map((_, a) => catmull1(p0[a], p1[a], p2[a], p3[a], s));
+}
+
+/** 여러 카메라 자세를 곡선으로 이은 자세 (자리·바라보는 점·시야각 모두) */
+export function curvePose(keys: readonly CamPose[], k: number): CamPose {
+  const pos = catmullRom(keys.map((p) => [...p.pos]), k);
+  const look = catmullRom(keys.map((p) => [...p.look]), k);
+  const fov = catmullRom(keys.map((p) => [p.fov]), k)[0];
+  return { pos: [pos[0], pos[1], pos[2]], look: [look[0], look[1], look[2]], fov };
+}
