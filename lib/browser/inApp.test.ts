@@ -10,10 +10,6 @@ const INSTAGRAM_IOS =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101 (iPhone15,2; iOS 18_1; ja_JP; ja; scale=3.00; 1179x2556; 658404297)";
 const INSTAGRAM_ANDROID =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0 Mobile Safari/537.36 Instagram 357.0.0.25.101 Android";
-const X_IOS =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.70";
-const X_ANDROID =
-  "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0 Mobile Safari/537.36 TwitterAndroid";
 const SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 
@@ -23,11 +19,6 @@ describe("detectInApp", () => {
     expect(detectInApp(KAKAO_ANDROID)).toBe("kakaotalk");
     expect(detectInApp(INSTAGRAM_IOS)).toBe("instagram");
     expect(detectInApp(INSTAGRAM_ANDROID)).toBe("instagram");
-  });
-
-  it("X(트위터) 안의 브라우저를 알아냅니다 (광고로 온 사람)", () => {
-    expect(detectInApp(X_IOS)).toBe("x");
-    expect(detectInApp(X_ANDROID)).toBe("x");
   });
 
   it("보통 브라우저는 null", () => {
@@ -65,21 +56,6 @@ describe("externalBrowserUrl (인스타그램)", () => {
   });
 });
 
-describe("externalBrowserUrl (X)", () => {
-  it("아이폰: 광고 추적값까지 그대로 Safari로 넘깁니다", () => {
-    expect(externalBrowserUrl("x", "https://example.com/?twclid=abc&lang=ja", X_IOS)).toBe(
-      "x-safari-https://example.com/?twclid=abc&lang=ja",
-    );
-  });
-
-  it("안드로이드: intent 주소로 Chrome에게 부탁합니다", () => {
-    expect(externalBrowserUrl("x", "https://example.com/?twclid=abc", X_ANDROID)).toBe(
-      "intent://example.com/?twclid=abc#Intent;scheme=https;package=com.android.chrome;" +
-        "S.browser_fallback_url=https%3A%2F%2Fexample.com%2F%3Ftwclid%3Dabc;end",
-    );
-  });
-});
-
 describe("shouldEscape", () => {
   it("처음 열리면 넘깁니다", () => {
     expect(shouldEscape("line", "https://example.com/invite/abc", false)).toBe(true);
@@ -92,7 +68,6 @@ describe("shouldEscape", () => {
 
   it("이번 방문에서 이미 시도했으면 넘기지 않습니다", () => {
     expect(shouldEscape("kakaotalk", "https://example.com/", true)).toBe(false);
-    expect(shouldEscape("x", "https://example.com/", true)).toBe(false);
     expect(shouldEscape("line", "https://example.com/", true)).toBe(false);
   });
 });
