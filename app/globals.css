@@ -193,6 +193,16 @@
 
 /* 첫 화면 배경 영상에서 트리 꼭대기 별이 뜨는 순간, 로고 뒤 금빛 번짐이 커졌다가 잦아듭니다 (LoginScreen.tsx의 logoGlow) */
 /* 처음·끝 값은 로고의 평소 그림자와 같아서, 움직임이 끝나도 덜컹거리지 않습니다 */
+/* 로그인 창(12.8): 아래에서 올라오기 + 뒤 그늘이 서서히 */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes logo-glow {
   0%,
   100% {

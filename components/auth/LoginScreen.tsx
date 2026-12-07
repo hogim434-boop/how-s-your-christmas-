@@ -10,7 +10,7 @@
 //  - 구글: /auth/google/start → 구글 로그인 화면 → /auth/google/callback (12.1, 같은 직접 통신 방식)
 //  로그인이 끝나면 서버가 알맞은 화면(가려던 곳·초대받은 마을·내 마을·마을 만들기)으로 보내 줍니다.
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { DM_Serif_Display } from "next/font/google";
 import { LanguageButton } from "@/components/LanguageButton";
@@ -22,6 +22,7 @@ import { currentInAppSource } from "@/lib/browser/inApp";
 import { daysUntilChristmas } from "@/lib/village/dday";
 import { ChevronRight } from "lucide-react";
 import { LoginButtons } from "./LoginButtons";
+import { LoginSheet } from "./LoginSheet";
 import { useLogoGlow } from "./LogoGlow";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Messages } from "@/i18n/messages";
@@ -88,6 +89,8 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
   // 그 밖의 사람(광고 등으로 처음 온 사람)에게는 「村を作る」를 크게 보여 줍니다 (12.7)
   const loginMode = Boolean(inviteCode || next || error || notice);
   const [showLogin, setShowLogin] = useState(false);
+  // 로그인 창 닫기 (창 안에서 효과의 의존값으로 쓰여서, 매번 새로 만들지 않게 useCallback)
+  const closeLogin = useCallback(() => setShowLogin(false), []);
   // 크리스마스까지 남은 날 (12.25 당일·이후는 null → 숨김).
   // 💡 서버와 휴대폰의 날짜가 자정 근처에서 다를 수 있어서, 화면이 뜬 뒤 휴대폰 시각으로 계산합니다
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
@@ -120,24 +123,10 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         />
       )}
 
-      {/* ── 위 줄 (12.7 D안): 왼쪽 언어 고르기(日本語 | 한국어 | English 세 칸이 늘 보임, 사용자 요청) · 오른쪽 「ログイン」 ── */}
-      {/* z-10: 펼친 언어 목록이 아래 로고에 가려지지 않게 합니다. safe-area: 휴대폰 위쪽 노치를 피합니다 */}
-      <div className={`${RISE} pointer-events-auto absolute inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center justify-between`}>
+      {/* ── 오른쪽 위: 언어 고르기(日本語 | 한국어 | English 세 칸이 늘 보임) ── 12.8: 「ログイン」은 큰 버튼 아래로 옮겼습니다 */}
+      {/* z-10: 아래 로고보다 위에 뜹니다. safe-area: 휴대폰 위쪽 노치를 피합니다 */}
+      <div className={`${RISE} pointer-events-auto absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10`}>
         <LanguageButton />
-        {/* 이미 가입한 사람(새 폰·다른 브라우저)이 들어오는 길: 누르면 큰 버튼 아래에 로그인 버튼이 펼쳐집니다 */}
-        {!loginMode && !showLogin && (
-          <button
-            type="button"
-            onClick={() => {
-              setShowLogin(true);
-              recordStartStep("login_open");
-            }}
-            className="flex h-9 items-center rounded-full border border-white/30 px-4 text-[12px] font-semibold text-white/90 backdrop-blur-md transition active:scale-[0.97]"
-            style={{ backgroundColor: TITLE_COLORS.glass }}
-          >
-            {t.loginLink}
-          </button>
-        )}
       </div>
 
       {/* ── 위: 로고 ── */}
@@ -245,12 +234,21 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
                 {daysLeft === 1 ? t.landingDaysLeftOne : t.landingDaysLeft.replace("{days}", String(daysLeft))}
               </p>
             )}
-            {/* 위의 「ログイン」을 누르면 여기에 로그인 버튼이 펼쳐집니다 */}
-            {showLogin && (
-              <div className="mt-3">
-                <LoginButtons query={query} />
-              </div>
-            )}
+            {/* 이미 가입한 사람(새 폰·다른 브라우저)이 들어오는 길 (12.8: Duolingo처럼 큰 버튼 바로 아래 작은 글자).
+                누르면 아래에서 로그인 창이 올라옵니다 (LoginSheet) */}
+            <p style={delay(700)} className={`${RISE} mt-1 flex items-center justify-center gap-1 text-[12px] text-white/60`}>
+              {t.haveAccount}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLogin(true);
+                  recordStartStep("login_open");
+                }}
+                className="min-h-11 px-1 font-semibold text-white/90 underline underline-offset-4 transition hover:text-white"
+              >
+                {t.loginLink}
+              </button>
+            </p>
           </>
         )}
         {/* 공식 인스타그램 (12.3): 로그인 버튼보다 눈에 띄지 않게, 구석 글자처럼 작고 흐린 동그란 아이콘.
@@ -269,6 +267,9 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         {/* 이용약관·개인정보처리방침 (12.4): 구석 글자처럼 작고 흐리게 */}
         <LegalLinks style={delay(960)} className={`${RISE} -mt-2 text-white/55`} />
       </div>
+
+      {/* 아래에서 올라오는 로그인 창 (12.8) */}
+      <LoginSheet open={showLogin} onClose={closeLogin} query={query} />
 
     </div>
   );

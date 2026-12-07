@@ -287,6 +287,8 @@ export type Messages = {
   landingDaysLeftOne: string;
   /** 첫 화면의 작은 「ログイン」 (12.7): 이미 가입한 사람이 로그인 버튼을 펼칩니다 */
   loginLink: string;
+  /** 첫 화면 「ログイン」 앞의 작은 글자 (12.8): 이미 가입한 사람을 위한 안내 */
+  haveAccount: string;
   /** 큰 로그인 버튼 아래, 나머지 로그인 방법을 펼치는 작은 글자 (12.7) */
   otherLoginMethods: string;
   /** 옷 입히기를 마친 뒤 로그인 단계의 제목 (12.7) */
@@ -787,10 +789,11 @@ const messages = {
     loginWithLine: "LINEではじめる",
     loginWithKakao: "カカオではじめる",
     loginWithGoogle: "Googleではじめる",
-    startCta: "10秒で村を作る",
+    startCta: "今すぐ村を作る",
     landingDaysLeft: "12/25まで あと{days}日",
     landingDaysLeftOne: "12/25まで あと1日",
     loginLink: "ログイン",
+    haveAccount: "アカウントをお持ちの方は",
     otherLoginMethods: "他の方法でログイン",
     startLoginTitle: "ログインして村へ",
     startBack: "戻る",
@@ -1236,10 +1239,11 @@ const messages = {
     loginWithLine: "LINE으로 시작하기",
     loginWithKakao: "카카오로 시작하기",
     loginWithGoogle: "Google로 시작하기",
-    startCta: "10초 만에 마을 만들기",
+    startCta: "지금 바로 마을 만들기",
     landingDaysLeft: "12/25까지 {days}일 남았어요",
     landingDaysLeftOne: "12/25까지 1일 남았어요",
     loginLink: "로그인",
+    haveAccount: "이미 계정이 있다면",
     otherLoginMethods: "다른 방법으로 로그인",
     startLoginTitle: "로그인하고 마을로",
     startBack: "뒤로",
