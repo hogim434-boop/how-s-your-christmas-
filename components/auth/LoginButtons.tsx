@@ -38,13 +38,15 @@ const SMALL = `${BASE} h-11 text-[13px]`;
 interface LoginButtonsProps {
   /** 로그인 주소 뒤에 붙일 값 (?next=...&invite=...). 없으면 빈 글자 */
   query: string;
+  /** LINE 앱(LIFF)으로 갈 때만 쓸 값 (LineLoginButton 참고). 없으면 query */
+  liffQuery?: string;
   /** 버튼을 누른 순간 (단계 기록용). 이동은 막지 않습니다 */
   onTap?: (provider: LoginProvider) => void;
   /** 처음부터 나머지 방법을 펼쳐 둘지 */
   defaultOpen?: boolean;
 }
 
-export function LoginButtons({ query, onTap, defaultOpen = false }: LoginButtonsProps) {
+export function LoginButtons({ query, liffQuery, onTap, defaultOpen = false }: LoginButtonsProps) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
   const [primary, ...others] = loginOrder(locale);
@@ -62,7 +64,7 @@ export function LoginButtons({ query, onTap, defaultOpen = false }: LoginButtons
     // onClickCapture: 버튼 안의 이동보다 먼저 기록을 남깁니다
     const body =
       provider === "line" ? (
-        <LineLoginButton query={query} className={className} style={style}>
+        <LineLoginButton query={query} liffQuery={liffQuery} className={className} style={style}>
           <MessageCircle className="size-[18px]" aria-hidden="true" />
           {labels.line}
         </LineLoginButton>

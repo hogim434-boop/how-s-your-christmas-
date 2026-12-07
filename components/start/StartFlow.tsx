@@ -92,6 +92,8 @@ export function StartFlow({ signedIn }: StartFlowProps) {
 
   // 로그인 주소 뒤에 붙일 값: 로그인이 끝나면 고른 값을 실은 마을 만들기 주소로 돌아옵니다
   const loginQuery = draft ? `?${new URLSearchParams({ next: draftFinishPath(draft) }).toString()}` : "";
+  // LINE 앱(LIFF)으로 갈 때는 next 안에 주소를 겹쳐 넣지 않고 고른 값만 평평하게 보냅니다 (LINE이 값을 한 번 풀어서 겹친 주소가 깨짐, 12.7)
+  const liffQuery = draft ? `?${draftQuery(draft)}` : undefined;
 
   return (
     <div className="flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
@@ -135,7 +137,7 @@ export function StartFlow({ signedIn }: StartFlowProps) {
           {/* 방금 꾸민 내 캐릭터: "이 아이를 저장하려면 로그인" */}
           <CharacterPreview parts={parts} label={t.customize} />
           <div className="mx-auto w-full max-w-xs">
-            <LoginButtons query={loginQuery} onTap={(provider) => recordStartStep("login_tap", provider)} />
+            <LoginButtons query={loginQuery} liffQuery={liffQuery} onTap={(provider) => recordStartStep("login_tap", provider)} />
           </div>
         </div>
       )}

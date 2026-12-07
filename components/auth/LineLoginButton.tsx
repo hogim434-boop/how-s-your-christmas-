@@ -14,16 +14,18 @@ import { currentInAppSource } from "@/lib/browser/inApp";
 interface LineLoginButtonProps {
   /** 주소 뒤에 붙일 값 (?next=...&invite=...). 없으면 빈 글자 */
   query: string;
+  /** LIFF(LINE 앱)로 갈 때만 쓸 값. 없으면 query. 로그인 전 만들기에서 고른 값을 평평하게 넘길 때 씁니다 (12.7, lib/auth/lineStart.ts) */
+  liffQuery?: string;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }
 
-export function LineLoginButton({ query, className, style, children }: LineLoginButtonProps) {
+export function LineLoginButton({ query, liffQuery, className, style, children }: LineLoginButtonProps) {
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
     // 누르는 순간 링크 주소만 바꾸면 브라우저가 바뀐 주소로 이동합니다
     if (currentInAppSource()) {
-      e.currentTarget.href = liffLoginUrl(query);
+      e.currentTarget.href = liffLoginUrl(liffQuery ?? query);
     }
   };
 
