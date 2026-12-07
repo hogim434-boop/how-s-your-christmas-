@@ -1466,6 +1466,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           villageRadius={villageRadius}
           nameTags={nameTags}
           sentTo={sentTo}
+          couple={village.kind === "couple"}
           onMailboxSelect={handleMailboxSelect}
           mailboxSpots={mailboxSpots}
           onNearMailboxChange={setNearMailbox}

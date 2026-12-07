@@ -88,6 +88,8 @@ interface VillageSceneProps {
   christmas: boolean;
   /** 하늘: 아침 / 밤 */
   sky: SkyMode;
+  /** 커플 마을이면 true: 우체통을 하트 모양으로 그립니다 (12.7) */
+  couple?: boolean;
   onMailboxSelect: (residentId: string) => void;
   /** 우체통 자리 목록 (가까이 가면 뜨는 "편지 쓰기" 버튼용) */
   mailboxSpots: Spot[];
@@ -126,6 +128,7 @@ function VillageScene({
   treeView,
   christmas,
   sky,
+  couple = false,
   onMailboxSelect,
   mailboxSpots,
   onNearMailboxChange,
@@ -257,9 +260,9 @@ function VillageScene({
         })}
 
         {/* 모든 우체통을 한 번에 그립니다 (12.4 집 경량화 ②: 몸통·보냄 불·빛 번짐 각 1번) */}
-        <Mailboxes slots={slots} residentIds={residentIds} sentTo={sentTo} onSelect={onMailboxSelect} />
+        <Mailboxes slots={slots} residentIds={residentIds} sentTo={sentTo} onSelect={onMailboxSelect} couple={couple} />
         {/* 우체통 리스는 모든 우체통 것을 한 번에 그립니다 */}
-        <MailboxWreaths slots={slots} />
+        <MailboxWreaths slots={slots} couple={couple} />
 
         {/* 산타 비행(F018): 연출 기간 + 100% 달성(10단계) + 트리 전체 보기, 세 가지가 모두 맞을 때만 */}
         <Decorations level={level} slots={slots} ornaments={ornaments} onOrnamentPick={onOrnamentPick} santaFlying={christmas && treeView && level >= 10} christmas={christmas} />
