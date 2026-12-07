@@ -26,6 +26,7 @@
 // 💡 브라우저에서 바로 불러도 안전한 이유: 그 함수는 "로그인한 본인"으로만 마을을 만들고, 규칙은 데이터베이스가 한 번 더 확인합니다.
 
 import { useEffect, useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LanguageButton } from "@/components/LanguageButton";
@@ -67,6 +68,9 @@ export function CreateVillageForm({
   // 만들고 있는 종류 (누른 카드에만 도는 표시를 보이고, 그동안 두 카드를 모두 잠가 마을이 두 개 생기지 않게 합니다)
   const [creating, setCreating] = useState<VillageKind | null>(null);
   const [failed, setFailed] = useState(false);
+  // (12.7) 로그인 전에 고른 값으로 자동으로 만드는 중인지. 그동안은 카드 대신 「村を作っています…」만 보여 줍니다
+  // 💡 카드가 잠깐 보이면 "또 고르라는 건가?" 하고 헷갈려서 (12.8 사용자 확인). 실패하거나 이미 만든 주소면 카드로 돌아갑니다
+  const [autoMaking, setAutoMaking] = useState(Boolean(draft) && !demo);
 
   /**
    * 마을 만들기. fromDraft: 로그인 전에 고른 값으로 만들 때 (그 옷을 함께 저장하고, 꾸미기 창 없이 들어갑니다)
@@ -94,6 +98,7 @@ export function CreateVillageForm({
       }
       setFailed(true);
       setCreating(null);
+      setAutoMaking(false);
       return;
     }
     // 방금 생긴 "내 주민 줄"에 닉네임을 저장합니다. 보안 규칙이 본인 줄만 고치게 하므로 마을 번호만으로 내 줄이 골라집니다.
@@ -129,13 +134,27 @@ export function CreateVillageForm({
     if (!draft || demo || draftStarted.current) return;
     draftStarted.current = true;
     const doneKey = `hyc-draft-done-${draft.nonce}`;
-    if (readStorage(doneKey)) return;
+    if (readStorage(doneKey)) {
+      // 이미 이 값으로 만든 적이 있는 주소(새로고침·뒤로 가기): 평소처럼 카드를 보여 줍니다
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAutoMaking(false);
+      return;
+    }
     writeStorage(doneKey, "1");
     // 💡 데이터베이스(바깥 시스템)에 마을을 만드는 일을 시작하는 효과라, 안에서 「만드는 중」 표시를 켭니다
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void handleCreate(draft.kind, draft);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면이 처음 뜰 때 한 번만 실행합니다
   }, [draft, demo]);
+
+  if (autoMaking) {
+    return (
+      // role="status": 화면 읽기 도구가 「만드는 중」을 읽어 줍니다
+      <div role="status" className="flex w-full flex-1 flex-col items-center justify-center gap-4 py-24 text-white">
+        <LoaderCircle className="size-8 animate-spin text-white/80" aria-hidden="true" />
+        <p className="text-[15px] font-semibold">{t.creatingVillage}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full max-w-sm flex-col gap-7 px-2 py-3 text-white">
