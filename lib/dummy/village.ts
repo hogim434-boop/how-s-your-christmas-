@@ -117,6 +117,8 @@ export type DummyOptions = {
   tree: boolean;
   /** true면 마을 화면이 열릴 때 캐릭터 꾸미기 창을 바로 엽니다 (입주 직후 흐름 확인용) */
   customize: boolean;
+  /** true면 막 입주한 것으로 보고 이용 방법을 보여 줍니다 (꾸미기 창은 열지 않음). 로그인 전에 옷을 입히고 온 사람용 (?joined=1, 12.7) */
+  joined: boolean;
   /** true면 12.25가 지난 것처럼 편지 잠금을 풉니다 (잠금 해제 뒤 화면 확인용) */
   unlock: boolean;
   /** true면 연습용 마을을 커플 마을(2명, 질문지)로 엽니다 (?couple=1, Task 018 확인용) */
@@ -169,6 +171,7 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     dev: dev !== undefined && dev !== "0" && dev !== "false",
     tree: first(params.tree) === "1",
     customize: first(params.customize) === "1",
+    joined: first(params.joined) === "1",
     unlock: first(params.unlock) === "1",
     couple: first(params.couple) === "1",
     ghosts: clamp(num(params.ghosts, 0), 0, MAX_GHOSTS),

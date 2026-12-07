@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { BASE_DEFAULTS, DEFAULT_PARTS } from "@/lib/character/parts";
+import { safeNextPath } from "@/lib/auth/next";
+import { draftFinishPath, draftQuery, parseDraft, type StartDraft } from "./draft";
+
+const draft: StartDraft = {
+  kind: "couple",
+  parts: { ...BASE_DEFAULTS.boy, top: "hoodie", topColor: "green", scarf: "muffler" },
+  visitor: "0f8fad5b-d9cb-469f-a165-70867728950e",
+  nonce: "a1b2c3d4",
+};
+
+const read = (query: string) => {
+  const params = new URLSearchParams(query);
+  return parseDraft((name) => params.get(name));
+};
+
+describe("draft (로그인 전에 고른 값)", () => {
+  it("주소로 바꿨다가 다시 읽으면 같은 값", () => {
+    expect(read(draftQuery(draft))).toEqual(draft);
+  });
+
+  it("친구 마을은 k=f", () => {
+    expect(read(draftQuery({ ...draft, kind: "friends" }))?.kind).toBe("friends");
+  });
+
+  it("돌아갈 주소는 안전한 주소 검사를 통과하고 300자 안", () => {
+    const path = draftFinishPath(draft);
+    expect(safeNextPath(path)).toBe(path);
+    expect(path.length).toBeLessThan(300);
+  });
+
+  it("값이 빠지거나 이상하면 null", () => {
+    expect(read("")).toBeNull();
+    expect(read("k=x&p=a&v=b&n=c")).toBeNull();
+    const q = new URLSearchParams(draftQuery(draft));
+    q.set("p", "girl.wavy");
+    expect(read(q.toString())).toBeNull();
+    q.set("p", draftQuery(draft).split("p=")[1].split("&")[0].replace("girl", "<b>"));
+    q.set("v", "<script>");
+    expect(read(q.toString())).toBeNull();
+  });
+
+  it("없는 옷이 섞이면 기본 모습", () => {
+    const q = new URLSearchParams(draftQuery(draft));
+    q.set("p", "boy.spiky.chocolate.tuxedo.red.shorts.navy.none.red.none.red.loafer.black");
+    expect(read(q.toString())?.parts).toEqual(DEFAULT_PARTS);
+  });
+});

@@ -279,6 +279,20 @@ export type Messages = {
   loginWithKakao: string;
   /** 구글 로그인 버튼 (12.1) */
   loginWithGoogle: string;
+  /** 첫 화면의 큰 버튼 (12.7): 로그인 없이 마을 만들기를 시작합니다 */
+  startCta: string;
+  /** 첫 화면 버튼 위 남은 날짜 (12.7 D안). {days}에 숫자가 들어갑니다 */
+  landingDaysLeft: string;
+  /** 위와 같지만 하루 남았을 때 (영어 단수형용) */
+  landingDaysLeftOne: string;
+  /** 첫 화면의 작은 「ログイン」 (12.7): 이미 가입한 사람이 로그인 버튼을 펼칩니다 */
+  loginLink: string;
+  /** 큰 로그인 버튼 아래, 나머지 로그인 방법을 펼치는 작은 글자 (12.7) */
+  otherLoginMethods: string;
+  /** 옷 입히기를 마친 뒤 로그인 단계의 제목 (12.7) */
+  startLoginTitle: string;
+  /** 만들기 단계의 뒤로 가기 버튼 이름 (화면 읽기 도구용, 12.7) */
+  startBack: string;
   /** 카카오톡·LINE 같은 앱 안 브라우저에서 구글 버튼을 눌렀을 때 안내 (구글이 앱 안 로그인을 막음) */
   googleInAppHint: string;
   /** 위 안내 밑의 「링크 복사」 버튼 (12.6). Safari·Chrome에 붙여 넣어 열게 합니다 */
@@ -773,6 +787,13 @@ const messages = {
     loginWithLine: "LINEではじめる",
     loginWithKakao: "カカオではじめる",
     loginWithGoogle: "Googleではじめる",
+    startCta: "10秒で村を作る",
+    landingDaysLeft: "12/25まで あと{days}日",
+    landingDaysLeftOne: "12/25まで あと1日",
+    loginLink: "ログイン",
+    otherLoginMethods: "他の方法でログイン",
+    startLoginTitle: "ログインして村へ",
+    startBack: "戻る",
     googleInAppHint: "アプリ内ではGoogleログインが使えません。画面の「…」からブラウザで開いてください",
     googleInAppCopy: "リンクをコピー",
     googleInAppCopied: "コピーしました",
@@ -1215,6 +1236,13 @@ const messages = {
     loginWithLine: "LINE으로 시작하기",
     loginWithKakao: "카카오로 시작하기",
     loginWithGoogle: "Google로 시작하기",
+    startCta: "10초 만에 마을 만들기",
+    landingDaysLeft: "12/25까지 {days}일 남았어요",
+    landingDaysLeftOne: "12/25까지 1일 남았어요",
+    loginLink: "로그인",
+    otherLoginMethods: "다른 방법으로 로그인",
+    startLoginTitle: "로그인하고 마을로",
+    startBack: "뒤로",
     googleInAppHint: "앱 안에서는 Google 로그인을 쓸 수 없어요. 화면의 「…」에서 브라우저로 열어 주세요",
     googleInAppCopy: "링크 복사",
     googleInAppCopied: "복사했어요",

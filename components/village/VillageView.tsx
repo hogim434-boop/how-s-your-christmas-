@@ -295,13 +295,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 💡 지우지 않으면 휴대폰 브라우저가 이 주소를 기억해 두었다가 다시 열 때마다 꾸미기 창이 또 뜹니다
   //    (방문 기록·탭 복원·홈 화면 바로가기·새로고침 모두 같은 주소로 들어옴)
   // 💡 replaceState: 화면을 새로 불러오지 않고 주소창의 글자만 바꿉니다. 뒤로 가기 기록도 늘지 않습니다
+  // (12.7) ?joined=1(로그인 전에 옷을 입히고 막 입주함)도 같은 이유로 지웁니다
   useEffect(() => {
-    if (!options.customize) return;
+    if (!options.customize && !options.joined) return;
     const url = new URL(window.location.href);
-    if (!url.searchParams.has("customize")) return;
+    if (!url.searchParams.has("customize") && !url.searchParams.has("joined")) return;
     url.searchParams.delete("customize");
+    url.searchParams.delete("joined");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  }, [options.customize]);
+  }, [options.customize, options.joined]);
   // 장식 바꾸기 창이 열려 있는지 (땅 누르기 처리에서 씁니다. 매번 함수를 새로 만들지 않으려고 ref에 둡니다)
   const ornamentOpen = useRef(false);
   useEffect(() => {
@@ -521,7 +523,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 이 마을에 막 입주했는지(?customize=1). 그러면 다른 마을에서 이미 봤더라도 이용 방법을 한 번 더 보여 줍니다 (12.4)
   // 💡 "봤음" 기억은 브라우저 하나에 하나뿐이라, 마을이 이미 있는 사람은 새 마을에 초대받아도 안내가 뜨지 않았습니다.
   // 💡 ref: 값이 바뀌어도 화면을 다시 그리지 않는 상자. 이용 방법을 닫으면 false로 바꿔 다시 뜨지 않게 합니다
-  const introOnJoin = useRef(options.customize);
+  // (12.7) ?joined=1: 로그인 전에 옷을 입히고 막 입주한 사람 (꾸미기 창 없이 바로 이용 방법)
+  const introOnJoin = useRef(options.customize || options.joined);
   useEffect(() => {
     if (clip || active || !noOverlay || (!introOnJoin.current && loadIntroSeen(village.kind))) return;
     const timer = setTimeout(() => setOverlay((prev) => prev ?? { kind: "howto" }), INTRO_DELAY_MS);

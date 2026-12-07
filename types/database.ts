@@ -635,6 +635,10 @@ export type Database = {
         Args: { p_code: string; p_visitor: string }
         Returns: undefined
       }
+      record_start_step: {
+        Args: { p_step: string; p_detail: string; p_visitor: string }
+        Returns: undefined
+      }
       record_story_share: {
         Args: { p_kind?: string; p_village: string }
         Returns: undefined

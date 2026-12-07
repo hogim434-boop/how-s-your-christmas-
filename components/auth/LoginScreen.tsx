@@ -1,22 +1,27 @@
 "use client";
 
-// 로그인 화면의 내용입니다. (F010 로그인, F012 초대 링크, F015 coming soon)
+// 로그인 화면의 내용입니다. (F010 로그인, F012 초대 링크)
+// 12.7: 광고 등으로 처음 온 사람에게는 「村を作る」(로그인 없이 마을 만들기 시작, app/start)를 크게,
+//       이미 가입한 사람용 「ログイン」은 작게 보여 줍니다. 초대 링크로 온 사람은 로그인 버튼을 바로 보여 줍니다.
+//       로그인 버튼은 화면 언어에 맞는 큰 버튼 하나 + 「他の方法でログイン」 (components/auth/LoginButtons.tsx)
 // 버튼을 누르면 진짜 LINE·카카오 로그인이 시작됩니다. (로드맵 Task 007)
 //  - LINE: 미리 받아 둔 LINE 로그인 주소로 바로 이동(못 받았으면 /auth/line/start) → LINE 앱·로그인 화면 → /auth/line/callback (12.6)
 //  - 카카오: /auth/kakao/start → 카카오 로그인 화면 → /auth/kakao/callback (11.27: LINE처럼 우리 서버가 직접 통신)
 //  - 구글: /auth/google/start → 구글 로그인 화면 → /auth/google/callback (12.1, 같은 직접 통신 방식)
 //  로그인이 끝나면 서버가 알맞은 화면(가려던 곳·초대받은 마을·내 마을·마을 만들기)으로 보내 줍니다.
 
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { DM_Serif_Display } from "next/font/google";
-import { MessageCircle } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { INSTAGRAM_URL } from "@/lib/links";
-import { GoogleLoginButton } from "./GoogleLoginButton";
-import { KakaoLoginButton } from "./KakaoLoginButton";
-import { LineLoginButton } from "./LineLoginButton";
+import { recordStartStep } from "@/lib/start/funnelLog";
+import { currentInAppSource } from "@/lib/browser/inApp";
+import { daysUntilChristmas } from "@/lib/village/dday";
+import { ChevronRight } from "lucide-react";
+import { LoginButtons } from "./LoginButtons";
 import { useLogoGlow } from "./LogoGlow";
 import { useMessages } from "@/i18n/LocaleContext";
 import type { Messages } from "@/i18n/messages";
@@ -63,21 +68,8 @@ function noticeText(t: Messages, error?: AuthError, notice?: Notice): string | n
   return null;
 }
 
-/** 로그인 버튼 색: 각 서비스의 대표 색 */
-const BRAND = {
-  line: { backgroundColor: "#06C755", color: "#ffffff" },
-  kakao: { backgroundColor: "#FEE500", color: "#191600" },
-  // 구글 버튼 규칙: 흰 바탕 + 회색 테두리 + 거의 검은 글자
-  google: { backgroundColor: "#FFFFFF", color: "#1F1F1F", borderColor: "#747775" },
-} as const;
-
-/**
- * 세 로그인 버튼이 함께 쓰는 모양 (12.1: 구글이 더해져 버튼이 셋이 되면서 화면을 덜 가리게 줄였습니다)
- *  - 높이 h-14(56px) → h-12(48px): 손가락으로 누르기 편한 최소 크기(44px)보다는 크게 유지
- *  - 글자 15px → 14px, 버튼 사이 간격 12px → 8px
- *  → 버튼 셋이 차지하는 높이(160px)가 예전 버튼 둘(124px)과 비슷합니다
- */
-const BUTTON = `${RISE} flex h-12 items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition hover:brightness-105 active:scale-[0.98]`;
+/** 이번 페이지 열림에서 첫 화면 기록을 이미 보냈는지. 기본 화면(fallback)과 진짜 화면이 차례로 떠도 한 번만 보냅니다 */
+let landingLogged = false;
 
 export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice }: LoginScreenProps) {
   const t = useMessages();
@@ -92,6 +84,26 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
 
   const message = noticeText(t, error, notice);
 
+  // 로그인 버튼을 바로 보여 줄 사람: 초대 링크로 왔거나, 로그인이 필요한 화면에서 튕겨 왔거나, 로그인 안내가 있을 때.
+  // 그 밖의 사람(광고 등으로 처음 온 사람)에게는 「村を作る」를 크게 보여 줍니다 (12.7)
+  const loginMode = Boolean(inviteCode || next || error || notice);
+  const [showLogin, setShowLogin] = useState(false);
+  // 크리스마스까지 남은 날 (12.25 당일·이후는 null → 숨김).
+  // 💡 서버와 휴대폰의 날짜가 자정 근처에서 다를 수 있어서, 화면이 뜬 뒤 휴대폰 시각으로 계산합니다
+  const [daysLeft, setDaysLeft] = useState<number | null>(null);
+  useEffect(() => {
+    const { days, isDDay } = daysUntilChristmas(new Date());
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 휴대폰 시계(바깥 값)를 읽어 한 번 맞추는 효과입니다
+    setDaysLeft(isDDay ? null : days);
+  }, []);
+  // 첫 화면을 봤다는 기록 (만들기 흐름의 첫 단계, 12.7). detail: 어느 앱 안에서 열었는지 (x·instagram·tiktok, 보통 브라우저는 web)
+  // 💡 주소도 한 번 더 봅니다: 값을 읽기 전 잠깐 보이는 기본 화면(page.tsx의 fallback)에서 초대 방문이 섞여 기록되지 않게
+  useEffect(() => {
+    if (loginMode || landingLogged || /[?&](invite|next|error|notice)=/.test(window.location.search)) return;
+    landingLogged = true;
+    recordStartStep("landing_view", currentInAppSource() ?? "web");
+  }, [loginMode]);
+
   return (
     // pointer-events-none: 배경은 구경만 하는 화면이라, 버튼만 누를 수 있게 켭니다
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between text-white">
@@ -99,15 +111,39 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[38%] bg-gradient-to-b from-[#0d1330]/80 via-[#0d1330]/35 to-transparent" />
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[40%] bg-gradient-to-t from-[#0a0f28]/90 via-[#0a0f28]/45 to-transparent" />
 
-      {/* ── 오른쪽 위: 언어 고르기 버튼(日本語 | 한국어 | English 세 칸, 작은 크기) ── 로그인 전에도 언어를 바꿀 수 있게 합니다 (11.27, 12.1 사용자 요청) */}
-      {/* z-10: 아래 로고·안내 글자보다 위에 떠서, 펼친 목록이 가려지지 않게 합니다. safe-area: 휴대폰 위쪽 노치를 피합니다 */}
-      {/* 자리를 잡는 상자(absolute)와 버튼(안에서 목록의 기준점이 되는 relative)을 나눕니다. 한 요소에 둘을 같이 쓰면 자리가 어긋납니다 */}
-      <div className={`${RISE} pointer-events-auto absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10`}>
+      {/* 12.7 D안: 화면 가운데를 둥글게 비우고 가장자리를 어둡게 (게임 타이틀 화면처럼 로고·큰 버튼으로 시선이 모이게) */}
+      {!loginMode && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{ background: "radial-gradient(120% 70% at 50% 40%, rgba(10,15,40,0) 0%, rgba(10,15,40,0.3) 55%, rgba(10,15,40,0.85) 100%)" }}
+        />
+      )}
+
+      {/* ── 위 줄 (12.7 D안): 왼쪽 언어 고르기(日本語 | 한국어 | English 세 칸이 늘 보임, 사용자 요청) · 오른쪽 「ログイン」 ── */}
+      {/* z-10: 펼친 언어 목록이 아래 로고에 가려지지 않게 합니다. safe-area: 휴대폰 위쪽 노치를 피합니다 */}
+      <div className={`${RISE} pointer-events-auto absolute inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center justify-between`}>
         <LanguageButton />
+        {/* 이미 가입한 사람(새 폰·다른 브라우저)이 들어오는 길: 누르면 큰 버튼 아래에 로그인 버튼이 펼쳐집니다 */}
+        {!loginMode && !showLogin && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowLogin(true);
+              recordStartStep("login_open");
+            }}
+            className="flex h-9 items-center rounded-full border border-white/30 px-4 text-[12px] font-semibold text-white/90 backdrop-blur-md transition active:scale-[0.97]"
+            style={{ backgroundColor: TITLE_COLORS.glass }}
+          >
+            {t.loginLink}
+          </button>
+        )}
       </div>
 
       {/* ── 위: 로고 ── */}
-      <header className="relative flex flex-col items-center px-6 pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))] text-center">
+      <header
+        className={`relative flex flex-col items-center px-6 text-center ${loginMode ? "pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))]" : "pt-[26dvh]"}`}
+      >
         {/* 작은 별: 트리 꼭대기 별(✦)과 같은 모양 */}
         <span aria-hidden="true" className={`${RISE} text-lg leading-none`} style={{ ...delay(0), color: TITLE_COLORS.gold }}>
           {/* 안쪽 span: 바깥은 "떠오르기" 움직임을 쓰고 있어서, 반짝임은 안쪽에 따로 겁니다.
@@ -125,8 +161,8 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
           <span aria-hidden="true" className="relative mt-1">
             <span
               key={logoGlow}
-              className={`${logoFont.className} block text-[3.5rem] leading-none sm:text-7xl ${logoGlow > 0 ? "motion-safe:animate-[logo-glow_1800ms_ease-out]" : ""}`}
-              style={{ color: "#fffaf0", textShadow: "0 2px 24px rgba(255, 214, 140, 0.45), 0 1px 2px rgba(10, 15, 40, 0.6)" }}
+              className={`${logoFont.className} block leading-none ${loginMode ? "text-[3.5rem] sm:text-7xl" : "text-[4.5rem] sm:text-8xl"} ${logoGlow > 0 ? "motion-safe:animate-[logo-glow_1800ms_ease-out]" : ""}`}
+              style={{ color: "#fffaf0", textShadow: "0 0 40px rgba(255, 214, 140, 0.55), 0 1px 2px rgba(10, 15, 40, 0.6)" }}
             >
               Christmas
             </span>
@@ -137,7 +173,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             {logoGlow > 0 && (
               <span
                 key={`shine-${logoGlow}`}
-                className={`${logoFont.className} pointer-events-none absolute inset-0 block bg-clip-text text-[3.5rem] leading-none text-transparent opacity-0 sm:text-7xl motion-safe:animate-[logo-shine_1300ms_ease-in-out_200ms_both]`}
+                className={`${logoFont.className} pointer-events-none absolute inset-0 block bg-clip-text leading-none text-transparent opacity-0 ${loginMode ? "text-[3.5rem] sm:text-7xl" : "text-[4.5rem] sm:text-8xl"} motion-safe:animate-[logo-shine_1300ms_ease-in-out_200ms_both]`}
                 style={{
                   // 로고 글자가 거의 흰색이라 흰 빛은 티가 안 납니다 → 진한 금색 띠로 "금빛이 훑고 지나가는" 느낌을 냅니다
                   backgroundImage:
@@ -150,12 +186,12 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             )}
           </span>
         </h1>
-        {/* 한 줄 소개: 양옆의 가는 선은 장식입니다 */}
-        <p style={delay(260)} className={`${RISE} mt-4 flex items-center gap-3 text-balance text-[13px] text-white/85`}>
+        {/* 한 줄 소개: 양옆의 가는 선은 장식입니다. 12.7 D안: 처음 온 사람 화면에서는 빼고 로고·큰 버튼만 둡니다 */}
+        {loginMode && <p style={delay(260)} className={`${RISE} mt-4 flex items-center gap-3 text-balance text-[13px] text-white/85`}>
           <span aria-hidden="true" className="h-px w-6 shrink-0 bg-white/35" />
           {t.tagline}
           <span aria-hidden="true" className="h-px w-6 shrink-0 bg-white/35" />
-        </p>
+        </p>}
 
         {inviteVillageName && (
           <p
@@ -178,41 +214,45 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         )}
       </header>
 
-      {/* ── 아래: 로그인 버튼 ── 흰 카드 없이 배경 위에 바로 올립니다 (참고: 동물의 숲·젤다의 타이틀 화면) */}
-      <div className="pointer-events-auto relative mx-auto flex w-full max-w-xs flex-col gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {/* LINE: X·인스타·TikTok 안에서는 LINE 앱을 여는 LIFF 주소로 보냅니다 (LineLoginButton.tsx) */}
-        <LineLoginButton
-          query={query}
-          className={`${BUTTON} shadow-[0_8px_24px_rgba(6,199,85,0.3),inset_0_1px_0_rgba(255,255,255,0.35)]`}
-          style={{ ...delay(520), ...BRAND.line }}
-        >
-          <MessageCircle className="size-[18px]" aria-hidden="true" />
-          {t.loginWithLine}
-        </LineLoginButton>
-        {/* 카카오: 휴대폰에서 카카오톡 앱으로 넘어가도록 카카오 스크립트로 시작합니다. 스크립트를 못 쓰면 LINE처럼 우리 서버의 시작 주소로 갑니다 */}
-        <KakaoLoginButton
-          query={query}
-          className={`${BUTTON} shadow-[0_8px_24px_rgba(254,229,0,0.2),inset_0_1px_0_rgba(255,255,255,0.5)]`}
-          style={{ ...delay(620), ...BRAND.kakao }}
-        >
-          <MessageCircle className="size-[18px]" aria-hidden="true" />
-          {t.loginWithKakao}
-        </KakaoLoginButton>
-        {/* 구글: 앱 안의 브라우저에서는 구글이 로그인을 막아서, 바깥 브라우저로 열어 줍니다 (GoogleLoginButton.tsx) */}
-        <GoogleLoginButton
-          query={query}
-          inAppHint={t.googleInAppHint}
-          copyLabel={t.googleInAppCopy}
-          copiedLabel={t.googleInAppCopied}
-          className={`${BUTTON} border shadow-[0_8px_24px_rgba(0,0,0,0.25)] [font-family:Roboto,var(--font-sans)]`}
-          style={{ ...delay(720), ...BRAND.google }}
-        >
-          {t.loginWithGoogle}
-        </GoogleLoginButton>
-        {/* 게임 타이틀 화면의 구석 글자(버전·저작권 표시)처럼 작고 흐리게 */}
-        <p style={delay(860)} className={`${RISE} text-center text-[10px] uppercase tracking-[0.3em] text-white/45 [font-family:var(--font-sans)]`}>
-          {t.appComingSoon}
-        </p>
+      {/* ── 아래: 버튼 ── 흰 카드 없이 배경 위에 바로 올립니다 (참고: 동물의 숲·젤다의 타이틀 화면) */}
+      <div className="pointer-events-auto relative mx-auto flex w-full max-w-sm flex-col gap-2 px-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        {loginMode ? (
+          // 초대 링크·로그인이 필요한 곳에서 온 사람: 로그인 버튼(언어별 큰 버튼 하나 + 「他の方法でログイン」)
+          <div className={RISE} style={delay(520)}>
+            <LoginButtons query={query} />
+          </div>
+        ) : (
+          <>
+            {/* 12.7 D안: 금빛 큰 버튼 하나. 로그인 없이 마을 만들기를 시작합니다 (누구와 → 옷 입히기 → 로그인, app/start) */}
+            <Link
+              href="/start"
+              onClick={() => recordStartStep("start_tap")}
+              className={`${RISE} flex h-[68px] items-center justify-center gap-1.5 rounded-full text-[20px] font-bold tracking-tight transition hover:brightness-105 active:scale-[0.98]`}
+              style={{
+                ...delay(520),
+                background: "linear-gradient(180deg, #fff6df 0%, #f0d9a4 100%)",
+                color: "#1c2550",
+                // 금빛 테두리 고리 + 넓은 금빛 번짐: 화면에서 가장 먼저 눈에 들어오게
+                boxShadow: "0 0 0 4px rgba(240, 217, 164, 0.25), 0 0 60px rgba(240, 217, 164, 0.6)",
+              }}
+            >
+              {t.startCta}
+              <ChevronRight className="size-5" strokeWidth={2.75} aria-hidden="true" />
+            </Link>
+            {/* 크리스마스까지 남은 날 (편지가 열리는 진짜 마감): 버튼 아래 작은 금빛 글자. 12.25 당일부터는 숨깁니다 */}
+            {daysLeft !== null && (
+              <p style={{ ...delay(620), color: `${TITLE_COLORS.gold}d9` }} className={`${RISE} mt-1.5 text-center text-[11px] font-semibold tracking-[0.08em]`}>
+                {daysLeft === 1 ? t.landingDaysLeftOne : t.landingDaysLeft.replace("{days}", String(daysLeft))}
+              </p>
+            )}
+            {/* 위의 「ログイン」을 누르면 여기에 로그인 버튼이 펼쳐집니다 */}
+            {showLogin && (
+              <div className="mt-3">
+                <LoginButtons query={query} />
+              </div>
+            )}
+          </>
+        )}
         {/* 공식 인스타그램 (12.3): 로그인 버튼보다 눈에 띄지 않게, 구석 글자처럼 작고 흐린 동그란 아이콘.
             size-11(44px): 아이콘은 작아도 손가락으로 누르기 편한 최소 크기는 지킵니다.
             aria-label: 글자 없는 아이콘이라, 화면 읽기 도구가 "공식 인스타그램"이라고 읽게 합니다 */}

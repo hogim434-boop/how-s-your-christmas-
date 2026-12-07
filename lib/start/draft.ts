@@ -1,0 +1,90 @@
+// 로그인 전에 고른 "마을 종류 + 캐릭터 옷"을 주소 글자로 바꾸고, 다시 읽는 순수 함수입니다. (12.7)
+//
+// 💡 왜 주소에 싣나요?
+//    12.7부터 첫 화면은 「村を作る」 → 누구와 → 옷 입히기 → 로그인 순서입니다.
+//    그런데 X 안에서 LINE 로그인을 하면 LINE 앱 안의 "다른 브라우저"로 넘어가서(LIFF, lib/auth/liff.ts),
+//    처음 브라우저에 저장해 둔 값은 볼 수 없습니다.
+//    그래서 고른 값을 "로그인 뒤 돌아갈 주소"(/villages/new?k=..&p=..)에 실어 보냅니다.
+//    이 주소는 초대 코드처럼 로그인 내내 함께 다니다가, 로그인이 끝나면 그대로 열립니다.
+//
+// 💡 주소 모양 (짧게 만들어 주소 길이 제한 300자 안에 들어가게 합니다)
+//    k = f(친구) | c(커플)
+//    p = 옷 값 13개를 정해진 순서로 "."으로 이은 것 (예: girl.wavy.brown.cardigan.pink...)
+//    v = 이 브라우저의 무작위 표 (단계 기록을 로그인 전후로 이어 세기 위함, 사람 정보 아님)
+//    n = 이번 만들기의 무작위 번호 (같은 주소가 다시 열려도 마을이 두 번 생기지 않게)
+
+import { parseCharacterParts } from "@/lib/character/parts";
+import type { CharacterParts, VillageKind } from "@/types/domain";
+
+export type StartDraft = {
+  kind: VillageKind;
+  parts: CharacterParts;
+  /** 브라우저 무작위 표 (단계 기록용) */
+  visitor: string;
+  /** 이번 만들기의 무작위 번호 */
+  nonce: string;
+};
+
+/** 옷 값을 잇는 순서. 바꾸면 이미 보낸 주소를 못 읽으니 끝에만 더합니다 */
+const PART_ORDER: readonly (keyof CharacterParts)[] = [
+  "base",
+  "hair",
+  "hairColor",
+  "top",
+  "topColor",
+  "bottom",
+  "bottomColor",
+  "gloves",
+  "glovesColor",
+  "scarf",
+  "scarfColor",
+  "shoes",
+  "shoesColor",
+];
+
+/** 옷 값·표에 쓸 수 있는 글자: 영문·숫자·_·- 만 (주소에 그대로 넣어도 안전한 글자) */
+const SAFE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** 고른 값 → 주소 뒤 글자 (k=..&p=..&v=..&n=..) */
+export function draftQuery(draft: StartDraft): string {
+  const params = new URLSearchParams({
+    k: draft.kind === "couple" ? "c" : "f",
+    p: PART_ORDER.map((key) => draft.parts[key]).join("."),
+    v: draft.visitor,
+    n: draft.nonce,
+  });
+  return params.toString();
+}
+
+/** 로그인 뒤 열 주소: 마을 만들기 화면이 이 값을 보고 마을을 바로 만듭니다 */
+export function draftFinishPath(draft: StartDraft): string {
+  return `/villages/new?${draftQuery(draft)}`;
+}
+
+/**
+ * 주소 값 → 고른 값. 모양이 하나라도 맞지 않으면 null (그때는 평소 마을 만들기 화면을 보여 줍니다)
+ * 💡 주소는 누구나 바꿀 수 있으므로, 옷 값은 parseCharacterParts로 "있는 옷인지" 다시 확인합니다.
+ *    없는 옷이 섞이면 기본 모습이 됩니다.
+ */
+export function parseDraft(get: (name: string) => string | null | undefined): StartDraft | null {
+  const k = get("k");
+  const p = get("p");
+  const v = get("v");
+  const n = get("n");
+  if ((k !== "f" && k !== "c") || !p || !v || !n) return null;
+  if (!SAFE.test(v) || !SAFE.test(n)) return null;
+  const values = p.split(".");
+  if (values.length !== PART_ORDER.length || !values.every((value) => SAFE.test(value))) return null;
+  const record = Object.fromEntries(PART_ORDER.map((key, i) => [key, values[i]]));
+  return {
+    kind: k === "c" ? "couple" : "friends",
+    parts: parseCharacterParts(record),
+    visitor: v,
+    nonce: n,
+  };
+}
+
+/** 이번 만들기의 무작위 번호 (8글자) */
+export function newDraftNonce(): string {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+}

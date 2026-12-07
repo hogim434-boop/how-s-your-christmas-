@@ -25,10 +25,9 @@
 // "만들기"는 데이터베이스의 create_village 함수가 처리합니다. 마을 저장 + 만든 사람을 첫 주민으로 + 초대 코드 만들기를 한 번에 합니다.
 // 💡 브라우저에서 바로 불러도 안전한 이유: 그 함수는 "로그인한 본인"으로만 마을을 만들고, 규칙은 데이터베이스가 한 번 더 확인합니다.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LoaderCircle } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { useMessages } from "@/i18n/LocaleContext";
 import { loginUrl } from "@/lib/auth/next";
@@ -36,10 +35,13 @@ import { createClient } from "@/lib/supabase/client";
 import { trackXConversion } from "@/lib/analytics/xPixel";
 import { initialNickname, validateNickname } from "@/lib/village/nickname";
 import { UI_COLORS } from "@/lib/village/theme";
-import { autoVillageName, availableVillageKinds, VILLAGE_CAPACITY_MIN } from "@/lib/villages/rules";
+import { autoVillageName, VILLAGE_CAPACITY_MIN } from "@/lib/villages/rules";
+import { recordStartStep } from "@/lib/start/funnelLog";
+import { readStorage, removeStorage, writeStorage } from "@/lib/storage";
+import { draftFinishPath, type StartDraft } from "@/lib/start/draft";
 import type { VillageKind } from "@/types/domain";
 import { Sentences } from "@/components/ui/Sentences";
-import { VillageKindArt } from "@/components/villages/VillageKindArt";
+import { VillageKindCards } from "@/components/villages/VillageKindCards";
 
 /**
  * - defaultNickname: 로그인 이름 (LINE·카카오·Google). 마을 이름과 이 마을의 닉네임에 씁니다
@@ -52,10 +54,13 @@ export function CreateVillageForm({
   defaultNickname = "",
   backHref = null,
   demo = false,
+  draft = null,
 }: {
   defaultNickname?: string;
   backHref?: string | null;
   demo?: boolean;
+  /** 로그인 전에 고른 종류·옷 (12.7, 주소 ?k=&p=&v=&n=). 있으면 카드를 누르지 않아도 바로 그 마을을 만듭니다 */
+  draft?: StartDraft | null;
 }) {
   const t = useMessages();
   const router = useRouter();
@@ -63,7 +68,10 @@ export function CreateVillageForm({
   const [creating, setCreating] = useState<VillageKind | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const handleCreate = async (kind: VillageKind) => {
+  /**
+   * 마을 만들기. fromDraft: 로그인 전에 고른 값으로 만들 때 (그 옷을 함께 저장하고, 꾸미기 창 없이 들어갑니다)
+   */
+  const handleCreate = async (kind: VillageKind, fromDraft: StartDraft | null = null) => {
     if (creating) return;
     setCreating(kind);
     setFailed(false);
@@ -79,7 +87,9 @@ export function CreateVillageForm({
     if (error || !data) {
       // 로그인이 풀린 채로 눌렀다면 로그인 화면으로 보냅니다 (로그인 뒤 이 화면으로 돌아옴)
       if (error?.message.includes("not_signed_in")) {
-        window.location.assign(loginUrl({ next: "/villages/new" }));
+        // (12.7) 로그인 전에 고른 값이 있으면 그 값을 실은 주소로 돌아오게 하고, 다시 만들 수 있게 표시를 지웁니다
+        if (fromDraft) removeStorage(`hyc-draft-done-${fromDraft.nonce}`);
+        window.location.assign(loginUrl({ next: fromDraft ? draftFinishPath(fromDraft) : "/villages/new" }));
         return;
       }
       setFailed(true);
@@ -88,20 +98,44 @@ export function CreateVillageForm({
     }
     // 방금 생긴 "내 주민 줄"에 닉네임을 저장합니다. 보안 규칙이 본인 줄만 고치게 하므로 마을 번호만으로 내 줄이 골라집니다.
     // 로그인 이름이 닉네임 규칙(1~10자)에 맞지 않으면 저장하지 않습니다 (로그인 이름이 보이고, 메뉴에서 정할 수 있음)
-    if (validateNickname(nickname) === "ok") {
-      const { error: nicknameError } = await supabase.from("residents").update({ nickname }).eq("village_id", data.id);
-      if (nicknameError) console.error("닉네임 저장 실패", nicknameError);
+    // (12.7) 로그인 전에 옷을 입혔으면 그 옷도 같은 줄에 함께 저장합니다
+    const update = {
+      ...(validateNickname(nickname) === "ok" ? { nickname } : {}),
+      ...(fromDraft ? { character_parts: fromDraft.parts } : {}),
+    };
+    if (Object.keys(update).length > 0) {
+      const { error: updateError } = await supabase.from("residents").update(update).eq("village_id", data.id);
+      if (updateError) console.error("닉네임·옷 저장 실패", updateError);
     }
     // X 광고 관리자에 "마을 만들기 완료"를 알립니다 (광고 효과 측정용. 번호가 없으면 아무 일도 안 함)
     trackXConversion("villageCreated");
     // 💡 replace: 뒤로 가기를 눌러도 이 만들기 화면으로 돌아오지 않게 합니다 (돌아오면 마을을 또 만들 수 있어서)
+    if (fromDraft) {
+      // 로그인 전 만들기 흐름의 마지막 단계 기록 (로그인 전 브라우저의 표로 이어서 셉니다)
+      recordStartStep("village_made", kind, fromDraft.visitor);
+      // 옷은 이미 입었으니 꾸미기 창 없이 들어갑니다. ?joined=1: 막 입주한 사람에게 이용 방법을 보여 주는 표시
+      router.replace(`/village/${encodeURIComponent(data.id)}?joined=1`);
+      return;
+    }
     router.replace(`/village/${encodeURIComponent(data.id)}?customize=1`);
   };
 
-  const kindNames: Record<VillageKind, string> = { friends: t.kindFriendsCard, couple: t.kindCoupleCard };
-  const kindDescs: Record<VillageKind, string> = { friends: t.kindFriendsDesc, couple: t.kindCoupleDesc };
-
-  const kinds = availableVillageKinds();
+  // (12.7) 로그인 전에 고른 값이 주소에 있으면, 화면이 뜨자마자 그 마을을 만듭니다.
+  // 💡 같은 주소가 다시 열려도(새로고침·뒤로 가기·탭 복원) 마을이 두 개 생기지 않게, 만들기 번호(nonce)를 이 브라우저에 적어 둡니다.
+  //    이미 적혀 있으면 평소처럼 카드를 보여 줍니다.
+  // 💡 ref: 개발 모드에서 효과가 두 번 실행돼도 한 번만 만들게 합니다
+  const draftStarted = useRef(false);
+  useEffect(() => {
+    if (!draft || demo || draftStarted.current) return;
+    draftStarted.current = true;
+    const doneKey = `hyc-draft-done-${draft.nonce}`;
+    if (readStorage(doneKey)) return;
+    writeStorage(doneKey, "1");
+    // 💡 데이터베이스(바깥 시스템)에 마을을 만드는 일을 시작하는 효과라, 안에서 「만드는 중」 표시를 켭니다
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void handleCreate(draft.kind, draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면이 처음 뜰 때 한 번만 실행합니다
+  }, [draft, demo]);
 
   return (
     <div className="flex w-full max-w-sm flex-col gap-7 px-2 py-3 text-white">
@@ -112,36 +146,8 @@ export function CreateVillageForm({
       {/* 💡 whitespace-pre-line: 문구 속 줄바꿈(\n)을 화면에서도 줄바꿈으로 보여 줍니다 (일본어·한국어는 두 줄, 영어는 한 줄) */}
       <h1 className="whitespace-pre-line text-center text-[26px] font-bold leading-snug tracking-tight">{t.createVillageQuestion}</h1>
 
-      {/* 종류 카드: 누르면 바로 만듭니다. 두 장이면 나란히, 커플 선택지가 꺼져 있으면 친구 카드 하나만 가운데에 */}
-      <div className={kinds.length > 1 ? "grid grid-cols-2 gap-3" : "mx-auto grid w-1/2 grid-cols-1"}>
-        {kinds.map((kind) => {
-          const busy = creating === kind;
-          return (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => void handleCreate(kind)}
-              disabled={creating !== null}
-              aria-busy={busy}
-              className="flex flex-col overflow-hidden rounded-[22px] bg-white text-left transition active:scale-[0.97] disabled:opacity-60"
-              style={{ color: UI_COLORS.navy }}
-            >
-              <span className="block h-[150px] w-full">
-                <VillageKindArt kind={kind} />
-              </span>
-              <span className="flex flex-col gap-1 px-4 pb-4 pt-3">
-                {/* leading-snug: 영어 「With your partner」처럼 두 줄로 넘어갈 때 줄 사이가 벌어지지 않게 */}
-                <span className="text-lg font-bold leading-snug">{kindNames[kind]}</span>
-                {/* 만드는 중에는 설명 자리에 도는 표시 + 「만드는 중」 */}
-                <span className="flex items-center gap-1.5 text-xs leading-normal [&:lang(ko)]:break-keep" style={{ color: UI_COLORS.muted }}>
-                  {busy && <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />}
-                  {busy ? t.creatingVillage : kindDescs[kind]}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* 종류 카드: 누르면 바로 만듭니다 (components/villages/VillageKindCards.tsx) */}
+      <VillageKindCards onPick={(kind) => void handleCreate(kind)} busyKind={creating} />
 
       {/* 저장 실패 안내 (화면 읽기 도구가 바로 읽어 주도록 role="alert"). 어두운 배경에서도 잘 보이게 흰 띠 위에 */}
       {failed && (

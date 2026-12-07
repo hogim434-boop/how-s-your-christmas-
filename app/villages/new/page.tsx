@@ -11,6 +11,7 @@ import { CreateVillageForm } from "@/components/villages/CreateVillageForm";
 import { parseNotice } from "@/lib/auth/next";
 import { getCurrentUserId, getLastVillageId, getMyLoginName, getMyVillageIds } from "@/lib/auth/session";
 import { UI_COLORS } from "@/lib/village/theme";
+import { parseDraft } from "@/lib/start/draft";
 
 // 주소의 ?notice= 값을 읽어 안내를 보여 주는 부분.
 // cacheComponents 모드라서 "요청마다 달라지는 값"을 읽는 이 부분만 <Suspense>로 감쌉니다.
@@ -27,7 +28,13 @@ async function NoticeContent({ searchParams }: Pick<PageProps<"/villages/new">, 
 
 // 만들기 카드. 자동 마을 이름(「○○さんの村」)과 닉네임에 로그인 이름을 쓰려고 내 이름을 읽습니다.
 // (쿠키를 읽는 "요청마다 달라지는 값"이라 이 부분도 <Suspense> 안에 둡니다)
-async function FormContent() {
+// (12.7) 주소에 로그인 전에 고른 종류·옷(?k=&p=&v=&n=)이 있으면 함께 넘겨, 화면이 뜨자마자 그 마을을 만듭니다 (lib/start/draft.ts)
+async function FormContent({ searchParams }: Pick<PageProps<"/villages/new">, "searchParams">) {
+  const query = await searchParams;
+  const draft = parseDraft((name) => {
+    const value = query[name];
+    return Array.isArray(value) ? value[0] : value;
+  });
   const userId = await getCurrentUserId();
   // 이미 들어간 마을이 있으면 "마을로 돌아가기" 링크를 보여 줍니다 (마을 목록에서 들어온 사람, Task 017).
   // 돌아갈 곳: 마지막으로 들어간 마을. 기억이 없거나 이제 주민이 아니면 가장 최근에 입주한 마을
@@ -37,7 +44,7 @@ async function FormContent() {
   const backId = lastVillageId && villageIds.includes(lastVillageId) ? lastVillageId : villageIds[0];
   return (
     <LocaleProvider>
-      <CreateVillageForm defaultNickname={loginName} backHref={backId ? `/village/${backId}` : null} />
+      <CreateVillageForm defaultNickname={loginName} backHref={backId ? `/village/${backId}` : null} draft={draft} />
     </LocaleProvider>
   );
 }
@@ -53,7 +60,7 @@ export default function NewVillagePage({ searchParams }: PageProps<"/villages/ne
         <NoticeContent searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={null}>
-        <FormContent />
+        <FormContent searchParams={searchParams} />
       </Suspense>
     </main>
   );
