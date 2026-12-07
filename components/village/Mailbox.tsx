@@ -15,6 +15,7 @@ import { InstancedKit, placement } from "./InstancedKit";
 import { softDot } from "./particles";
 import type { HouseSlot } from "@/lib/village/layout";
 import { VILLAGE_COLORS } from "@/lib/village/theme";
+import { COUPLE_BULB_Y, getCoupleMailboxGeometry } from "./coupleMailbox";
 
 /** 우체통 색 (KayKit Holiday Bits 그림체에 맞춘 부드러운 색) */
 const MAILBOX_PALETTE = {
@@ -79,12 +80,16 @@ const MAILBOX_SCALE = 1.5;
 /** 몸통 앞에 건 리스의 자리 (우체통 안쪽 좌표) */
 const WREATH_LOCAL = placement([0, 1.15, 0.4], 0, 0.22);
 
-/** 모든 우체통의 리스를 한 번에 그립니다 (KayKit wreath). 우체통처럼 반투명한 집 뒤에서도 또렷하게 보입니다 */
-export function MailboxWreaths({ slots }: { slots: HouseSlot[] }) {
+/**
+ * 모든 우체통의 리스를 한 번에 그립니다 (KayKit wreath). 우체통처럼 반투명한 집 뒤에서도 또렷하게 보입니다.
+ * 커플 마을의 하트 우체통에는 리스를 걸지 않습니다 (하트 자체가 꾸밈이라서)
+ */
+export function MailboxWreaths({ slots, couple = false }: { slots: HouseSlot[]; couple?: boolean }) {
   const matrices = useMemo(
     () => slots.map((s) => placement([s.mailbox.x, 0, s.mailbox.z], s.rotation, MAILBOX_SCALE).multiply(WREATH_LOCAL)),
     [slots],
   );
+  if (couple) return null;
   return <InstancedKit pack="kaykit" name="wreath" matrices={matrices} showThrough />;
 }
 
@@ -169,8 +174,10 @@ export function Mailbox({ residentId, label, position, rotation, sent, onSelect 
 const HIT_BOX = new THREE.BoxGeometry(1.1, 1.6, 1.1).translate(0, 0.7, 0);
 /** 보이지 않는 상자용 재질 (그리지 않음) */
 const HIT_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
+/** 친구 마을 우체통의 "보냄" 불 높이 (우체통 안쪽 좌표) */
+const BULB_Y = 1.55;
 /** "보냄" 불 공 (우체통 안쪽 좌표 y 1.55, 반지름 0.13) */
-const SENT_BULB = new THREE.SphereGeometry(0.13, 16, 16).translate(0, 1.55, 0);
+const SENT_BULB = new THREE.SphereGeometry(0.13, 16, 16).translate(0, BULB_Y, 0);
 /** 빛 번짐 판 (가로세로 1, 카메라를 보도록 셰이더에서 돌림) */
 const GLOW_PLANE = new THREE.PlaneGeometry(1, 1);
 /** 빛 번짐 크기 (예전 스프라이트 0.75 × 우체통 배율) */
@@ -224,10 +231,19 @@ interface MailboxesProps {
   /** 편지를 이미 보낸 주민 번호들 */
   sentTo: string[];
   onSelect: (residentId: string) => void;
+  /** 커플 마을이면 하트 우체통으로 그립니다 (12.7) */
+  couple?: boolean;
 }
 
-export function Mailboxes({ slots, residentIds, sentTo, onSelect }: MailboxesProps) {
-  const model = getMailboxModel();
+export function Mailboxes({ slots, residentIds, sentTo, onSelect, couple = false }: MailboxesProps) {
+  const base = getMailboxModel();
+  // 재질(색칠 방법)은 같이 쓰고 모양만 바꿉니다
+  const model = useMemo(
+    () => (couple ? { geometry: getCoupleMailboxGeometry(), material: base.material } : base),
+    [couple, base],
+  );
+  // 하트 우체통은 키가 커서 "보냄" 불을 조금 위로 올립니다
+  const bulbY = couple ? COUPLE_BULB_Y : BULB_Y;
   const sent = getSentMaterials();
   const body = useRef<THREE.InstancedMesh>(null);
   const hit = useRef<THREE.InstancedMesh>(null);
@@ -240,9 +256,16 @@ export function Mailboxes({ slots, residentIds, sentTo, onSelect }: MailboxesPro
     [slots, count],
   );
   // 편지를 보낸 우체통의 자리만
-  const sentPlaces = useMemo(() => places.filter((_, i) => sentTo.includes(residentIds[i])), [places, sentTo, residentIds]);
+  const sentPlaces = useMemo(
+    () =>
+      places
+        .filter((_, i) => sentTo.includes(residentIds[i]))
+        // 불 공은 BULB_Y 높이로 만들어 두었으므로, 차이만큼 우체통 안쪽 좌표로 올립니다
+        .map((m) => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, bulbY - BULB_Y, 0))),
+    [places, sentTo, residentIds, bulbY],
+  );
   const glowPlaces = useMemo(
-    () => sentPlaces.map((m) => new THREE.Matrix4().makeScale(GLOW_SIZE, GLOW_SIZE, 1).setPosition(new THREE.Vector3(0, 1.55, 0).applyMatrix4(m))),
+    () => sentPlaces.map((m) => new THREE.Matrix4().makeScale(GLOW_SIZE, GLOW_SIZE, 1).setPosition(new THREE.Vector3(0, BULB_Y, 0).applyMatrix4(m))),
     [sentPlaces],
   );
 
@@ -278,7 +301,7 @@ export function Mailboxes({ slots, residentIds, sentTo, onSelect }: MailboxesPro
       >
         {/* key에 개수: 개수가 바뀌면 묶음을 새로 만듭니다 */}
         <instancedMesh key={`hit-${count}`} ref={hit} args={[HIT_BOX, HIT_MATERIAL, count]} />
-        <instancedMesh key={`body-${count}`} ref={body} args={[model.geometry, model.material, count]} />
+        <instancedMesh key={`body-${count}-${couple}`} ref={body} args={[model.geometry, model.material, count]} />
       </group>
       {sentPlaces.length > 0 && (
         <>
