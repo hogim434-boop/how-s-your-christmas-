@@ -70,7 +70,10 @@ export function CreateVillageForm({
   const [failed, setFailed] = useState(false);
   // (12.7) 로그인 전에 고른 값으로 자동으로 만드는 중인지. 그동안은 카드 대신 「村を作っています…」만 보여 줍니다
   // 💡 카드가 잠깐 보이면 "또 고르라는 건가?" 하고 헷갈려서 (12.8 사용자 확인). 실패하거나 이미 만든 주소면 카드로 돌아갑니다
-  const [autoMaking, setAutoMaking] = useState(Boolean(draft) && !demo);
+  // (12.8) 이미 마을이 있는 사람(backHref 있음)은 자동으로 만들지 않고 「自分の村へ / 新しく作る」를 먼저 묻습니다
+  // 💡 원래 사용자가 첫 화면의 「村を作る」를 눌러 로그인하면, 모르는 사이 마을이 하나 더 생겼습니다 (12.8 사용자 결정)
+  const [askExisting, setAskExisting] = useState(Boolean(draft) && !demo && Boolean(backHref));
+  const [autoMaking, setAutoMaking] = useState(Boolean(draft) && !demo && !backHref);
 
   /**
    * 마을 만들기. fromDraft: 로그인 전에 고른 값으로 만들 때 (그 옷을 함께 저장하고, 꾸미기 창 없이 들어갑니다)
@@ -138,13 +141,52 @@ export function CreateVillageForm({
       // 이미 이 값으로 만든 적이 있는 주소(새로고침·뒤로 가기): 평소처럼 카드를 보여 줍니다
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAutoMaking(false);
+      setAskExisting(false);
       return;
     }
+    // 이미 마을이 있는 사람: 고를 때까지 기다립니다 (makeFromDraft)
+    if (backHref) return;
     writeStorage(doneKey, "1");
     // 💡 데이터베이스(바깥 시스템)에 마을을 만드는 일을 시작하는 효과라, 안에서 「만드는 중」 표시를 켭니다
     void handleCreate(draft.kind, draft);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면이 처음 뜰 때 한 번만 실행합니다
   }, [draft, demo]);
+
+  /** 「新しく作る」: 로그인 전에 고른 값으로 마을을 만듭니다 */
+  const makeFromDraft = () => {
+    if (!draft) return;
+    writeStorage(`hyc-draft-done-${draft.nonce}`, "1");
+    setAskExisting(false);
+    setAutoMaking(true);
+    void handleCreate(draft.kind, draft);
+  };
+
+  if (askExisting && backHref) {
+    return (
+      <div className="flex w-full max-w-xs flex-1 flex-col items-center justify-center gap-6 py-24 text-white">
+        <h1 className="text-center text-[22px] font-bold tracking-tight">{t.draftHasVillageTitle}</h1>
+        <div className="flex w-full flex-col gap-2">
+          {/* 큰 버튼: 원래 마을로 (replace: 뒤로 가기로 이 화면에 돌아오지 않게) */}
+          <Link
+            href={backHref}
+            replace
+            className="flex h-12 w-full items-center justify-center rounded-full bg-white text-[15px] font-bold transition active:scale-[0.98]"
+            style={{ color: UI_COLORS.navy }}
+          >
+            {t.draftGoMyVillage}
+          </Link>
+          {/* 작은 글자: 정말 하나 더 만들고 싶은 사람용 (예: 친구 마을이 있는데 커플 마을을 새로) */}
+          <button
+            type="button"
+            onClick={makeFromDraft}
+            className="mx-auto flex min-h-11 items-center px-3 text-[13px] font-medium text-white/70 transition hover:text-white"
+          >
+            {t.draftMakeNew}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (autoMaking) {
     return (
