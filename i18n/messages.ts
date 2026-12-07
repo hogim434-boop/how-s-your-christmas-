@@ -290,8 +290,8 @@ export type Messages = {
   /** 첫 화면 「ログイン」 앞의 작은 글자 (12.8): 이미 가입한 사람을 위한 안내 */
   haveAccount: string;
   /** 첫 화면 로고 아래 한 줄 (12.8): 배경 영상 장면에 맞춰 차례로 바뀝니다. 순서는 lib/landing/scenes.ts의 장면표와 같습니다
-   *  (우체통에 편지 → 트리 장식 → 큰 별 → 광장) */
-  landingScenes: readonly [string, string, string, string];
+   *  (우체통에 편지 → 트리 장식·큰 별 → 광장) */
+  landingScenes: readonly [string, string, string];
   /** 큰 로그인 버튼 아래, 나머지 로그인 방법을 펼치는 작은 글자 (12.7) */
   otherLoginMethods: string;
   /** 옷 입히기를 마친 뒤 로그인 단계의 제목 (12.7) */
@@ -801,7 +801,7 @@ const messages = {
     landingDaysLeftOne: "12/25まで あと1日",
     loginLink: "ログイン",
     haveAccount: "アカウントをお持ちの方は",
-    landingScenes: ["友達のポストに手紙を入れると", "手紙1通で、ツリーに飾りが1つ", "手紙は12/25に一斉に開く", "友達と作る、クリスマスの村"],
+    landingScenes: ["大切な人のポストに手紙を入れると", "ツリーと家が華やかに", "友達や恋人と作る、クリスマスの村"],
     otherLoginMethods: "他の方法でログイン",
     startLoginTitle: "ログインして村へ",
     startBack: "戻る",
@@ -1255,7 +1255,7 @@ const messages = {
     landingDaysLeftOne: "12/25까지 1일 남았어요",
     loginLink: "로그인",
     haveAccount: "이미 계정이 있다면",
-    landingScenes: ["친구 우체통에 편지를 넣으면", "편지 한 통에 트리 장식이 하나", "편지는 12/25에 한꺼번에 열려요", "친구와 만드는 크리스마스 마을"],
+    landingScenes: ["소중한 사람 우체통에 편지를 넣으면", "트리와 집이 화려해져요", "친구·연인과 만드는 크리스마스 마을"],
     otherLoginMethods: "다른 방법으로 로그인",
     startLoginTitle: "로그인하고 마을로",
     startBack: "뒤로",

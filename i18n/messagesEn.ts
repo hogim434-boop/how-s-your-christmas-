@@ -251,7 +251,7 @@ export const en = {
   landingDaysLeftOne: "1 day until Dec 25",
   loginLink: "Log in",
   haveAccount: "Already have an account?",
-  landingScenes: ["Drop a letter in a friend's mailbox", "Each letter adds an ornament", "Letters open together on Dec 25", "A Christmas village with your friends"],
+  landingScenes: ["Drop a letter in someone's mailbox", "Your tree and houses light up", "A Christmas village with friends or your love"],
   otherLoginMethods: "Other ways to log in",
   startLoginTitle: "Log in to enter your village",
   startBack: "Back",
