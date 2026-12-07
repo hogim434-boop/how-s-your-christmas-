@@ -10,24 +10,52 @@
 // 영상 = 학생회 스토리 트레일러의 문구 없는 판(school-story_15s_60fps)에서 끝 로고 직전(0~11.9초).
 // 영상 안에 글자가 없어서 모든 언어 화면에서 같은 영상을 씁니다.
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useLogoGlow } from "./LogoGlow";
 
 /** 영상 속 트리 꼭대기 큰 별이 뜨는 시각(초). 이 순간마다 화면 위 로고가 한 번 빛납니다 */
 const STAR_AT = 8.8;
 
+/** 화면을 "처음 만졌다"고 볼 동작들. 이 중 하나라도 일어나면 재생을 다시 시도합니다 */
+const FIRST_TOUCH_EVENTS = ["touchstart", "pointerdown", "scroll", "keydown"] as const;
+
 export function LandingVideo() {
   const { bump } = useLogoGlow();
+  const videoRef = useRef<HTMLVideoElement>(null);
   // 바로 전에 확인한 재생 시각. "별 시각을 막 지났는지" 알아보는 데 씁니다
   const lastTime = useRef(0);
 
+  // 💡 저절로 재생이 막혔을 때(아이폰 저전력 모드, 일부 앱 안 브라우저) 되살리기
+  //    휴대폰은 "사용자가 화면을 만진 뒤"에는 재생을 허락해 줍니다.
+  //    그래서 먼저 한 번 틀어 보고, 막히면 화면을 처음 만지는 순간 다시 틉니다.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const stopWaiting = () => FIRST_TOUCH_EVENTS.forEach((ev) => window.removeEventListener(ev, retry, true));
+    // 재생에 성공했을 때만 기다리기를 멈춥니다(또 막히면 다음 터치에서 다시 시도)
+    const retry = () => {
+      video.play().then(stopWaiting).catch(() => {});
+    };
+
+    // play()는 성공/실패를 나중에 알려 주는 약속(Promise)을 돌려줍니다. 실패(막힘)면 터치를 기다립니다
+    video.play().catch(() => {
+      FIRST_TOUCH_EVENTS.forEach((ev) => window.addEventListener(ev, retry, { capture: true, passive: true }));
+    });
+
+    // 화면을 떠날 때 기다리던 것을 정리합니다
+    return stopWaiting;
+  }, []);
+
   return (
     <video
+      ref={videoRef}
       // - muted + playsInline: 휴대폰(특히 아이폰·앱 안 브라우저)에서 소리 없이 저절로 재생되기 위한 조건입니다
       // - poster: 영상을 받는 동안 먼저 보이는 첫 장면 그림
       // - object-cover: 화면 비율이 달라도 빈틈 없이 꽉 채웁니다(넘치는 부분은 잘림)
       // - aria-hidden: 꾸밈용 영상이라 화면 읽기 도구가 읽지 않게 합니다
-      className="h-full w-full object-cover"
+      // - landing-video: 막혔을 때 뜨는 아이폰 기본 ▶ 버튼을 숨기는 표시(app/globals.css)
+      className="landing-video h-full w-full object-cover"
       src="/landing/village.mp4"
       poster="/landing/village.jpg"
       autoPlay

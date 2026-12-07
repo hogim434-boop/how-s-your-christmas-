@@ -626,3 +626,13 @@
     transform: rotate(5deg);
   }
 }
+
+/* 첫 화면 배경 영상: 아이폰이 자동 재생을 막았을 때(저전력 모드 등) 가운데 뜨는 기본 ▶ 버튼 숨기기.
+   막혀도 첫 장면 그림(poster)이 깔끔하게 보이고, 화면을 처음 만지면 LandingVideo가 재생을 시작합니다 */
+.landing-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+.landing-video::-webkit-media-controls {
+  display: none !important;
+}
