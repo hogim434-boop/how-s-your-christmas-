@@ -37,10 +37,10 @@ export function saveLocale(locale: Locale) {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
 }
 
-/** 저장해 둔 하늘 종류 (없거나 이상한 값이면 아침) */
+/** 저장해 둔 하늘 종류 (없거나 이상한 값이면 밤) */
 export function loadSky(): SkyMode {
   const v = readStorage(SKY_KEY);
-  return SKY_MODES.includes(v as SkyMode) ? (v as SkyMode) : "day";
+  return SKY_MODES.includes(v as SkyMode) ? (v as SkyMode) : "night";
 }
 
 export function saveSky(sky: SkyMode) {
