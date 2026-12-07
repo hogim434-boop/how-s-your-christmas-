@@ -2,6 +2,8 @@
 // 브라우저(lib/start/funnelLog.ts)와 서버(app/api/start-log)가 함께 씁니다.
 
 export const START_STEPS = [
+  /** 첫 화면 HTML이 도착함 (12.8, 마이그레이션 37). 화면 준비 전에 떠난 사람도 셉니다 (components/auth/ArrivalBeacon.tsx) */
+  "page_arrive",
   /** 첫 화면(초대 링크가 아닌 /)을 봄 */
   "landing_view",
   /** 「村を作る」를 누름 */

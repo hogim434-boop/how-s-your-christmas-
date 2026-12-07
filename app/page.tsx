@@ -15,6 +15,7 @@ import { LocaleProvider } from "@/components/LocaleProvider";
 import { localeFromQuery, shareMetadata } from "@/i18n/shareMetadata";
 import { LandingVideo } from "@/components/auth/LandingVideo";
 import { LogoGlowProvider } from "@/components/auth/LogoGlow";
+import { ArrivalBeacon } from "@/components/auth/ArrivalBeacon";
 import { findInvitedVillage } from "@/lib/village/invited";
 
 /** 주소의 ? 뒤 값은 같은 이름이 여러 번 오면 배열이 됩니다. 그때는 첫 번째만 씁니다 */
@@ -67,6 +68,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     // h-dvh: 휴대폰 주소창 높이까지 고려한 "실제 화면 높이"만큼 채웁니다.
     <main className="relative h-dvh w-full overflow-hidden">
+      {/* 도착 기록: HTML이 도착하자마자 보냅니다 (화면 준비 전에 떠난 사람도 세기 위해, 12.8) */}
+      <ArrivalBeacon />
       {/* LogoGlowProvider: 배경 영상이 "별이 떴다"고 알리면 로고가 빛나도록 둘을 잇는 통로 (12.6) */}
       <LogoGlowProvider>
         {/* 배경: 마을 영상이 화면 전체를 차지합니다 (12.6: 3D 장면 → 영상, components/auth/LandingVideo.tsx) */}
