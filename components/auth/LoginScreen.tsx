@@ -20,7 +20,6 @@ import { INSTAGRAM_URL } from "@/lib/links";
 import { recordStartStep } from "@/lib/start/funnelLog";
 import { currentInAppSource } from "@/lib/browser/inApp";
 import { daysUntilChristmas } from "@/lib/village/dday";
-import { ChevronRight } from "lucide-react";
 import { LoginButtons } from "./LoginButtons";
 import { LoginSheet } from "./LoginSheet";
 import { useLogoGlow } from "./LogoGlow";
@@ -212,21 +211,23 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
           </div>
         ) : (
           <>
-            {/* 12.7 D안: 금빛 큰 버튼 하나. 로그인 없이 마을 만들기를 시작합니다 (누구와 → 옷 입히기 → 로그인, app/start) */}
+            {/* 큰 버튼 하나. 로그인 없이 마을 만들기를 시작합니다 (누구와 → 옷 입히기 → 로그인, app/start)
+                12.8 버튼 D안 「크리스마스 레드」: 짙은 와인색 단색 + 크림색 글자 (금빛 그러데이션·번짐은 촌스러워서 뺌).
+                💡 조사: 속이 꽉 찬 단색 버튼이 테두리·유리 버튼보다 잘 눌리고(CXL), 남색 밤 영상의 반대색인 빨강이 눈에 띕니다 */}
             <Link
               href="/start"
               onClick={() => recordStartStep("start_tap")}
-              className={`${RISE} flex h-[68px] items-center justify-center gap-1.5 rounded-full text-[20px] font-bold tracking-tight transition hover:brightness-105 active:scale-[0.98]`}
+              className={`${RISE} flex h-[58px] items-center justify-center rounded-full text-[17px] font-bold tracking-[0.06em] transition hover:brightness-110 active:scale-[0.98]`}
               style={{
                 ...delay(520),
-                background: "linear-gradient(180deg, #fff6df 0%, #f0d9a4 100%)",
-                color: "#1c2550",
-                // 금빛 테두리 고리 + 넓은 금빛 번짐: 화면에서 가장 먼저 눈에 들어오게
-                boxShadow: "0 0 0 4px rgba(240, 217, 164, 0.25), 0 0 60px rgba(240, 217, 164, 0.6)",
+                backgroundColor: "#9e1f2c",
+                color: "#fff4e4",
+                border: "1px solid rgba(255, 214, 170, 0.35)",
+                // 위쪽 얇은 빛(입체감) + 아래 그림자(영상 위에 떠 보이게)
+                boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 28px rgba(60, 6, 12, 0.5)",
               }}
             >
               {t.startCta}
-              <ChevronRight className="size-5" strokeWidth={2.75} aria-hidden="true" />
             </Link>
             {/* 크리스마스까지 남은 날 (편지가 열리는 진짜 마감): 버튼 아래 작은 금빛 글자. 12.25 당일부터는 숨깁니다 */}
             {daysLeft !== null && (
