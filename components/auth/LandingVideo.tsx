@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLogoGlow } from "./LogoGlow";
-import { IDLE_AFTER_MS, IDLE_LINE, STAR_AT, lineAt } from "@/lib/landing/scenes";
+import { FIRST_LINE, IDLE_AFTER_MS, IDLE_LINE, STAR_AT, lineAt } from "@/lib/landing/scenes";
 
 /** 영상 파일과 첫 장면 사진 */
 const VIDEO_SRC = "/landing/village.mp4";
@@ -37,6 +37,10 @@ export function LandingVideo() {
   const videoRef = useRef<HTMLVideoElement>(null);
   // 바로 전에 확인한 재생 시각. "별 시각을 막 지났는지" 알아보는 데 씁니다
   const lastTime = useRef(0);
+  // 지금 화면에 보이는 한 줄 번호. 처음엔 첫째 줄이 보이고 있습니다.
+  // 💡 줄이 "실제로 바뀔 때만" 알립니다. 처음 재생을 시작할 때 같은 첫째 줄을 또 알리면,
+  //    화면이 바뀐 것으로 보고 떠오르는 효과가 한 번 더 나와 깜빡여 보이기 때문입니다 (12.8)
+  const shownLine = useRef<number>(FIRST_LINE);
   // 영상이 실제로 움직이기 시작했는지. 그 전까지는 영상을 투명하게 둡니다
   // (아이폰은 재생이 막히면 영상 위에 ▶ 버튼을 그리는데, CSS로는 숨겨지지 않는 경우가 있어서
   //  영상 자체를 안 보이게 하고 뒤에 깔아 둔 첫 장면 그림을 보여 줍니다)
@@ -47,11 +51,21 @@ export function LandingVideo() {
   // 💡 저절로 재생이 막혔을 때(아이폰 저전력 모드, 일부 앱 안 브라우저) 되살리기
   //    휴대폰은 "사용자가 화면을 만진 뒤"에는 재생을 허락해 줍니다.
   //    그래서 먼저 한 번 틀어 보고, 막히면 화면을 처음 만지는 순간 다시 틉니다.
+  /** 보여 줄 줄이 지금과 다를 때만 알립니다 */
+  const showLine = (line: number) => {
+    if (line === shownLine.current) return;
+    shownLine.current = line;
+    setScene(line);
+  };
+
   // 영상이 한동안 시작되지 않으면(재생이 막힌 폰 등) 한 줄 설명을 "서비스 한마디" 줄로 바꿉니다.
   // 처음 줄 「…手紙を入れると」는 뒷줄과 이어지는 문장이라, 영상 없이 그대로 멈춰 있으면 어색합니다
   useEffect(() => {
     if (playing) return;
-    const timer = window.setTimeout(() => setScene(IDLE_LINE), IDLE_AFTER_MS);
+    const timer = window.setTimeout(() => {
+      shownLine.current = IDLE_LINE;
+      setScene(IDLE_LINE);
+    }, IDLE_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [playing, setScene]);
 
@@ -122,17 +136,17 @@ export function LandingVideo() {
         // 재생 시각이 바뀔 때마다(1초에 4번쯤) 불립니다.
         //  - 직전엔 별 시각 전이었고 지금은 지났으면 → 로고 빛내기
         //    (반복 재생으로 0초로 돌아가면 lastTime이 다시 작아져서, 다음 바퀴에도 또 빛납니다)
-        //  - 지금 장면 번호를 알려 로고 아래 한 줄을 바꿉니다 (같은 번호면 React가 다시 그리지 않습니다)
+        //  - 장면이 바뀌었으면 로고 아래 한 줄을 바꿉니다
         onTimeUpdate={(e) => {
           const now = e.currentTarget.currentTime;
           if (lastTime.current < STAR_AT && now >= STAR_AT) bump();
           lastTime.current = now;
-          if (playing) setScene(lineAt(now));
+          showLine(lineAt(now));
         }}
         // 영상이 실제로 움직이기 시작한 순간 → 영상을 보이게 하고, 한 줄 설명도 지금 장면에 맞춥니다
         onPlaying={(e) => {
           setPlaying(true);
-          setScene(lineAt(e.currentTarget.currentTime));
+          showLine(lineAt(e.currentTarget.currentTime));
         }}
       />
     </div>

@@ -194,7 +194,9 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             aria-live="off": 계속 바뀌는 글이라 화면 읽기 도구가 매번 읽지 않게 합니다 */}
         {!loginMode && (
           <p aria-live="off" className="mt-4 flex h-6 items-center justify-center text-balance text-[15px] font-semibold text-white [text-shadow:0_1px_8px_rgba(10,15,40,0.85)]">
-            <span key={scene ?? FIRST_LINE} className="motion-safe:animate-[scene-line_450ms_ease-out_both]">
+            {/* 떠오르는 효과는 영상 장면이 실제로 바뀐 뒤(scene에 값이 들어온 뒤)에만 씁니다.
+                처음 줄에도 효과를 주면, 임시 화면이 진짜 화면으로 바뀌는 순간 효과가 다시 시작되어 깜빡여 보입니다 (12.8) */}
+            <span key={scene ?? FIRST_LINE} className={scene === null ? "" : "motion-safe:animate-[scene-line_450ms_ease-out_both]"}>
               {t.landingScenes[scene ?? FIRST_LINE]}
             </span>
           </p>
