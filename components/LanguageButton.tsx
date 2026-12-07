@@ -65,6 +65,8 @@ export function LanguageButton({ tone = "dark", className = "" }: { tone?: "dark
             aria-checked={selected}
             lang={l}
             onClick={() => choose(l)}
+            // 「한국어」는 세 글자만 담은 작은 글꼴 조각을 먼저 씁니다 (app/layout.tsx의 koLangName, 12.8)
+            style={l === "ko" ? { fontFamily: "var(--font-ko-label), var(--font-ja), var(--font-ko), var(--font-sans), sans-serif" } : undefined}
             // 배경을 덜 가리도록 작게: h-7 + 바깥 여백 p-0.5 → 전체 높이 약 32px (12.4 사용자 요청)
             // 💡 버튼이 작아진 만큼 before(보이지 않는 덧칸)로 누르는 범위를 위아래로 넓혀, 손가락으로 누르기는 그대로 편하게 둡니다
             // 고른 칸은 흰 바탕 + 남색 글자로 또렷하게, 안 고른 칸은 옅은 흰 글자
