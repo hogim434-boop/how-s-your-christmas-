@@ -20,7 +20,7 @@ import { INSTAGRAM_URL } from "@/lib/links";
 import { recordStartStep } from "@/lib/start/funnelLog";
 import { currentInAppSource } from "@/lib/browser/inApp";
 import { daysUntilChristmas } from "@/lib/village/dday";
-import { IDLE_LINE } from "@/lib/landing/scenes";
+import { FIRST_LINE } from "@/lib/landing/scenes";
 import { LoginButtons } from "./LoginButtons";
 import { LoginSheet } from "./LoginSheet";
 import { useLogoGlow } from "./LogoGlow";
@@ -76,7 +76,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
   const t = useMessages();
   // 로고 빛내기 신호: 배경 영상에서 트리 꼭대기 별이 뜰 때마다 1씩 올라갑니다(LogoGlow.tsx, 12.6).
   // 숫자가 바뀔 때마다 로고 뒤 금빛 번짐·작은 별 반짝임·금빛 줄기가 한 번씩 나옵니다. 0이면 아직 빛나지 않습니다
-  // scene: 배경 영상의 지금 장면 번호(12.8). 영상이 재생 전이면 null → 서비스를 한마디로 설명하는 줄을 보여 줍니다
+  // scene: 배경 영상의 지금 장면 번호(12.8). 영상이 재생 전이면 null → 첫 장면에 맞는 첫째 줄을 보여 줍니다
   const { count: logoGlow, scene } = useLogoGlow();
   // 로그인 뒤 돌아갈 곳과 초대 코드를 주소 뒤(?next=...&invite=...)에 붙여 서버로 넘깁니다
   const params = new URLSearchParams();
@@ -194,8 +194,8 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             aria-live="off": 계속 바뀌는 글이라 화면 읽기 도구가 매번 읽지 않게 합니다 */}
         {!loginMode && (
           <p aria-live="off" className="mt-4 flex h-6 items-center justify-center text-balance text-[15px] font-semibold text-white [text-shadow:0_1px_8px_rgba(10,15,40,0.85)]">
-            <span key={scene ?? IDLE_LINE} className="motion-safe:animate-[scene-line_450ms_ease-out_both]">
-              {t.landingScenes[scene ?? IDLE_LINE]}
+            <span key={scene ?? FIRST_LINE} className="motion-safe:animate-[scene-line_450ms_ease-out_both]">
+              {t.landingScenes[scene ?? FIRST_LINE]}
             </span>
           </p>
         )}

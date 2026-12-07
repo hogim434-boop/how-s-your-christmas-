@@ -21,8 +21,14 @@ export const SCENES = [
   { from: 8.4, line: 2 }, // 광장·걷는 주민 → 「友達や恋人と作る、クリスマスの村」
 ] as const;
 
-/** 영상이 아직 재생되지 않을 때(받는 중·재생이 막힘) 보여 줄 한 줄: 서비스를 한마디로 설명하는 줄 */
+/** 처음 화면이 떴을 때의 한 줄: 첫 장면 사진(우체통 앞)과 영상 0초에 맞는 첫째 줄 (12.8: 들어오자마자 줄이 바뀌지 않게) */
+export const FIRST_LINE = 0;
+
+/** 영상이 한동안 재생되지 않을 때(재생이 막힌 폰 등) 보여 줄 한 줄: 서비스를 한마디로 설명하는 줄 */
 export const IDLE_LINE = 2;
+
+/** 이 시간(밀리초)이 지나도 영상이 시작되지 않으면 IDLE_LINE으로 바꿉니다 ("…入れると"에서 멈춘 채로 두지 않기) */
+export const IDLE_AFTER_MS = 3000;
 
 /** 영상 재생 시각(초) → 보여 줄 한 줄 번호 */
 export function lineAt(time: number): number {

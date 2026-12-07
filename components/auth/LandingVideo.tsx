@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLogoGlow } from "./LogoGlow";
-import { STAR_AT, lineAt } from "@/lib/landing/scenes";
+import { IDLE_AFTER_MS, IDLE_LINE, STAR_AT, lineAt } from "@/lib/landing/scenes";
 
 /** 영상 파일과 첫 장면 사진 */
 const VIDEO_SRC = "/landing/village.mp4";
@@ -47,6 +47,14 @@ export function LandingVideo() {
   // 💡 저절로 재생이 막혔을 때(아이폰 저전력 모드, 일부 앱 안 브라우저) 되살리기
   //    휴대폰은 "사용자가 화면을 만진 뒤"에는 재생을 허락해 줍니다.
   //    그래서 먼저 한 번 틀어 보고, 막히면 화면을 처음 만지는 순간 다시 틉니다.
+  // 영상이 한동안 시작되지 않으면(재생이 막힌 폰 등) 한 줄 설명을 "서비스 한마디" 줄로 바꿉니다.
+  // 처음 줄 「…手紙を入れると」는 뒷줄과 이어지는 문장이라, 영상 없이 그대로 멈춰 있으면 어색합니다
+  useEffect(() => {
+    if (playing) return;
+    const timer = window.setTimeout(() => setScene(IDLE_LINE), IDLE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [playing, setScene]);
+
   // 화면 준비가 끝난 순간(이 효과가 처음 도는 때) 영상 주소를 넣어 받기 시작합니다
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 화면 준비 뒤에 한 번만 영상 받기를 시작하는 효과입니다
