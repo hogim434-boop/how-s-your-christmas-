@@ -380,6 +380,10 @@ export type Messages = {
   /** 마을 만들기 */
   createVillageFailed: string;
   creatingVillage: string;
+  /** 이미 마을이 있는 사람이 로그인 전 만들기를 마쳤을 때 (12.8) */
+  draftHasVillageTitle: string;
+  draftGoMyVillage: string;
+  draftMakeNew: string;
   /** 초대 화면 */
   inviteInvalidTitle: string;
   inviteInvalidDesc: string;
@@ -860,6 +864,9 @@ const messages = {
     letterAlreadySent: "この友達にはもう手紙を送っています。手紙箱で書き直せます",
     createVillageFailed: "村の作成に失敗しました。もう一度お試しください",
     creatingVillage: "村を作っています…",
+    draftHasVillageTitle: "もう村があります",
+    draftGoMyVillage: "自分の村へ",
+    draftMakeNew: "新しく作る",
     inviteInvalidTitle: "この招待リンクは使えません",
     inviteInvalidDesc: "リンクが間違っているか、村が削除された可能性があります。招待してくれた人に確認してください",
     inviteCoupleFull: "この村はふたりだけの村で、もう満員です",
@@ -1310,6 +1317,9 @@ const messages = {
     letterAlreadySent: "이 친구에게는 이미 편지를 보냈어요. 편지함에서 고칠 수 있어요",
     createVillageFailed: "마을을 만들지 못했어요. 다시 시도해 주세요",
     creatingVillage: "마을 짓는 중…",
+    draftHasVillageTitle: "이미 마을이 있어요",
+    draftGoMyVillage: "내 마을로",
+    draftMakeNew: "새로 만들기",
     inviteInvalidTitle: "사용할 수 없는 초대 링크예요",
     inviteInvalidDesc: "링크가 잘못됐거나 마을이 없어진 것 같아요. 초대해 준 사람에게 다시 물어봐 주세요",
     inviteCoupleFull: "이 마을은 둘만의 마을이라 이미 가득 찼어요",
