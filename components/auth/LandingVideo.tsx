@@ -7,14 +7,22 @@
 //    예전 3D 배경(components/three/TitleScene.tsx)은 조용한 우체통 장면이라 무엇을 하는 서비스인지 알기 어려웠습니다.
 //    영상은 3D 프로그램을 내려받아 휴대폰이 직접 그릴 필요가 없어서, 앱 안 브라우저에서도 첫 화면이 빨리 뜹니다.
 //
-// 영상 = 학생회 스토리 트레일러의 문구 없는 판(school-story_15s_60fps)에서 끝 로고 직전(0~11.9초).
+// 영상 = 학생회 스토리 트레일러의 문구 없는 판(school-story_15s_60fps)에서 끝 로고 직전까지.
+//        12.8: 편지 장면이 먼저 나오도록 시작점을 옮겼습니다 (장면 시간표: lib/landing/scenes.ts)
 // 영상 안에 글자가 없어서 모든 언어 화면에서 같은 영상을 씁니다.
+//
+// 12.8 빨리 뜨게 하기 (화질은 그대로):
+//  - 영상(5MB)은 화면 준비(React 연결)가 끝난 뒤에 받기 시작합니다. 전에는 처음부터 함께 받아서
+//    버튼·글자에 필요한 파일과 인터넷 길을 나눠 쓰느라 버튼이 늦게 떴습니다.
+//  - 그동안은 영상 첫 장면 사진을 가장 먼저 받아 보여 줍니다(fetchPriority="high").
 
 import { useEffect, useRef, useState } from "react";
 import { useLogoGlow } from "./LogoGlow";
+import { STAR_AT, lineAt } from "@/lib/landing/scenes";
 
-/** 영상 속 트리 꼭대기 큰 별이 뜨는 시각(초). 이 순간마다 화면 위 로고가 한 번 빛납니다 */
-const STAR_AT = 8.8;
+/** 영상 파일과 첫 장면 사진 */
+const VIDEO_SRC = "/landing/village.mp4";
+const POSTER_SRC = "/landing/village.jpg";
 
 /** 화면을 "처음 만졌다"고 볼 동작들. 이 중 하나라도 일어나면 재생을 다시 시도합니다 */
 const FIRST_TOUCH_EVENTS = [
@@ -25,7 +33,7 @@ const FIRST_TOUCH_EVENTS = [
 ] as const;
 
 export function LandingVideo() {
-  const { bump } = useLogoGlow();
+  const { bump, setScene } = useLogoGlow();
   const videoRef = useRef<HTMLVideoElement>(null);
   // 바로 전에 확인한 재생 시각. "별 시각을 막 지났는지" 알아보는 데 씁니다
   const lastTime = useRef(0);
@@ -33,16 +41,21 @@ export function LandingVideo() {
   // (아이폰은 재생이 막히면 영상 위에 ▶ 버튼을 그리는데, CSS로는 숨겨지지 않는 경우가 있어서
   //  영상 자체를 안 보이게 하고 뒤에 깔아 둔 첫 장면 그림을 보여 줍니다)
   const [playing, setPlaying] = useState(false);
+  // 영상 주소. 처음(서버가 그린 화면)에는 비워 두어 영상을 받지 않고, 화면 준비가 끝나면 채웁니다
+  const [src, setSrc] = useState<string | undefined>(undefined);
 
   // 💡 저절로 재생이 막혔을 때(아이폰 저전력 모드, 일부 앱 안 브라우저) 되살리기
   //    휴대폰은 "사용자가 화면을 만진 뒤"에는 재생을 허락해 줍니다.
   //    그래서 먼저 한 번 틀어 보고, 막히면 화면을 처음 만지는 순간 다시 틉니다.
+  // 화면 준비가 끝난 순간(이 효과가 처음 도는 때) 영상 주소를 넣어 받기 시작합니다
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 화면 준비 뒤에 한 번만 영상 받기를 시작하는 효과입니다
+    setSrc(VIDEO_SRC);
+  }, []);
+
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-
-    // 화면 준비(React 연결)보다 영상이 먼저 재생을 시작했으면 onPlaying 신호를 놓쳤을 수 있어서 직접 확인합니다
-    if (!video.paused && video.currentTime > 0) setPlaying(true);
+    if (!video || !src) return;
 
     const stopWaiting = () =>
       FIRST_TOUCH_EVENTS.forEach((ev) =>
@@ -65,14 +78,22 @@ export function LandingVideo() {
 
     // 화면을 떠날 때 기다리던 것을 정리합니다
     return stopWaiting;
-  }, []);
+  }, [src]);
 
   return (
     // 바탕에 첫 장면 그림을 깔아 둡니다. 영상이 재생되기 전(또는 막혔을 때)에는 이 그림이 보입니다
-    <div
-      className="h-full w-full bg-cover bg-center"
-      style={{ backgroundImage: "url(/landing/village.jpg)" }}
-    >
+    <div className="relative h-full w-full">
+      {/* 💡 CSS 배경 대신 <img>: 브라우저가 HTML을 읽자마자 발견해서 바로 받습니다(fetchPriority="high": 가장 먼저).
+          꾸밈용 그림이라 alt를 비워 화면 읽기 도구가 읽지 않게 합니다 */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- 이미 화면 크기에 맞춘 그림이라 변환 없이 그대로 씁니다 */}
+      <img
+        src={POSTER_SRC}
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
       <video
         ref={videoRef}
         // - muted + playsInline: 휴대폰(특히 아이폰·앱 안 브라우저)에서 소리 없이 저절로 재생되기 위한 조건입니다
@@ -81,24 +102,30 @@ export function LandingVideo() {
         // - aria-hidden: 꾸밈용 영상이라 화면 읽기 도구가 읽지 않게 합니다
         // - landing-video: 막혔을 때 뜨는 아이폰 기본 ▶ 버튼을 숨기는 표시(app/globals.css)
         // - playing 전에는 opacity-0(투명): 막혔을 때 ▶ 버튼까지 함께 안 보이게 합니다
-        className={`landing-video h-full w-full object-cover transition-opacity duration-300 ${playing ? "opacity-100" : "opacity-0"}`}
-        src="/landing/village.mp4"
-        poster="/landing/village.jpg"
+        className={`landing-video relative h-full w-full object-cover transition-opacity duration-300 ${playing ? "opacity-100" : "opacity-0"}`}
+        src={src}
+        poster={POSTER_SRC}
         autoPlay
         muted
         loop
         playsInline
         preload="auto"
         aria-hidden="true"
-        // 재생 시각이 바뀔 때마다(1초에 4번쯤) 불립니다. 직전엔 별 시각 전이었고 지금은 지났으면 → 로고 빛내기
-        // (반복 재생으로 0초로 돌아가면 lastTime이 다시 작아져서, 다음 바퀴에도 또 빛납니다)
+        // 재생 시각이 바뀔 때마다(1초에 4번쯤) 불립니다.
+        //  - 직전엔 별 시각 전이었고 지금은 지났으면 → 로고 빛내기
+        //    (반복 재생으로 0초로 돌아가면 lastTime이 다시 작아져서, 다음 바퀴에도 또 빛납니다)
+        //  - 지금 장면 번호를 알려 로고 아래 한 줄을 바꿉니다 (같은 번호면 React가 다시 그리지 않습니다)
         onTimeUpdate={(e) => {
           const now = e.currentTarget.currentTime;
           if (lastTime.current < STAR_AT && now >= STAR_AT) bump();
           lastTime.current = now;
+          if (playing) setScene(lineAt(now));
         }}
-        // 영상이 실제로 움직이기 시작한 순간 불립니다 → 영상을 보이게 합니다
-        onPlaying={() => setPlaying(true)}
+        // 영상이 실제로 움직이기 시작한 순간 → 영상을 보이게 하고, 한 줄 설명도 지금 장면에 맞춥니다
+        onPlaying={(e) => {
+          setPlaying(true);
+          setScene(lineAt(e.currentTarget.currentTime));
+        }}
       />
     </div>
   );

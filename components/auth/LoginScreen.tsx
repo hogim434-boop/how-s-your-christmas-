@@ -20,6 +20,7 @@ import { INSTAGRAM_URL } from "@/lib/links";
 import { recordStartStep } from "@/lib/start/funnelLog";
 import { currentInAppSource } from "@/lib/browser/inApp";
 import { daysUntilChristmas } from "@/lib/village/dday";
+import { IDLE_LINE } from "@/lib/landing/scenes";
 import { LoginButtons } from "./LoginButtons";
 import { LoginSheet } from "./LoginSheet";
 import { useLogoGlow } from "./LogoGlow";
@@ -75,7 +76,8 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
   const t = useMessages();
   // 로고 빛내기 신호: 배경 영상에서 트리 꼭대기 별이 뜰 때마다 1씩 올라갑니다(LogoGlow.tsx, 12.6).
   // 숫자가 바뀔 때마다 로고 뒤 금빛 번짐·작은 별 반짝임·금빛 줄기가 한 번씩 나옵니다. 0이면 아직 빛나지 않습니다
-  const { count: logoGlow } = useLogoGlow();
+  // scene: 배경 영상의 지금 장면 번호(12.8). 영상이 재생 전이면 null → 서비스를 한마디로 설명하는 줄을 보여 줍니다
+  const { count: logoGlow, scene } = useLogoGlow();
   // 로그인 뒤 돌아갈 곳과 초대 코드를 주소 뒤(?next=...&invite=...)에 붙여 서버로 넘깁니다
   const params = new URLSearchParams();
   if (next) params.set("next", next);
@@ -87,12 +89,18 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
   // 로그인 버튼을 바로 보여 줄 사람: 초대 링크로 왔거나, 로그인이 필요한 화면에서 튕겨 왔거나, 로그인 안내가 있을 때.
   // 그 밖의 사람(광고 등으로 처음 온 사람)에게는 「村を作る」를 크게 보여 줍니다 (12.7)
   const loginMode = Boolean(inviteCode || next || error || notice);
+  // 등장 움직임은 로그인 모드에서만 씁니다 (12.8).
+  // 💡 처음 온 사람은 2.5초 안에 누를지 정합니다. 그런데 이 화면은 "임시 화면 → 진짜 화면"으로 한 번 바뀌면서
+  //    움직임이 처음부터 다시 시작되어, 버튼이 완전히 보이기까지 1.4초를 더 기다려야 했습니다.
+  //    그래서 처음 온 사람 화면에서는 로고·버튼이 처음부터 그 자리에 바로 보이게 합니다.
+  const rise = loginMode ? RISE : "";
   const [showLogin, setShowLogin] = useState(false);
   // 로그인 창 닫기 (창 안에서 효과의 의존값으로 쓰여서, 매번 새로 만들지 않게 useCallback)
   const closeLogin = useCallback(() => setShowLogin(false), []);
   // 크리스마스까지 남은 날 (12.25 당일·이후는 null → 숨김).
   // 💡 서버와 휴대폰의 날짜가 자정 근처에서 다를 수 있어서, 화면이 뜬 뒤 휴대폰 시각으로 계산합니다
-  const [daysLeft, setDaysLeft] = useState<number | null>(null);
+  // undefined = 아직 계산 전(자리만 잡아 둠), null = 12.25 이후라 숨김
+  const [daysLeft, setDaysLeft] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     const { days, isDDay } = daysUntilChristmas(new Date());
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 휴대폰 시계(바깥 값)를 읽어 한 번 맞추는 효과입니다
@@ -124,7 +132,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
 
       {/* ── 오른쪽 위: 언어 고르기(日本語 | 한국어 | English 세 칸이 늘 보임) ── 12.8: 「ログイン」은 큰 버튼 아래로 옮겼습니다 */}
       {/* z-10: 아래 로고보다 위에 뜹니다. safe-area: 휴대폰 위쪽 노치를 피합니다 */}
-      <div className={`${RISE} pointer-events-auto absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10`}>
+      <div className={`${rise} pointer-events-auto absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10`}>
         <LanguageButton />
       </div>
 
@@ -133,7 +141,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
         className={`relative flex flex-col items-center px-6 text-center ${loginMode ? "pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))]" : "pt-[26dvh]"}`}
       >
         {/* 작은 별: 트리 꼭대기 별(✦)과 같은 모양 */}
-        <span aria-hidden="true" className={`${RISE} text-lg leading-none`} style={{ ...delay(0), color: TITLE_COLORS.gold }}>
+        <span aria-hidden="true" className={`${rise} text-lg leading-none`} style={{ ...delay(0), color: TITLE_COLORS.gold }}>
           {/* 안쪽 span: 바깥은 "떠오르기" 움직임을 쓰고 있어서, 반짝임은 안쪽에 따로 겁니다.
               key가 바뀌면 React가 새로 그려서 움직임이 처음부터 다시 나옵니다 */}
           <span key={logoGlow} className={`inline-block ${logoGlow > 0 ? "motion-safe:animate-[logo-star-twinkle_1800ms_ease-out]" : ""}`}>
@@ -141,7 +149,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
           </span>
         </span>
         {/* 화면 읽기 도구는 h1을 "How's your Christmas" 한 문장으로 읽습니다 */}
-        <h1 aria-label={t.appName} style={delay(120)} className={`${RISE} mt-3 flex flex-col items-center`}>
+        <h1 aria-label={t.appName} style={delay(120)} className={`${rise} mt-3 flex flex-col items-center`}>
           <span aria-hidden="true" className="text-[11px] font-semibold uppercase tracking-[0.42em] text-white/80 [font-family:var(--font-sans)]">
             How&rsquo;s your
           </span>
@@ -175,15 +183,26 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
           </span>
         </h1>
         {/* 한 줄 소개: 양옆의 가는 선은 장식입니다. 12.7 D안: 처음 온 사람 화면에서는 빼고 로고·큰 버튼만 둡니다 */}
-        {loginMode && <p style={delay(260)} className={`${RISE} mt-4 flex items-center gap-3 text-balance text-[13px] text-white/85`}>
+        {loginMode && <p style={delay(260)} className={`${rise} mt-4 flex items-center gap-3 text-balance text-[13px] text-white/85`}>
           <span aria-hidden="true" className="h-px w-6 shrink-0 bg-white/35" />
           {t.tagline}
           <span aria-hidden="true" className="h-px w-6 shrink-0 bg-white/35" />
         </p>}
 
+        {/* 12.8: 처음 온 사람 화면의 한 줄 설명. 배경 영상 장면에 맞춰 바뀝니다 (lib/landing/scenes.ts).
+            화면에는 늘 한 줄만 보입니다. key가 바뀌면 새로 그려져서 살짝 떠오르며 바뀝니다.
+            aria-live="off": 계속 바뀌는 글이라 화면 읽기 도구가 매번 읽지 않게 합니다 */}
+        {!loginMode && (
+          <p aria-live="off" className="mt-4 flex h-6 items-center justify-center text-balance text-[15px] font-semibold text-white [text-shadow:0_1px_8px_rgba(10,15,40,0.85)]">
+            <span key={scene ?? IDLE_LINE} className="motion-safe:animate-[scene-line_450ms_ease-out_both]">
+              {t.landingScenes[scene ?? IDLE_LINE]}
+            </span>
+          </p>
+        )}
+
         {inviteVillageName && (
           <p
-              className={`${RISE} mt-5 rounded-full border px-5 py-2.5 text-sm font-semibold backdrop-blur-md`}
+              className={`${rise} mt-5 rounded-full border px-5 py-2.5 text-sm font-semibold backdrop-blur-md`}
             style={{ ...delay(380), backgroundColor: TITLE_COLORS.glass, borderColor: `${TITLE_COLORS.gold}66`, color: TITLE_COLORS.gold }}
           >
             {t.invitedTo.replace("{name}", inviteVillageName)}
@@ -206,7 +225,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
       <div className="pointer-events-auto relative mx-auto flex w-full max-w-sm flex-col gap-2 px-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {loginMode ? (
           // 초대 링크·로그인이 필요한 곳에서 온 사람: 로그인 버튼(언어별 큰 버튼 하나 + 「他の方法でログイン」)
-          <div className={RISE} style={delay(520)}>
+          <div className={rise} style={delay(520)}>
             <LoginButtons query={query} />
           </div>
         ) : (
@@ -217,7 +236,7 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             <Link
               href="/start"
               onClick={() => recordStartStep("start_tap")}
-              className={`${RISE} flex h-[58px] items-center justify-center rounded-full text-[17px] font-bold tracking-[0.06em] transition hover:brightness-110 active:scale-[0.98]`}
+              className={`${rise} flex h-[58px] items-center justify-center rounded-full text-[17px] font-bold tracking-[0.06em] transition hover:brightness-110 active:scale-[0.98]`}
               style={{
                 ...delay(520),
                 backgroundColor: "#9e1f2c",
@@ -230,14 +249,16 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
               {t.startCta}
             </Link>
             {/* 크리스마스까지 남은 날 (편지가 열리는 진짜 마감): 버튼 아래 작은 금빛 글자. 12.25 당일부터는 숨깁니다 */}
+            {/* 💡 계산 전에도 같은 높이(h-4)의 빈 줄을 두어, 날짜가 나중에 나타나며 큰 버튼을 위로 밀지 않게 합니다
+                (화면은 아래쪽에 붙어 있어서, 아래에 줄이 생기면 버튼이 올라갑니다. 누르려는 순간 버튼이 움직이면 안 됩니다) */}
             {daysLeft !== null && (
-              <p style={{ ...delay(620), color: `${TITLE_COLORS.gold}d9` }} className={`${RISE} mt-1.5 text-center text-[11px] font-semibold tracking-[0.08em]`}>
-                {daysLeft === 1 ? t.landingDaysLeftOne : t.landingDaysLeft.replace("{days}", String(daysLeft))}
+              <p style={{ ...delay(620), color: `${TITLE_COLORS.gold}d9` }} className={`${rise} mt-1.5 h-4 text-center text-[11px] font-semibold tracking-[0.08em]`}>
+                {daysLeft === undefined ? "" : daysLeft === 1 ? t.landingDaysLeftOne : t.landingDaysLeft.replace("{days}", String(daysLeft))}
               </p>
             )}
             {/* 이미 가입한 사람(새 폰·다른 브라우저)이 들어오는 길 (12.8: Duolingo처럼 큰 버튼 바로 아래 작은 글자).
                 누르면 아래에서 로그인 창이 올라옵니다 (LoginSheet) */}
-            <p style={delay(700)} className={`${RISE} mt-1 flex items-center justify-center gap-1 text-[12px] text-white/60`}>
+            <p style={delay(700)} className={`${rise} mt-1 flex items-center justify-center gap-1 text-[12px] text-white/60`}>
               {t.haveAccount}
               <button
                 type="button"
@@ -261,12 +282,12 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
           rel="noopener noreferrer"
           aria-label={t.instagram}
           style={delay(960)}
-          className={`${RISE} mx-auto -mt-1 flex size-11 items-center justify-center rounded-full text-white/55 transition hover:text-white/90 active:scale-90`}
+          className={`${rise} mx-auto -mt-1 flex size-11 items-center justify-center rounded-full text-white/55 transition hover:text-white/90 active:scale-90`}
         >
           <InstagramIcon className="size-[18px]" aria-hidden="true" />
         </a>
         {/* 이용약관·개인정보처리방침 (12.4): 구석 글자처럼 작고 흐리게 */}
-        <LegalLinks style={delay(960)} className={`${RISE} -mt-2 text-white/55`} />
+        <LegalLinks style={delay(960)} className={`${rise} -mt-2 text-white/55`} />
       </div>
 
       {/* 아래에서 올라오는 로그인 창 (12.8) */}

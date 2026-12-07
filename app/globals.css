@@ -646,3 +646,15 @@
 .landing-video::-webkit-media-controls {
   display: none !important;
 }
+
+/* 첫 화면 로고 아래 한 줄 설명이 장면에 맞춰 바뀔 때 살짝 떠오르며 나타나는 움직임 (12.8, LoginScreen.tsx) */
+@keyframes scene-line {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
