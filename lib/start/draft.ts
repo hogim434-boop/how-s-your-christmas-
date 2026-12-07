@@ -13,6 +13,7 @@
 //    v = 이 브라우저의 무작위 표 (단계 기록을 로그인 전후로 이어 세기 위함, 사람 정보 아님)
 //    n = 이번 만들기의 무작위 번호 (같은 주소가 다시 열려도 마을이 두 번 생기지 않게)
 
+import { safeNextPath } from "@/lib/auth/next";
 import { parseCharacterParts } from "@/lib/character/parts";
 import type { CharacterParts, VillageKind } from "@/types/domain";
 
@@ -82,6 +83,18 @@ export function parseDraft(get: (name: string) => string | null | undefined): St
     visitor: v,
     nonce: n,
   };
+}
+
+/**
+ * 로그인 뒤 돌아갈 주소가 "고른 값을 실은 마을 만들기 주소"(/villages/new?k=..)이면 그 값을, 아니면 null (12.8)
+ * 로그인 처리(서버)가 이 값으로 마을을 바로 만듭니다 (lib/start/serverCreate.ts)
+ */
+export function draftFromNext(next: string | null | undefined): StartDraft | null {
+  const path = safeNextPath(next);
+  if (!path) return null;
+  const url = new URL(path, "http://localhost");
+  if (url.pathname !== "/villages/new") return null;
+  return parseDraft((name) => url.searchParams.get(name));
 }
 
 /** 이번 만들기의 무작위 번호 (8글자) */

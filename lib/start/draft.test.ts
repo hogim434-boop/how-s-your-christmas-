@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BASE_DEFAULTS, DEFAULT_PARTS } from "@/lib/character/parts";
 import { safeNextPath } from "@/lib/auth/next";
-import { draftFinishPath, draftQuery, parseDraft, type StartDraft } from "./draft";
+import { draftFinishPath, draftFromNext, draftQuery, parseDraft, type StartDraft } from "./draft";
 
 const draft: StartDraft = {
   kind: "couple",
@@ -45,5 +45,20 @@ describe("draft (로그인 전에 고른 값)", () => {
     const q = new URLSearchParams(draftQuery(draft));
     q.set("p", "boy.spiky.chocolate.tuxedo.red.shorts.navy.none.red.none.red.loafer.black");
     expect(read(q.toString())?.parts).toEqual(DEFAULT_PARTS);
+  });
+});
+
+describe("draftFromNext (로그인 처리에서 서버가 마을을 만들지 정하기, 12.8)", () => {
+  it("고른 값을 실은 마을 만들기 주소면 그 값을 돌려줍니다", () => {
+    const draft = { kind: "couple", parts: DEFAULT_PARTS, visitor: "v_abc-1", nonce: "n1234567" } satisfies StartDraft;
+    expect(draftFromNext(draftFinishPath(draft))).toEqual(draft);
+  });
+
+  it("고른 값이 없거나 다른 주소면 null (예전 방식 그대로)", () => {
+    expect(draftFromNext(null)).toBeNull();
+    expect(draftFromNext("/villages/new")).toBeNull();
+    expect(draftFromNext("/village/abc?k=f")).toBeNull();
+    expect(draftFromNext("/invite/abcd?k=f&p=a&v=b&n=c")).toBeNull();
+    expect(draftFromNext("//evil.example/villages/new?k=f")).toBeNull();
   });
 });

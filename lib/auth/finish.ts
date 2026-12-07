@@ -4,7 +4,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { resolveAfterLogin } from "./next";
+import { draftFromNext } from "@/lib/start/draft";
+import { createVillageFromDraft } from "@/lib/start/serverCreate";
+import { resolveAfterLogin, safeInviteCode } from "./next";
 import { getLastVillageId, getMyVillageIds } from "./session";
 
 /**
@@ -36,10 +38,27 @@ export async function destinationAfterLogin(
   userId: string,
   from: { next?: string | null; invite?: string | null },
 ): Promise<string> {
+  const villageIds = await getMyVillageIds(userId, supabase);
+
+  // (12.8) 로그인 전에 종류·옷을 고르고 온 사람(/villages/new?k=..)이고 아직 마을이 하나도 없으면,
+  // 지금 이 자리(서버)에서 마을을 만들어 둡니다. 로그인 직후 창을 닫아도 마을이 남도록 (lib/start/serverCreate.ts)
+  // 💡 이미 마을이 있는 사람은 예전처럼 마을 만들기 화면에서 「自分の村へ / 新しく作る」를 묻습니다
+  // 💡 초대 링크로 온 사람은 초대 화면이 먼저라 건드리지 않습니다
+  if (villageIds.length === 0 && !safeInviteCode(from.invite)) {
+    const draft = draftFromNext(from.next);
+    if (draft) {
+      const villageId = await createVillageFromDraft(supabase, userId, draft);
+      // ?joined=1: 막 입주한 사람에게 이용 방법을 보여 주는 표시. ?made=1: X 광고에 「마을 만들기」를 알리는 표시
+      if (villageId) return `/village/${encodeURIComponent(villageId)}?joined=1&made=1`;
+      // 실패하면 아래(예전 방식)로: 마을 만들기 화면이 열려 거기서 다시 만듭니다
+    }
+  }
+
   return resolveAfterLogin({
     next: from.next,
     inviteCode: from.invite,
-    villageIds: await getMyVillageIds(userId, supabase),
+    villageIds,
     lastVillageId: await getLastVillageId(),
   });
 }
+

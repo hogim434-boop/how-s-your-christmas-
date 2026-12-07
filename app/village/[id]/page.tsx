@@ -11,6 +11,7 @@
 
 import { Suspense } from "react";
 import VillageLoader from "@/components/village/VillageLoader";
+import { VillageMadeConversion } from "@/components/analytics/VillageMadeConversion";
 import { DEMO_VILLAGE_ID, devToolsEnabled, parseNotice } from "@/lib/auth/next";
 import { redirect } from "next/navigation";
 import { requireResident } from "@/lib/auth/session";
@@ -43,7 +44,14 @@ async function VillageContent({ params, searchParams }: PageProps<"/village/[id]
   // 💡 NEXT_PUBLIC_ 으로 시작하지 않는 값이라 브라우저로 나가지 않고, 서버가 요청을 받을 때마다 읽습니다.
   //    그래서 화면에는 "켜짐/꺼짐"(true/false)만 내려보냅니다. 문제가 생기면 이 값을 지우고 다시 배포하면 꺼집니다.
   const liveWalk = process.env.LIVE_WALK === "1";
-  return <VillageLoader id={id} options={realOptions} village={village} notice={notice} liveWalk={liveWalk} />;
+  // (12.8) 로그인과 함께 서버가 마을을 만들어 준 사람이면 X 광고에 「마을 만들기」를 알립니다 (lib/start/serverCreate.ts)
+  const made = query.made === "1";
+  return (
+    <>
+      {made && <VillageMadeConversion villageId={id} />}
+      <VillageLoader id={id} options={realOptions} village={village} notice={notice} liveWalk={liveWalk} />
+    </>
+  );
 }
 
 export default function VillagePage(props: PageProps<"/village/[id]">) {
