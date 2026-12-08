@@ -1,7 +1,7 @@
 // 편지지마다의 "생김새"입니다: 바탕, 글자 색, 줄 색, 고르기 버튼 모양.
-// 그림 파일을 쓰지 않고 CSS(색 번짐·반복 무늬)로만 그려서 용량이 늘지 않습니다.
-// 테두리·나뭇가지·뜨개 띠 같은 "얹는 그림"은 PaperDecor.tsx에 있습니다.
-// 편지지 이름(키) 목록과 옛 이름 ↔ 새 디자인 연결은 lib/letters/papers.ts에 있습니다. (12.3 시안 A·C·E·F·G로 교체)
+// 바탕은 그림 파일 없이 CSS(색·반복 무늬)로만 칠합니다.
+// 테두리·나뭇가지·뜨개 띠·리스 같은 "얹는 그림"은 PaperDecor.tsx에 있습니다.
+// 편지지 이름(키) 목록과 옛 이름 ↔ 새 디자인 연결은 lib/letters/papers.ts에 있습니다. (12.3 교체, 12.8 tree·snow를 리스·가랜드로 교체)
 
 import type { CSSProperties } from "react";
 import type { PaperKey } from "@/lib/letters/papers";
@@ -32,25 +32,23 @@ export type PaperLook = {
 };
 
 export const PAPER_LOOK: Record<PaperKey, PaperLook> = {
-  // A. 미드나잇 골드: 짙은 상록색 바탕에 금빛 별 점, 금색 두 줄 테두리(PaperDecor)
+  // 리본 리스 (12.8 미드나잇 골드에서 교체): 크림색 종이, 위 가운데 리본 리스 그림, 빨간 두 줄 테두리(PaperDecor)
   tree: {
-    background: {
-      backgroundColor: "#11382b",
-      backgroundImage:
-        "radial-gradient(circle, rgba(214,184,120,0.35) 0 1px, transparent 1.5px), radial-gradient(circle, rgba(214,184,120,0.22) 0 1px, transparent 1.5px), radial-gradient(ellipse at 50% 0%, #1b5440 0%, transparent 70%)",
-      backgroundSize: "46px 46px, 73px 73px, 100% 100%",
-      backgroundPosition: "9px 7px, 30px 41px, 0 0",
+    background: { backgroundColor: "#faf6ec" },
+    padding: "80px 26px 22px", // 위쪽은 리스 그림(약 66px) 아래에서 글이 시작되도록
+    ink: "#3a2a22",
+    accentInk: "#a3262a",
+    muted: "rgba(58,42,34,0.55)",
+    placeholder: "rgba(58,42,34,0.3)",
+    line: "rgba(160,40,40,0.15)",
+    swatch: "#ecc9bf",
+    // 고르기 동그라미: 초록 고리(리스) + 아래쪽 빨간 점(리본)
+    chip: {
+      background:
+        "radial-gradient(circle at 50% 80%, #c0262b 0 2.5px, transparent 3px), radial-gradient(circle, transparent 0 5px, #2f6b3f 5.5px 8.5px, transparent 9px), #faf6ec",
     },
-    padding: "26px 26px 20px",
-    ink: "#f3ead7",
-    accentInk: "#e6cf9c",
-    muted: "rgba(243,234,215,0.6)",
-    placeholder: "rgba(243,234,215,0.35)",
-    line: "rgba(201,169,106,0.3)",
-    swatch: "#2f6b52",
-    chip: { background: "radial-gradient(circle, #d6b878 0 3px, transparent 3.5px), #11382b" },
-    chipInk: "#d6b878",
-    tint: { backgroundColor: "#f4efe2" },
+    chipInk: "#a3262a",
+    tint: { backgroundColor: "#fbf1ec" },
   },
   // C. 보태니컬: 따뜻한 흰 종이, 오른쪽 위에 호랑가시나무 선 그림(PaperDecor)
   plain: {
@@ -83,23 +81,24 @@ export const PAPER_LOOK: Record<PaperKey, PaperLook> = {
     chipInk: "#ffffff",
     tint: { backgroundColor: "#faf1ee" },
   },
-  // F. 겨울 오로라: 분홍·하늘·민트·살구가 번지는 바탕 + 반투명 흰 카드(PaperDecor)
+  // 호랑가시 가랜드 (12.8 겨울 오로라에서 교체): 크림색 종이, 위쪽에 호랑가시 장식 줄 그림(PaperDecor)
   snow: {
-    background: {
-      backgroundColor: "#eef1fb",
-      backgroundImage:
-        "radial-gradient(circle at 12% 10%, #ffc9d9 0%, transparent 42%), radial-gradient(circle at 92% 22%, #b9cdff 0%, transparent 45%), radial-gradient(circle at 80% 92%, #c6f0de 0%, transparent 45%), radial-gradient(circle at 8% 85%, #ffe7c2 0%, transparent 40%)",
+    background: { backgroundColor: "#fdf9f2" },
+    padding: "94px 26px 22px", // 위쪽은 가랜드 그림(약 93px) 아래에서 글이 시작되도록
+    ink: "#2f2a24",
+    accentInk: "#1f6a43",
+    muted: "rgba(47,42,36,0.55)",
+    placeholder: "rgba(47,42,36,0.3)",
+    line: "rgba(40,100,60,0.15)",
+    swatch: "#cfe3d3",
+    // 고르기 동그라미: 위쪽 초록 띠(가랜드) + 빨간 열매 두 알
+    chip: {
+      background:
+        // 띠는 위쪽 30%만: 가운데 체크 표시가 크림색 위에 오도록
+        "radial-gradient(circle at 40% 30%, #c0262b 0 2px, transparent 2.5px), radial-gradient(circle at 60% 30%, #c0262b 0 2px, transparent 2.5px), linear-gradient(#1f6a43 0 30%, #fdf9f2 30%)",
     },
-    padding: "24px 26px 18px",
-    ink: "#26233d",
-    accentInk: "#4b3f8f",
-    muted: "rgba(38,35,61,0.55)",
-    placeholder: "rgba(38,35,61,0.3)",
-    line: "rgba(75,63,143,0.14)",
-    swatch: "#c9d3fb",
-    chip: { background: "linear-gradient(135deg, #ffc9d9, #b9cdff 55%, #c6f0de)" },
-    chipInk: "#4b3f8f",
-    tint: { backgroundImage: "linear-gradient(100deg, #fdeef3, #eef2ff 60%, #eefaf4)" },
+    chipInk: "#1f6a43",
+    tint: { backgroundColor: "#f1f7f1" },
   },
   // G. 타탄 & 크래프트: 빨강 체크무늬 테두리, 안쪽은 갈색 크래프트지와 리본(PaperDecor)
   candy: {
