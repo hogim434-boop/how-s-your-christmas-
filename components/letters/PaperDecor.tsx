@@ -1,10 +1,11 @@
-// 편지지 위에 얹는 장식 그림입니다. (12.3 편지지 디자인 교체: 시안 A·C·E·F·G)
+// 편지지 위에 얹는 장식 그림입니다. (12.3 편지지 디자인 교체, 12.8 두 가지를 리스·가랜드로 교체)
 // 바탕 색·무늬는 paperLook.ts에 있고, 여기는 "테두리·나뭇가지·뜨개 띠·리본"처럼 위치가 정해진 그림을 그립니다.
 //
 // 쓰는 법: 편지지 상자(position: relative)의 맨 앞에 <PaperDecor />를 넣고,
 //          그 뒤의 글·입력칸에는 relative를 붙여 장식보다 위에 오게 합니다.
 // 💡 모든 장식은 꾸밈용이라 aria-hidden(화면 읽기 도구가 건너뜀), pointer-events-none(눌러도 아래 입력칸이 눌림)입니다.
-// 💡 그림 파일 없이 SVG(코드로 그리는 그림)만 써서, 편지지 크기가 바뀌어도 선명하고 용량이 늘지 않습니다.
+// 💡 대부분 SVG(코드로 그리는 그림)라 편지지 크기가 바뀌어도 선명하고 용량이 늘지 않습니다.
+//    리본 리스·호랑가시 가랜드(12.8)만 옛날 그림 파일(public/letters/, 모두 합쳐 약 70KB)을 씁니다.
 
 import { useId } from "react";
 import type { PaperKey } from "@/lib/letters/papers";
@@ -15,24 +16,46 @@ const LAYER = "pointer-events-none absolute select-none";
 export function PaperDecor({ paper }: { paper: PaperKey }) {
   switch (paper) {
     case "tree":
-      return <GoldFrame />;
+      return <RibbonWreath />;
     case "plain":
       return <HollyBranch />;
     case "knit":
       return <KnitBands />;
     case "snow":
-      return <AuroraGlass />;
+      return <HollyGarland />;
     case "candy":
       return <KraftPanel />;
   }
 }
 
-// ── A. 미드나잇 골드: 금색 두 줄 테두리 ──
-function GoldFrame() {
+// ── 리본 리스 (12.8): 빨간 두 줄 테두리 + 위 가운데 리본 리스 + 오른쪽 아래 호랑가시 가지 ──
+// 그림은 1906년 메뉴판·카드에서 바탕을 지워 낸 CC0(저작권 없음) 그림입니다 (public/letters/).
+// 💡 <img>를 그대로 씁니다: 작은 장식 그림이라 Next의 이미지 최적화가 필요 없고, 이미 작은 webp로 줄여 두었습니다.
+function RibbonWreath() {
   return (
     <>
-      <span aria-hidden="true" className={`${LAYER} inset-2.5 rounded-[12px] border border-[#c9a96a]`} />
-      <span aria-hidden="true" className={`${LAYER} inset-[15px] rounded-[8px] border border-[#c9a96a]/45`} />
+      <span aria-hidden="true" className={`${LAYER} inset-2.5 rounded-[13px] border border-[#b2261e]/45`} />
+      <span aria-hidden="true" className={`${LAYER} inset-3.5 rounded-[10px] border border-[#b2261e]/20`} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/letters/wreath-bow.webp"
+        alt=""
+        aria-hidden="true"
+        width={58}
+        height={66}
+        draggable={false}
+        className={`${LAYER} left-1/2 top-4 w-[58px] -translate-x-1/2`}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/letters/holly-sprig.webp"
+        alt=""
+        aria-hidden="true"
+        width={44}
+        height={43}
+        draggable={false}
+        className={`${LAYER} bottom-11 right-5 w-[44px] rotate-[18deg]`}
+      />
     </>
   );
 }
@@ -110,23 +133,20 @@ function KnitBands() {
   );
 }
 
-// ── F. 겨울 오로라: 반투명 흰 카드 + 반짝이 ──
-// 💡 뒤를 흐리게 하는 효과(backdrop-filter)는 쓰지 않습니다. 바탕이 이미 부드럽게 번진 색이라 차이가 거의 없고,
-//    뒤에서 3D 마을이 돌아갈 때 화면을 무겁게 할 수 있어서입니다.
-function AuroraGlass() {
+// ── 호랑가시 가랜드 (12.8): 위쪽 가운데에 호랑가시 장식 줄 ──
+// 그림은 바탕을 지워 낸 CC0(저작권 없음) 호랑가시 가랜드입니다 (public/letters/).
+function HollyGarland() {
   return (
-    <>
-      <span
-        aria-hidden="true"
-        className={`${LAYER} inset-2.5 rounded-[16px] border border-white/90 bg-white/55 shadow-[0_12px_30px_rgba(90,90,160,0.14)]`}
-      />
-      <svg aria-hidden="true" className={`${LAYER} right-5 top-4 size-6`} viewBox="0 0 24 24">
-        <path d="M12 0 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3 Z" fill="#ffffff" />
-      </svg>
-      <svg aria-hidden="true" className={`${LAYER} bottom-3.5 left-4 size-3.5`} viewBox="0 0 24 24">
-        <path d="M12 0 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3 Z" fill="#ffffff" />
-      </svg>
-    </>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/letters/holly-garland.webp"
+      alt=""
+      aria-hidden="true"
+      width={250}
+      height={93}
+      draggable={false}
+      className={`${LAYER} left-1/2 top-1.5 w-[250px] max-w-[82%] -translate-x-1/2`}
+    />
   );
 }
 
