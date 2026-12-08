@@ -1307,8 +1307,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
     // 연습용 마을: 이 브라우저에만 저장 (연습용 커플 마을은 새 편지면 진행 숫자도 하나 올립니다)
     if (!realVillage || !me) {
+      // 개발용 ?bubble=send&lag=300(&old=1): 서버를 기다리는 시간을 흉내 내 말풍선이 뜨는 속도를 봅니다
+      const simulate = options.bubbleAfterSend && !writeExisting;
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const lag = options.bubbleLag ?? 0;
+      if (simulate) await wait(lag); // ① 편지 저장을 기다리는 시간
       if (village.kind === "couple" && !writeExisting) setDoneCount((d) => d + 1);
       done(upsertLetter(sentLetters, writeTarget.id, content, paper, new Date()));
+      if (simulate) {
+        if (options.bubbleOld) await wait(lag); // ② A안 전: "내가 만든 마을이 있나?"를 이때 묻던 시간
+        setNewVillageAsk("show");
+      }
       return;
     }
 

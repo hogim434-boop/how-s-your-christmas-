@@ -147,11 +147,20 @@ export type DummyOptions = {
   cap?: number;
   /** 개발용: 초대받은 사람의 첫 편지 뒤 머리 위 말풍선(PlayerBubble.tsx)을 바로 띄웁니다 (?bubble=1, 12.8 확인용) */
   bubble?: boolean;
+  /** 개발용: 연습용 마을에서 새 편지를 보내면 바로 머리 위 말풍선을 띄웁니다 (?bubble=send, 12.8 확인용) */
+  bubbleAfterSend?: boolean;
+  /**
+   * 개발용: ?bubble=send와 함께 써서 말풍선이 뜨는 속도를 확인합니다 (12.8 A안 확인용)
+   *  - ?lag=300: 서버와 한 번 주고받는 데 걸리는 시간(ms)을 흉내 냅니다 (없으면 300)
+   *  - ?old=1: A안 전처럼 "편지 저장 → 마을 확인" 두 번 기다립니다 (없으면 A안: 편지 저장 한 번만)
+   */
+  bubbleLag?: number;
+  bubbleOld?: boolean;
 };
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined, cap: undefined, bubble: false };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined, cap: undefined, bubble: false, bubbleAfterSend: false, bubbleLag: undefined, bubbleOld: false };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -188,5 +197,8 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     guest: first(params.guest) === "mix" ? "mix" : first(params.guest) === undefined ? undefined : clamp(num(params.guest, 0), 0, 5),
     cap: first(params.cap) === undefined ? undefined : clamp(num(params.cap, 0), 3, 30),
     bubble: first(params.bubble) === "1",
+    bubbleAfterSend: first(params.bubble) === "send",
+    bubbleLag: clamp(num(params.lag, 300), 0, 5000),
+    bubbleOld: first(params.old) === "1",
   };
 }
