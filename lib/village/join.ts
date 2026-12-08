@@ -31,10 +31,12 @@ export function parseJoinError(message: string | null | undefined): JoinError {
 /**
  * 입주에 성공한 사람을 보낼 주소.
  * - 처음 입주한 사람 → 그 마을 + 캐릭터 꾸미기 창 열기 (?customize=1)
+ * - 로그인 전에 옷을 입히고 온 사람(dressed) → 그 마을 + 꾸미기 창 없이 이용 방법만 (?joined=1, 12.8)
  * - 원래 주민이던 사람 → 바로 그 마을 (집이 늘지 않고, 꾸미기도 다시 묻지 않음)
  */
-export function joinDestination(villageId: string, wasResident: boolean): string {
-  return wasResident ? `/village/${villageId}` : `/village/${villageId}?customize=1`;
+export function joinDestination(villageId: string, wasResident: boolean, dressed = false): string {
+  if (wasResident) return `/village/${villageId}`;
+  return dressed ? `/village/${villageId}?joined=1` : `/village/${villageId}?customize=1`;
 }
 
 /** 입주에 실패한 사람을 보낼 주소 (초대 코드는 이미 안전한 모양인지 확인된 값이어야 합니다) */

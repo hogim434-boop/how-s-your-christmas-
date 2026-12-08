@@ -20,6 +20,9 @@ describe("joinDestination", () => {
   it("처음 입주하면 꾸미기 창을 열고, 원래 주민이면 바로 마을", () => {
     expect(joinDestination("v1", false)).toBe("/village/v1?customize=1");
     expect(joinDestination("v1", true)).toBe("/village/v1");
+    // 로그인 전에 옷을 입히고 온 사람은 꾸미기 창 없이 (12.8)
+    expect(joinDestination("v1", false, true)).toBe("/village/v1?joined=1");
+    expect(joinDestination("v1", true, true)).toBe("/village/v1");
   });
 });
 
