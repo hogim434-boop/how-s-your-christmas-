@@ -523,10 +523,6 @@ const PHOTO_CLIPS: Clip[] = [
     get level() {
       return (typeof window !== "undefined" && window.__photoLevel) || 6;
     },
-    // 집마다 단계 (window.__photoHouses). 12.9: 로그인 장면 배경에서 내 집만 2단계(창문 불빛·전구 줄)로 찍으려고 추가
-    get houseLevels() {
-      return (typeof window !== "undefined" && window.__photoHouses) || undefined;
-    },
     sky: "night",
     parts: { ...OUTFIT.santa, hair: "wavy_bob", hairColor: "brown" },
     start: photoStart,
