@@ -821,21 +821,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const laterFromHowTo = useCallback(() => logInviteStep("howto_later"), [logInviteStep]);
 
   // 「다른 친구와도 마을 만들기」 머리 위 말풍선 (12.8, lib/village/newVillagePrompt.ts · PlayerBubble.tsx)
-  // wait: 첫 편지를 보냈고 띄울 조건이 맞음 → 「편지 보냄」 알림이 사라진 뒤 show로 바뀝니다
-  const [newVillageAsk, setNewVillageAsk] = useState<"wait" | "show" | null>(
+  const [newVillageAsk, setNewVillageAsk] = useState<"show" | null>(
     // 개발용 ?bubble=1: 조건과 상관없이 처음부터 띄웁니다 (진짜 마을에서는 withoutDevOptions가 끔)
     options.bubble ? "show" : null,
   );
-  useEffect(() => {
-    if (newVillageAsk !== "wait") return;
-    // 토스트가 2.2초 떠 있으므로 그 뒤에 띄웁니다 (두 안내가 겹치지 않게)
-    const timer = setTimeout(() => {
-      markNewVillagePromptSeen();
-      logInviteStep("newvillage_shown");
-      setNewVillageAsk("show");
-    }, 2600);
-    return () => clearTimeout(timer);
-  }, [newVillageAsk, logInviteStep]);
   // "내가 만든 마을이 있나?"를 마을에 들어올 때 미리 물어 둡니다 (12.8)
   // 💡 편지를 보낸 뒤에 물으면 서버 대답을 한 번 더 기다려야 해서 말풍선이 늦게 뜹니다.
   //    미리 물어 둔 대답(Promise)을 보관해 두면, 편지 저장이 끝나는 즉시 말풍선을 띄울 수 있습니다.
@@ -851,9 +840,12 @@ export default function VillageView({ id, options, village: realVillage, level, 
       if (village.isCreator || village.isDemo || newVillagePromptSeen()) return;
       // 미리 물어 둔 대답이 있으면 그대로 씁니다 (없을 때만 지금 묻기)
       if (await (createdVillageCheck.current ?? hasCreatedVillage(userId))) return;
-      setNewVillageAsk("wait");
+      // 편지를 보낸 바로 뒤에 띄웁니다 (12.8: 「편지 보냄」 알림을 기다리지 않음)
+      markNewVillagePromptSeen();
+      logInviteStep("newvillage_shown");
+      setNewVillageAsk("show");
     },
-    [village.isCreator, village.isDemo],
+    [village.isCreator, village.isDemo, logInviteStep],
   );
   const createFromPrompt = useCallback(() => {
     logInviteStep("newvillage_click");
