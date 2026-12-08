@@ -107,7 +107,7 @@ import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import { countText, getMessages, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { loadCapacityAsked, loadIntroSeen, loadLocale, loadMenuHintSeen, loadNewsSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveMenuHintSeen, saveNewsSeen, saveSeen, saveSky } from "@/lib/village/preferences";
+import { loadCapacityAsked, loadIntroSeen, loadLocale, loadNewsSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveNewsSeen, saveSeen, saveSky } from "@/lib/village/preferences";
 import { NEWS } from "@/lib/news/updates";
 import { firstVisitSeenId, hasUnreadNews, latestNewsId, sortNews } from "@/lib/news/news";
 import { nextSeen, revisitBanner, type RevisitBanner as RevisitBannerData } from "@/lib/village/revisit";
@@ -532,8 +532,6 @@ export default function VillageView({ id, options, village: realVillage, level, 
     const timer = setTimeout(() => setOverlay((prev) => prev ?? { kind: "howto" }), INTRO_DELAY_MS);
     return () => clearTimeout(timer);
   }, [clip, active, noOverlay, village.kind]);
-  // 메뉴 버튼을 가리키는 한 번짜리 말풍선: 메뉴를 한 번 열면 다시 뜨지 않습니다 (이 브라우저에 기억)
-  const [menuHint, setMenuHint] = useState(() => !clip && !loadMenuHintSeen());
   // 업데이트 소식 (12.5): 마지막으로 본 소식 id (이 브라우저에 기억). 영상 촬영 화면에서는 빨간 점을 띄우지 않습니다
   const [newsSeen, setNewsSeen] = useState<string | null>(() => {
     if (clip) return LATEST_NEWS_ID;
@@ -543,8 +541,6 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 메뉴를 연 "그 순간"의 기억: 메뉴 안 카드는 이 값으로 NEW를 붙입니다 (열자마자 본 것으로 바꿔도 NEW가 남게)
   const [menuNewsSeen, setMenuNewsSeen] = useState<string | null>(null);
   const openMenu = useCallback(() => {
-    saveMenuHintSeen();
-    setMenuHint(false);
     // 메뉴를 열면 맨 위 카드에 소식이 보이므로, 이때 모든 소식을 본 것으로 기억합니다
     setMenuNewsSeen(newsSeen);
     if (LATEST_NEWS_ID !== null) {
@@ -1719,15 +1715,6 @@ export default function VillageView({ id, options, village: realVillage, level, 
           labels={{ hint: t.tapHint, treeView: t.treeView, backToVillage: t.backToVillage, menu: t.menu, menuUnread: t.newsUnread }}
           menuBadge={hasUnreadNews(NEWS_SORTED, newsSeen)}
           onToggleTreeView={() => setTreeViewState((prev) => !prev)}
-          // 말풍선은 다른 창이 없고 3D가 다 뜬 뒤에만 보입니다 (이용 방법 안내 창과 겹치지 않게)
-          // 커플 마을은 '친구' 대신 '연인' 초대 문구를 보여 줍니다
-          menuHint={
-            menuHint && !active && !overlayOpen && !isTreeView
-              ? village.kind === "couple"
-                ? t.coupleMenuHint
-                : t.menuHint
-              : undefined
-          }
           onOpenMenu={openMenu}
         />}
       </div>
