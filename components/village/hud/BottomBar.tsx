@@ -26,11 +26,6 @@ interface BottomBarProps {
   };
   /** 안 본 업데이트 소식이 있는지 → 메뉴 버튼에 빨간 점 (12.5) */
   menuBadge?: boolean;
-  /**
-   * 메뉴 버튼 위에 띄울 한 번짜리 안내 글 (없으면 띄우지 않음).
-   * 11.27 사용자 요청: 화면 위의 초대 카드를 없애고, 메뉴로 이끄는 화살표와 설명으로 대신합니다.
-   */
-  menuHint?: string;
   /** 트리 전체 보기 켜기·끄기 */
   onToggleTreeView: () => void;
   onOpenMenu: () => void;
@@ -42,7 +37,7 @@ const FLOAT_BUTTON =
   "pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-[20px] transition active:scale-95";
 const FLOAT_SHADOW = "shadow-[0_6px_20px_rgba(20,26,54,0.22)]";
 
-export function BottomBar({ treeView, showHint, labels, menuHint, menuBadge = false, onToggleTreeView, onOpenMenu }: BottomBarProps) {
+export function BottomBar({ treeView, showHint, labels, menuBadge = false, onToggleTreeView, onOpenMenu }: BottomBarProps) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
       {/* 트리 전체 보기 ↔ 마을로: 켜져 있으면 남색 바탕으로 바뀌어 "지금 트리 보는 중"임을 알려 줍니다 */}
@@ -74,23 +69,6 @@ export function BottomBar({ treeView, showHint, labels, menuHint, menuBadge = fa
 
       {/* 메뉴 버튼: 엄지가 닿기 쉬운 오른쪽 아래. 모서리가 둥근 네모(56px) */}
       <div className="relative shrink-0">
-        {menuHint && (
-          // 메뉴 버튼을 가리키는 말풍선. 눌러도 메뉴가 열립니다. animate-bounce: 위아래로 통통 튀어 눈에 띄게 합니다
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            className="pointer-events-auto absolute bottom-full right-0 mb-3 animate-bounce whitespace-nowrap rounded-2xl px-3.5 py-2.5 text-[13px] font-semibold text-white shadow-[0_6px_20px_rgba(20,26,54,0.3)]"
-            style={{ backgroundColor: UI_COLORS.navy }}
-          >
-            {menuHint}
-            {/* 아래를 가리키는 화살표: 작은 네모를 45도 돌려 말풍선 꼬리로 씁니다 (메뉴 버튼 가운데 위) */}
-            <span
-              aria-hidden="true"
-              className="absolute -bottom-1.5 right-[22px] size-3 rotate-45 rounded-[2px]"
-              style={{ backgroundColor: UI_COLORS.navy }}
-            />
-          </button>
-        )}
         <button
           type="button"
           onClick={onOpenMenu}
