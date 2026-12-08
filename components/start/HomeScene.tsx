@@ -10,6 +10,8 @@
 // 💡 어떻게 만들었나요? (가볍게, 그러면서 진짜 마을 안에 서 있게)
 //    - 집·눈밭·밤하늘은 실제 3D 마을을 촬영 도구로 찍은 4.8초 반복 영상입니다 (public/start/home-night.mp4, 684KB, 사진 클립 S01)
 //      굴뚝 연기·눈·전구가 실제 마을과 똑같이 움직이고, 끝과 처음을 1.2초 겹쳐 이음새 없이 돕니다
+//      (12.9 다시 찍음: 내 집만 2단계 = 창문 불빛·처마 전구 줄·대문 앞 마루. 촬영 명령은 S01 --cam 아래 값 +
+//       --photo '{"__photoStart":{"x":0,"z":40},"__photoHouses":[2,0,0,0,0,0]}' --hq --ratio 9:19 --fps 30)
 //      (진짜 3D 마을을 통째로 띄우면 로딩·발열 위험이 커서 쓰지 않음)
 //    - 그 위에 캐릭터 한 명만 3D로 그리는데, **영상을 찍은 카메라와 똑같은 자리·각도·화각**으로 그립니다.
 //      캐릭터도 마을 좌표(내 집 앞 눈밭)에 서 있어서, 원근·발 위치가 영상 속 땅과 정확히 맞습니다.
@@ -25,7 +27,10 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { CHIBI_MODEL_URL, animateChibi, createChibi, disposeChibi } from "@/components/village/chibiModel";
 import { softDot } from "@/components/village/particles";
+import { SnowPoints } from "@/components/village/VillageSnow";
 import { EMOTES, emotePose } from "@/lib/village/emotes";
+import { deckSurfaceAt } from "@/lib/guest/houseLooks";
+import { houseSlots } from "@/lib/village/layout";
 import type { CharacterParts } from "@/types/domain";
 
 /** 배경 영상과 그 첫 장면 그림 (실제 마을을 찍은 내 집 앞 밤 장면, 1080×2280) */
@@ -46,6 +51,24 @@ const SHOT_CAM = { pos: [-2.5, 5.2, 5.6] as const, look: [-14.3, 1.3, -4.5] as c
  */
 const STAND_NEAR = new THREE.Vector3(-9.9, 0.01, -0.9);
 const STAND_FAR = new THREE.Vector3(-12.0, 0, -2.45);
+/**
+ * 영상 속 내 집의 단계 (12.9 사용자 결정 A안: 「배경이 우울하다」 → 창문 불빛·처마 전구 줄이 있는 2단계로 다시 찍음)
+ * 💡 2단계에는 1단계의 대문 앞 나무 마루도 있어서, 마루 위에 선 캐릭터는 마루 높이만큼 올려 세웁니다 (발이 묻히지 않게)
+ *    영상을 다시 찍어 집 단계가 바뀌면 이 값도 같이 바꿉니다
+ */
+const HOME_HOUSE_LEVEL = 2;
+/** 영상 속 마루를 얹은 높이 (마을의 deckBaseY 값. 내 집 자리의 땅 높이로 정해지며 주민 수와 상관없이 같음) */
+const HOME_DECK_BASE = 0.02;
+/** 내 집(0번 주민) 자리 */
+const HOME_SLOT = houseSlots(1)[0];
+
+/** 이 자리에 섰을 때 발 높이: 마루·계단 위면 그 바닥 높이, 아니면 원래 높이 */
+function standOn(at: THREE.Vector3): THREE.Vector3 {
+  const deck = deckSurfaceAt(at.x, at.z, [HOME_SLOT], [HOME_HOUSE_LEVEL], [HOME_DECK_BASE]);
+  if (deck !== null) at.y = deck;
+  return at;
+}
+
 /** 화면 아래에서 이만큼(px)은 로그인 버튼 자리라 발이 그 위에 오게 합니다 */
 const BUTTON_ROOM = 175;
 
@@ -77,10 +100,10 @@ function footY(camera: THREE.PerspectiveCamera, at: THREE.Vector3, height: numbe
 function pickStand(camera: THREE.PerspectiveCamera, height: number) {
   const limit = height - BUTTON_ROOM;
   for (let i = 0; i <= 10; i++) {
-    const at = STAND_NEAR.clone().lerp(STAND_FAR, i / 10);
+    const at = standOn(STAND_NEAR.clone().lerp(STAND_FAR, i / 10));
     if (footY(camera, at, height) <= limit) return at;
   }
-  return STAND_FAR.clone();
+  return standOn(STAND_FAR.clone());
 }
 
 /** 3D 화면 속 내용: 영상과 같은 카메라 + 화면 크기에 맞는 자리에 선 캐릭터 */
@@ -104,11 +127,22 @@ function SceneContents({ parts, onBubble }: { parts: CharacterParts; onBubble: (
     camera.updateProjectionMatrix();
   }, [get, shot]);
   return (
-    <Suspense fallback={null}>
-      <WavingCharacter parts={parts} stand={stand} />
-    </Suspense>
+    <>
+      <SnowPoints {...FRONT_SNOW} center={[stand.x, stand.z]} />
+      <Suspense fallback={null}>
+        <WavingCharacter parts={parts} stand={stand} />
+      </Suspense>
+    </>
   );
 }
+
+/**
+ * 캐릭터 둘레에도 눈을 내립니다 (12.9 "합성한 느낌이 세다" 대책 ②).
+ * 💡 눈이 영상 안에만 있으면 캐릭터 "뒤"로만 내려서, 캐릭터가 영상 위에 붙인 스티커처럼 보였습니다.
+ *    마을 눈(VillageSnow)과 같은 모양·속도·촘촘함(반지름 23에 700개 ≈ 1m²에 0.42개)으로, 캐릭터 둘레에만 조금 더 내립니다.
+ *    캐릭터보다 앞의 눈은 캐릭터를 가리며 지나가고, 뒤의 눈은 캐릭터에 가려집니다
+ */
+const FRONT_SNOW = { radius: 3.5, count: 18, color: "#e8eeff", opacity: 0.9 };
 
 /** 말풍선을 띄울 높이 (머리 조금 위, 마을 이름표 높이 CHIBI_NAME_TAG_HEIGHT와 비슷) */
 const BUBBLE_HEIGHT = 2.7;
@@ -185,9 +219,13 @@ export function HomeScene({ parts, houseLabel, bubble, label }: HomeSceneProps) 
             {/* 마을 밤과 같은 빛: 푸른 달빛 (NightAtmosphere.tsx) */}
             <hemisphereLight args={["#9fb2f0", "#2c3566", 1.0]} />
             <directionalLight position={[-6, 12, 5]} color="#b9c7ff" intensity={0.9} />
-            {/* 정면 빛: 달빛이 캐릭터 뒤쪽에서 와서 얼굴이 어두웠음(12.8 피드백) → 카메라 쪽에서 비추는 따뜻한 빛 하나.
-                방향만 있는 빛이라 그림자·무게 부담 없음. 집 앞 전구·가로등 불빛을 받은 느낌 */}
-            <directionalLight position={[8, 7, 9]} color="#fff0dc" intensity={1.6} />
+            {/* 정면 빛: 달빛이 캐릭터 뒤쪽에서 와서 얼굴이 어두웠음(12.8 피드백) → 카메라 쪽에서 비추는 빛.
+                12.9 "합성한 느낌이 세다" 대책 ①③: 1.6의 따뜻한 빛은 캐릭터만 사진관 조명을 받은 듯 밝고 납작해 보였습니다.
+                → 세기를 줄이고 색을 밤 공기 쪽(푸른 기운이 도는 흰색)으로. 얼굴이 보일 만큼만 비춥니다 */}
+            <directionalLight position={[8, 7, 9]} color="#dfe4ff" intensity={0.75} />
+            {/* 뒤에서 오는 집 불빛: 캐릭터 뒤의 창문·전구 쪽(내 집, x -14.3 z -4.5)에서 오는 따뜻한 빛.
+                머리·어깨 가장자리만 주황빛으로 물들어, 불 켜진 집 앞에 서 있는 것처럼 보이게 합니다 (방향만 있는 빛이라 부담 없음) */}
+            <directionalLight position={[-12, 5, -8]} color="#ffb066" intensity={1.3} />
             <SceneContents parts={parts} onBubble={setSpot} />
           </Canvas>
         </div>
