@@ -74,8 +74,6 @@ export const en = {
   writeLetterTitle: "Write a letter to {name}",
   inviteCopied: "Invite link copied! Paste it in your group chat to send it",
   inviteCopyFailed: "Couldn't copy the link. Press and hold the link to copy it",
-  menuHint: "Invite friends from the menu",
-  coupleMenuHint: "Invite your partner from the menu",
   inviteCopyButton: "Copy link",
   inviteShareKakao: "Send via KakaoTalk",
   inviteShareLine: "Send via LINE",

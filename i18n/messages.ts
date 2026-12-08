@@ -120,10 +120,6 @@ export type Messages = {
   inviteCopied: string;
   inviteCopyFailed: string;
   /** 주민 1명일 때 보이는 초대 카드 */
-  /** 메뉴 버튼을 가리키는 한 번짜리 안내 (초대는 메뉴 안에 있다는 것을 알려 줌) */
-  menuHint: string;
-  /** 커플 마을에서 보이는 메뉴 안내 (연인 초대) */
-  coupleMenuHint: string;
   inviteCopyButton: string;
   /** 초대 링크를 메신저로 바로 보내기 (12.4). inviteMessage의 {name} 자리에 마을 이름 */
   inviteShareKakao: string;
@@ -633,8 +629,6 @@ const messages = {
     writeLetterTitle: "{name}さんへ手紙を書く",
     inviteCopied: "招待リンクをコピーしました。グループLINEに貼り付けて送ってください",
     inviteCopyFailed: "コピーに失敗しました。リンクを長押ししてコピーしてください",
-    menuHint: "友達の招待はメニューからできます",
-    coupleMenuHint: "恋人の招待はメニューからできます",
     inviteCopyButton: "リンクをコピー",
     inviteShareKakao: "カカオトークで送る",
     inviteShareLine: "LINEで送る",
@@ -1093,8 +1087,6 @@ const messages = {
     writeLetterTitle: "{name}님께 편지 쓰기",
     inviteCopied: "초대 링크를 복사했어요.",
     inviteCopyFailed: "복사하지 못했어요. 링크를 길게 눌러 복사해 주세요",
-    menuHint: "친구 초대는 메뉴에서 할 수 있어요",
-    coupleMenuHint: "연인 초대는 메뉴에서 할 수 있어요",
     inviteCopyButton: "링크 복사",
     inviteShareKakao: "카카오톡으로 보내기",
     inviteShareLine: "LINE으로 보내기",
