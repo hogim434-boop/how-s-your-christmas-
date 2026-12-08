@@ -13,8 +13,12 @@
 //    같은 시즌 일본 중고생 서비스(デコマイツリー)도 로그인 없이 만들기부터 시작합니다.
 // 💡 고른 값은 로그인 주소에 실어 보냅니다 (lib/start/draft.ts): X 안에서 LINE으로 로그인하면 다른 브라우저로 넘어가기 때문
 // 💡 ③ 단계에서는 주소창에도 고른 값을 적어 둡니다(/start?k=..). Google 안내의 「링크 복사」로 Safari에서 열어도 ③부터 이어집니다
+//
+// (12.8) 초대 모드: 로그인하지 않은 사람이 초대 링크(/invite/코드)를 열면 같은 화면을 ①만 빼고 씁니다.
+//   ② 옷 입히기 → ③ 로그인 → 로그인이 끝나면 /invite/코드/join?p=옷 이 열려 바로 입주 + 옷 저장 (닉네임은 로그인 이름)
+//   위에는 「○○に招待されました」를 계속 보여 줍니다. 단계 기록은 초대 흐름 기록(guest_*)으로 남깁니다
 
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -24,9 +28,18 @@ import { LoginButtons } from "@/components/auth/LoginButtons";
 import { VillageKindCards } from "@/components/villages/VillageKindCards";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
-import { draftFinishPath, draftQuery, newDraftNonce, parseDraft, type StartDraft } from "@/lib/start/draft";
+import {
+  draftFinishPath,
+  draftQuery,
+  inviteJoinPath,
+  newDraftNonce,
+  parseDraft,
+  parsePartsParam,
+  partsParam,
+  type StartDraft,
+} from "@/lib/start/draft";
 import { recordStartStep } from "@/lib/start/funnelLog";
-import { visitorKey } from "@/lib/village/inviteLog";
+import { recordInviteGuestStep, recordInviteLanding, visitorKey } from "@/lib/village/inviteLog";
 import { UI_COLORS } from "@/lib/village/theme";
 import { HOME_POSTER_SRC, HOME_VIDEO_SRC, HomeScene } from "./HomeScene";
 import { StartBackdrop } from "./StartBackdrop";
@@ -43,17 +56,27 @@ const STEP_IN = {
   back: "motion-safe:animate-[step-in-back_380ms_cubic-bezier(0.2,0.8,0.2,1)_backwards]",
 } as const;
 
+/** 초대 모드에서 받는 값 (12.8) */
+export interface StartInvite {
+  /** 초대 코드 (주소의 /invite/ 뒤 부분) */
+  code: string;
+  /** 초대받은 마을 이름 */
+  villageName: string;
+}
+
 interface StartFlowProps {
   /** 이미 로그인한 사람이면 ③ 로그인 단계를 건너뛰고 바로 마을을 만듭니다 */
   signedIn: boolean;
+  /** 있으면 초대 모드: ①을 건너뛰고 옷 입히기부터, 로그인 뒤에는 그 마을에 입주합니다 (로그인 전 사람만) */
+  invite?: StartInvite;
 }
 
-export function StartFlow({ signedIn }: StartFlowProps) {
+export function StartFlow({ signedIn, invite }: StartFlowProps) {
   const t = useMessages();
   // 지금 화면 언어 (서버가 마을 이름을 이 언어로 만들도록 고른 값에 함께 싣습니다)
   const locale = useContext(LocaleContext);
   const router = useRouter();
-  const [step, setStep] = useState<Step>("kind");
+  const [step, setStep] = useState<Step>(invite ? "dress" : "kind");
   const [kind, setKind] = useState<VillageKind>("friends");
   const [parts, setParts] = useState<CharacterParts>(DEFAULT_PARTS);
   // 이번 만들기의 번호: 로그인 뒤 같은 주소가 다시 열려도 마을이 두 번 생기지 않게 (CreateVillageForm)
@@ -63,19 +86,37 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   // 방금 고른 종류: 다음 단계로 넘어가기 전 잠깐 그 카드를 빛나게 합니다
   const [picked, setPicked] = useState<VillageKind | null>(null);
 
+  // 초대 모드: 초대 입구를 봤다는 기록 (예전 흰 초대 카드와 같은 기록, 마이그레이션 31)
+  // 💡 모듈 밖이 아닌 ref로: 개발 모드에서 효과가 두 번 실행돼도 한 번만 남깁니다
+  const inviteLanded = useRef(false);
+  useEffect(() => {
+    if (!invite || inviteLanded.current) return;
+    inviteLanded.current = true;
+    recordInviteLanding(invite.code);
+  }, [invite]);
+
   // 주소에 고른 값이 있으면(③에서 링크를 복사해 다른 브라우저로 연 경우) ③부터 이어서 보여 줍니다
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (invite) {
+      // 초대 모드는 옷(p)만 주소에 적어 둡니다
+      const savedParts = parsePartsParam(params.get("p"));
+      if (!savedParts) return;
+      /* eslint-disable react-hooks/set-state-in-effect */
+      setParts(savedParts);
+      setStep("login");
+      /* eslint-enable react-hooks/set-state-in-effect */
+      return;
+    }
     const saved = parseDraft((name) => params.get(name));
     if (!saved) return;
     // 💡 주소(바깥 시스템)에서 읽은 값으로 화면을 맞추는 한 번뿐인 동기화라 효과 안에서 바꿉니다
-    /* eslint-disable react-hooks/set-state-in-effect */
+    //    (경고 끄기는 위 초대 모드 칸에 한 번만: 이 규칙은 효과 하나에 한 번만 알립니다)
     setKind(saved.kind);
     setParts(saved.parts);
     setNonce(saved.nonce);
     setStep("login");
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [invite]);
 
   /** 지금까지 고른 값 (③과 로그인 주소에 씁니다) */
   const draft: StartDraft | null = nonce ? { kind, parts, visitor: visitorKey(), nonce, locale } : null;
@@ -93,6 +134,17 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   };
 
   const finishDress = (dressed: CharacterParts) => {
+    if (invite) {
+      recordInviteGuestStep(invite.code, "guest_dress_done");
+      setParts(dressed);
+      // ③: 주소창에도 옷을 적어 둡니다 (?lang= 같은 원래 값은 그대로 두고 p만 더함)
+      const params = new URLSearchParams(window.location.search);
+      params.set("p", partsParam(dressed));
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}`);
+      setDirection("forward");
+      setStep("login");
+      return;
+    }
     recordStartStep("dress_done");
     setParts(dressed);
     const next: StartDraft = { kind, parts: dressed, visitor: visitorKey(), nonce: nonce ?? newDraftNonce(), locale };
@@ -109,15 +161,37 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   };
 
   const goBack = (to: Step) => {
-    if (to !== "login") window.history.replaceState(window.history.state, "", "/start");
+    if (to !== "login") {
+      if (invite) {
+        // 초대 모드: 주소에서 옷(p)만 지웁니다 (초대 주소·?lang= 은 그대로)
+        const params = new URLSearchParams(window.location.search);
+        params.delete("p");
+        const rest = params.toString();
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+      } else {
+        window.history.replaceState(window.history.state, "", "/start");
+      }
+    }
     setDirection("back");
     setStep(to);
   };
 
   // 로그인 주소 뒤에 붙일 값: 로그인이 끝나면 고른 값을 실은 마을 만들기 주소로 돌아옵니다
-  const loginQuery = draft ? `?${new URLSearchParams({ next: draftFinishPath(draft) }).toString()}` : "";
+  // 초대 모드: 옷을 실은 입주 주소 + 초대 코드 (초대 코드는 로그인 도중 브라우저가 바뀌어도 따라다닙니다)
+  const loginQuery = invite
+    ? `?${new URLSearchParams({ next: inviteJoinPath(invite.code, parts), invite: invite.code }).toString()}`
+    : draft
+      ? `?${new URLSearchParams({ next: draftFinishPath(draft) }).toString()}`
+      : "";
   // LINE 앱(LIFF)으로 갈 때는 next 안에 주소를 겹쳐 넣지 않고 고른 값만 평평하게 보냅니다 (LINE이 값을 한 번 풀어서 겹친 주소가 깨짐, 12.7)
-  const liffQuery = draft ? `?${draftQuery(draft)}` : undefined;
+  // 초대 모드도 같은 이유로 초대 코드 + 옷만 평평하게 (lib/auth/lineStart.ts가 입주 주소로 다시 조립)
+  const liffQuery = invite
+    ? `?${new URLSearchParams({ invite: invite.code, p: partsParam(parts) }).toString()}`
+    : draft
+      ? `?${draftQuery(draft)}`
+      : undefined;
+  const onLoginTap = (provider: string) =>
+    invite ? recordInviteGuestStep(invite.code, "guest_login_tap") : recordStartStep("login_tap", provider);
 
   // 옷을 입히는 동안 ③ 단계의 배경(첫 장면 그림 → 영상)을 미리 받아 둡니다 (로그인 화면이 비어 보이지 않게)
   useEffect(() => {
@@ -138,7 +212,10 @@ export function StartFlow({ signedIn }: StartFlowProps) {
       {step === "login" && <HomeScene parts={parts} houseLabel={t.myHouse} bubble={t.homeSceneBubble} label={t.customize} />}
       {/* 위 줄: 뒤로 가기 + 언어 고르기. relative: 배경보다 위에 그립니다 */}
       <div className="relative flex items-center justify-between">
-        {step === "kind" ? (
+        {invite && step === "dress" ? (
+          // 초대 모드의 첫 단계: 돌아갈 앞 단계가 없어서 빈 자리만 둡니다 (언어 버튼이 오른쪽에 그대로 있도록)
+          <span aria-hidden="true" className="size-11" />
+        ) : step === "kind" ? (
           <Link href="/" aria-label={t.startBack} className="-ml-2 flex size-11 items-center justify-center rounded-full text-white/80 transition hover:text-white active:scale-90">
             <ChevronLeft className="size-6" aria-hidden="true" />
           </Link>
@@ -154,6 +231,16 @@ export function StartFlow({ signedIn }: StartFlowProps) {
         )}
         <LanguageButton tone="dark" />
       </div>
+
+      {/* 초대 모드: 어느 마을에 초대받았는지 (첫 화면의 초대 표시와 같은 금빛 알약) */}
+      {invite && (
+        <p
+          className="relative mx-auto max-w-full break-words rounded-full border px-5 py-2 text-center text-sm font-semibold backdrop-blur-md"
+          style={{ backgroundColor: "rgba(20, 26, 54, 0.55)", borderColor: "#f0d9a466", color: "#f0d9a4" }}
+        >
+          {t.invitedTo.replace("{name}", invite.villageName)}
+        </p>
+      )}
 
       {step === "kind" && (
         <div key="kind" className={`relative flex flex-1 flex-col justify-center gap-7 pb-10 ${stepIn}`}>
@@ -180,7 +267,7 @@ export function StartFlow({ signedIn }: StartFlowProps) {
         <div key="login" className={`relative flex flex-1 flex-col justify-end pb-2 ${stepIn}`}>
           <h1 className="sr-only">{t.startLoginTitle}</h1>
           <div className="mx-auto w-full max-w-xs">
-            <LoginButtons query={loginQuery} liffQuery={liffQuery} onTap={(provider) => recordStartStep("login_tap", provider)} continueLabels />
+            <LoginButtons query={loginQuery} liffQuery={liffQuery} onTap={onLoginTap} continueLabels />
           </div>
         </div>
       )}
