@@ -12,7 +12,6 @@ const SKY_KEY = "hyc.sky";
 const INTRO_KEY = "hyc.introSeen";
 /** 커플 마을 이용 방법을 봤는지 (Task 018) */
 const COUPLE_INTRO_KEY = "hyc.intro.couple";
-const MENU_HINT_KEY = "hyc.menuHintSeen";
 
 /** 저장해 둔 언어 (없거나 이상한 값이면 기본 언어) */
 export function loadLocale(): Locale {
@@ -58,15 +57,6 @@ export function loadIntroSeen(kind: "friends" | "couple" = "friends"): boolean {
 
 export function saveIntroSeen(kind: "friends" | "couple" = "friends") {
   writeStorage(kind === "couple" ? COUPLE_INTRO_KEY : INTRO_KEY, "1");
-}
-
-/** 메뉴 버튼을 가리키는 안내 말풍선을 이미 봤는지 (이 브라우저 기준, 한 번만 보여 줍니다) */
-export function loadMenuHintSeen(): boolean {
-  return readStorage(MENU_HINT_KEY) === "1";
-}
-
-export function saveMenuHintSeen() {
-  writeStorage(MENU_HINT_KEY, "1");
 }
 
 // ── 재방문 배너 (Task 020): 이 마을에서 "지금까지 본 것"을 기억합니다 ──
