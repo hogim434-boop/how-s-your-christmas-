@@ -145,11 +145,13 @@ export type DummyOptions = {
   guest?: number | "mix";
   /** 개발용: 정원 (?cap=3~30). 주면 "내가 만든 마을"로 열려 메뉴에서 정원을 바꿔 볼 수 있습니다 (12.4 확인용) */
   cap?: number;
+  /** 개발용: 초대받은 사람의 첫 편지 뒤 머리 위 말풍선(PlayerBubble.tsx)을 바로 띄웁니다 (?bubble=1, 12.8 확인용) */
+  bubble?: boolean;
 };
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined, cap: undefined };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined, cap: undefined, bubble: false };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -185,5 +187,6 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     lang: first(params.lang) === "ja" ? "ja" : first(params.lang) === "ko" ? "ko" : undefined,
     guest: first(params.guest) === "mix" ? "mix" : first(params.guest) === undefined ? undefined : clamp(num(params.guest, 0), 0, 5),
     cap: first(params.cap) === undefined ? undefined : clamp(num(params.cap, 0), 3, 30),
+    bubble: first(params.bubble) === "1",
   };
 }
