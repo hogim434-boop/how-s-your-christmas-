@@ -294,6 +294,12 @@ export type Messages = {
   landingScenes: readonly [string, string, string];
   /** 큰 로그인 버튼 아래, 나머지 로그인 방법을 펼치는 작은 글자 (12.7) */
   otherLoginMethods: string;
+  /** 마을 만들기 마지막 단계(/start)의 버튼: "가입"이 아니라 "하던 걸 이어 하기"로 들리게 (12.8). 카카오는 카카오 버튼 규칙 때문에 loginWithKakao 그대로 */
+  continueWithLine: string;
+  continueWithGoogle: string;
+  otherContinueMethods: string;
+  /** 마을 만들기 마지막 단계에서 손 흔드는 내 캐릭터의 말풍선 (12.8) */
+  homeSceneBubble: string;
   /** 옷 입히기를 마친 뒤 로그인 단계의 제목 (12.7) */
   startLoginTitle: string;
   /** 만들기 단계의 뒤로 가기 버튼 이름 (화면 읽기 도구용, 12.7) */
@@ -803,6 +809,10 @@ const messages = {
     haveAccount: "アカウントをお持ちの方は",
     landingScenes: ["大切な人のポストに手紙を入れると", "ツリーと家が華やかに", "友達や恋人と作る、クリスマスの村"],
     otherLoginMethods: "他の方法でログイン",
+    continueWithLine: "LINEで続ける",
+    continueWithGoogle: "Googleで続ける",
+    otherContinueMethods: "他の方法で続ける",
+    homeSceneBubble: "村で待ってるね！",
     startLoginTitle: "ログインして村へ",
     startBack: "戻る",
     googleInAppHint: "アプリ内ではGoogleログインが使えません。画面の「…」からブラウザで開いてください",
@@ -1257,6 +1267,10 @@ const messages = {
     haveAccount: "이미 계정이 있다면",
     landingScenes: ["소중한 사람 우체통에 편지를 넣으면", "트리와 집이 화려해져요", "친구·연인과 만드는 크리스마스 마을"],
     otherLoginMethods: "다른 방법으로 로그인",
+    continueWithLine: "LINE으로 계속하기",
+    continueWithGoogle: "Google로 계속하기",
+    otherContinueMethods: "다른 방법으로 계속하기",
+    homeSceneBubble: "마을에서 기다리고 있을게!",
     startLoginTitle: "로그인하고 마을로",
     startBack: "뒤로",
     googleInAppHint: "앱 안에서는 Google 로그인을 쓸 수 없어요. 화면의 「…」에서 브라우저로 열어 주세요",

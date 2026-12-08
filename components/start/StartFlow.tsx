@@ -133,7 +133,7 @@ export function StartFlow({ signedIn }: StartFlowProps) {
       {/* 배경: 아래쪽 불빛 번짐 + 천천히 내리는 눈 (12.8) */}
       <StartBackdrop />
       {/* ③ 단계: 내 집 앞에서 손을 흔드는 내 캐릭터 (단계 칸 밖에 두어야 화면에 딱 붙습니다) */}
-      {step === "login" && <HomeScene parts={parts} houseLabel={t.myHouse} label={t.customize} />}
+      {step === "login" && <HomeScene parts={parts} houseLabel={t.myHouse} bubble={t.homeSceneBubble} label={t.customize} />}
       {/* 위 줄: 뒤로 가기 + 언어 고르기. relative: 배경보다 위에 그립니다 */}
       <div className="relative flex items-center justify-between">
         {step === "kind" ? (
@@ -178,7 +178,7 @@ export function StartFlow({ signedIn }: StartFlowProps) {
         <div key="login" className={`relative flex flex-1 flex-col justify-end pb-2 ${stepIn}`}>
           <h1 className="sr-only">{t.startLoginTitle}</h1>
           <div className="mx-auto w-full max-w-xs">
-            <LoginButtons query={loginQuery} liffQuery={liffQuery} onTap={(provider) => recordStartStep("login_tap", provider)} />
+            <LoginButtons query={loginQuery} liffQuery={liffQuery} onTap={(provider) => recordStartStep("login_tap", provider)} continueLabels />
           </div>
         </div>
       )}

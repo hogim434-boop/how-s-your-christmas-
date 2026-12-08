@@ -19,7 +19,7 @@
 // 💡 영상은 화면을 꽉 채우도록 잘립니다(object-cover). 3D 카메라도 setViewOffset으로 "같은 만큼 잘린 화면"을 그려서
 //    어떤 폰 비율에서도 캐릭터가 영상 속 같은 자리에 섭니다.
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -84,11 +84,19 @@ function pickStand(camera: THREE.PerspectiveCamera, height: number) {
 }
 
 /** 3D 화면 속 내용: 영상과 같은 카메라 + 화면 크기에 맞는 자리에 선 캐릭터 */
-function SceneContents({ parts }: { parts: CharacterParts }) {
+/** 말풍선 자리 (3D 화면 안 px). 3D 계산으로 머리 위 자리를 구해 바깥 화면 요소에 알려 줍니다 */
+type BubbleSpot = { x: number; y: number };
+
+function SceneContents({ parts, onBubble }: { parts: CharacterParts; onBubble: (spot: BubbleSpot) => void }) {
   const get = useThree((s) => s.get);
   const size = useThree((s) => s.size);
   const shot = useMemo(() => makeShotCamera(size.width, size.height), [size.width, size.height]);
   const stand = useMemo(() => pickStand(shot, size.height), [shot, size.height]);
+  // 머리 위 자리를 화면 px로 바꿔 알려 줍니다 (말풍선은 3D가 아니라 보통 화면 요소라 글자가 또렷함)
+  useEffect(() => {
+    const p = stand.clone().add(new THREE.Vector3(0, BUBBLE_HEIGHT, 0)).project(shot);
+    onBubble({ x: (p.x * 0.5 + 0.5) * size.width, y: (-p.y * 0.5 + 0.5) * size.height });
+  }, [shot, stand, size.width, size.height, onBubble]);
   // 3D 도구의 기본 카메라를 영상 카메라와 똑같이 맞춥니다 (자리·각도·화각·잘린 범위 모두)
   useEffect(() => {
     const camera = get().camera as THREE.PerspectiveCamera;
@@ -101,6 +109,9 @@ function SceneContents({ parts }: { parts: CharacterParts }) {
     </Suspense>
   );
 }
+
+/** 말풍선을 띄울 높이 (머리 조금 위, 마을 이름표 높이 CHIBI_NAME_TAG_HEIGHT와 비슷) */
+const BUBBLE_HEIGHT = 2.7;
 
 function WavingCharacter({ parts, stand }: { parts: CharacterParts; stand: THREE.Vector3 }) {
   const { scene } = useGLTF(CHIBI_MODEL_URL);
@@ -137,11 +148,14 @@ interface HomeSceneProps {
   parts: CharacterParts;
   /** 집 위 이름표 글자 (「私の家」) */
   houseLabel: string;
+  /** 캐릭터 머리 위 말풍선 (「ここに住みたい！」) */
+  bubble: string;
   /** 화면 읽기 도구용 설명 */
   label: string;
 }
 
-export function HomeScene({ parts, houseLabel, label }: HomeSceneProps) {
+export function HomeScene({ parts, houseLabel, bubble, label }: HomeSceneProps) {
+  const [spot, setSpot] = useState<BubbleSpot | null>(null);
   return (
     // fixed: 화면 뒤에 붙어 있습니다. 단계 칸(움직임 transform이 있는 칸) 밖에 두어야 화면에 딱 붙습니다
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 flex justify-center motion-safe:animate-[sheet-fade_400ms_ease-out_backwards]">
@@ -174,9 +188,20 @@ export function HomeScene({ parts, houseLabel, label }: HomeSceneProps) {
             {/* 정면 빛: 달빛이 캐릭터 뒤쪽에서 와서 얼굴이 어두웠음(12.8 피드백) → 카메라 쪽에서 비추는 따뜻한 빛 하나.
                 방향만 있는 빛이라 그림자·무게 부담 없음. 집 앞 전구·가로등 불빛을 받은 느낌 */}
             <directionalLight position={[8, 7, 9]} color="#fff0dc" intensity={1.3} />
-            <SceneContents parts={parts} />
+            <SceneContents parts={parts} onBubble={setSpot} />
           </Canvas>
         </div>
+
+        {/* 머리 위 말풍선: 로그인을 "가입"이 아니라 "이 아이의 부탁 들어주기"로 느끼게 (12.8) */}
+        {spot && (
+          <div className="absolute -translate-x-1/2 -translate-y-full" style={{ left: spot.x, top: spot.y }}>
+            <div className="relative whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-bold text-[#1c2550] shadow-[0_4px_14px_rgba(0,0,0,0.3)] motion-safe:animate-[start-rise_450ms_cubic-bezier(0.2,0.8,0.2,1)_600ms_backwards]">
+              {bubble}
+              {/* 말풍선 꼬리 */}
+              <span className="absolute left-1/2 top-full size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white" />
+            </div>
+          </div>
+        )}
 
         {/* 아래쪽을 어둡게: 로그인 버튼이 영상 위에서도 또렷하게 */}
         <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#10142e]/90 via-[#10142e]/40 to-transparent" />

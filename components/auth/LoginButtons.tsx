@@ -44,18 +44,20 @@ interface LoginButtonsProps {
   onTap?: (provider: LoginProvider) => void;
   /** 처음부터 나머지 방법을 펼쳐 둘지 */
   defaultOpen?: boolean;
+  /** true면 「LINEで続ける」처럼 "이어 하기" 문구 (마을 만들기 마지막 단계, 12.8). 첫 화면·초대 화면은 원래 문구 */
+  continueLabels?: boolean;
 }
 
-export function LoginButtons({ query, liffQuery, onTap, defaultOpen = false }: LoginButtonsProps) {
+export function LoginButtons({ query, liffQuery, onTap, defaultOpen = false, continueLabels = false }: LoginButtonsProps) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
   const [primary, ...others] = loginOrder(locale);
   const [open, setOpen] = useState(defaultOpen);
 
   const labels: Record<LoginProvider, string> = {
-    line: t.loginWithLine,
+    line: continueLabels ? t.continueWithLine : t.loginWithLine,
     kakao: t.loginWithKakao,
-    google: t.loginWithGoogle,
+    google: continueLabels ? t.continueWithGoogle : t.loginWithGoogle,
   };
 
   const button = (provider: LoginProvider, size: string): ReactNode => {
@@ -102,7 +104,7 @@ export function LoginButtons({ query, liffQuery, onTap, defaultOpen = false }: L
         aria-expanded={open}
         className="mx-auto flex min-h-11 items-center gap-1 px-3 text-[12px] font-medium text-white/70 transition hover:text-white"
       >
-        {t.otherLoginMethods}
+        {continueLabels ? t.otherContinueMethods : t.otherLoginMethods}
         <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {open && <div className="-mt-1 flex flex-col gap-2">{others.map((provider) => button(provider, SMALL))}</div>}
