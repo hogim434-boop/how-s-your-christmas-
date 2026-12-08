@@ -30,6 +30,7 @@ import { GreetCard } from "./hud/GreetCard";
 import { HighfiveBanner, type HighfiveBannerMessage } from "./hud/HighfiveBanner";
 import { createCharacterScreen } from "@/lib/village/emoteWheel";
 import { MailboxPromptLayer } from "./MailboxPrompt";
+import { PlayerBubbleLayer } from "./PlayerBubble";
 import { approachPoint, type Spot } from "@/lib/village/proximity";
 import { LoadingCover } from "./hud/LoadingCover";
 import { TopBar } from "./hud/TopBar";
@@ -76,6 +77,7 @@ import { christmasPhase, daysUntilChristmas, msUntilNextPhase, parseDevDate } fr
 import { inviteUrl } from "@/lib/village/invite";
 import { InviteSharePanel } from "@/components/village/InviteSharePanel";
 import { recordInviteStep, type InviteStep } from "@/lib/village/inviteLog";
+import { hasCreatedVillage, markNewVillagePromptSeen, newVillagePromptSeen } from "@/lib/village/newVillagePrompt";
 import { DEMO_PARTNER_ANSWERS, getDummyVillage, type DummyOptions } from "@/lib/dummy/village";
 import type { VillageData } from "@/lib/village/data";
 import { saveResidentNickname, saveResidentParts } from "@/lib/village/saveParts";
@@ -821,6 +823,41 @@ export default function VillageView({ id, options, village: realVillage, level, 
     openInvite();
   }, [village.kind, logInviteStep, openInvite]);
   const laterFromHowTo = useCallback(() => logInviteStep("howto_later"), [logInviteStep]);
+
+  // 「다른 친구와도 마을 만들기」 머리 위 말풍선 (12.8, lib/village/newVillagePrompt.ts · PlayerBubble.tsx)
+  // wait: 첫 편지를 보냈고 띄울 조건이 맞음 → 「편지 보냄」 알림이 사라진 뒤 show로 바뀝니다
+  const [newVillageAsk, setNewVillageAsk] = useState<"wait" | "show" | null>(
+    // 개발용 ?bubble=1: 조건과 상관없이 처음부터 띄웁니다 (진짜 마을에서는 withoutDevOptions가 끔)
+    options.bubble ? "show" : null,
+  );
+  useEffect(() => {
+    if (newVillageAsk !== "wait") return;
+    // 토스트가 2.2초 떠 있으므로 그 뒤에 띄웁니다 (두 안내가 겹치지 않게)
+    const timer = setTimeout(() => {
+      markNewVillagePromptSeen();
+      logInviteStep("newvillage_shown");
+      setNewVillageAsk("show");
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [newVillageAsk, logInviteStep]);
+  // 첫 새 편지를 보낸 직후 부릅니다. 초대받은 사람이고, 아직 본 적 없고, 자기가 만든 마을이 없을 때만 띄웁니다
+  const maybeAskNewVillage = useCallback(
+    async (userId: string) => {
+      if (village.isCreator || village.isDemo || newVillagePromptSeen()) return;
+      if (await hasCreatedVillage(userId)) return;
+      setNewVillageAsk("wait");
+    },
+    [village.isCreator, village.isDemo],
+  );
+  const createFromPrompt = useCallback(() => {
+    logInviteStep("newvillage_click");
+    setNewVillageAsk(null);
+    router.push("/villages/new");
+  }, [logInviteStep, router]);
+  const laterFromPrompt = useCallback(() => {
+    logInviteStep("newvillage_later");
+    setNewVillageAsk(null);
+  }, [logInviteStep]);
   // 초대하러 가는 길에 열린 정원 창을 그냥 닫으면 기록하고 닫습니다 (메뉴에서 연 정원 창은 기록하지 않음)
   const closeCapacity = useCallback(() => {
     if (overlay?.kind === "capacity" && overlay.next === "invite") logInviteStep("capacity_close");
@@ -1281,6 +1318,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
         void refreshProgress();
         // 새 편지면 편지 수가 늘었으므로, 접속해 있는 다른 주민에게 알려 그 화면의 트리도 바로 바뀌게 합니다 (고치기는 수가 그대로라 알리지 않음)
         if (!writeExisting?.id) live.announceProgress();
+        // 이 마을에서 보낸 첫 편지면 「다른 친구와도 마을 만들기」 말풍선을 띄울지 확인합니다 (12.8)
+        if (!writeExisting?.id && sentLetters.length === 0) void maybeAskNewVillage(me.id);
         return;
       }
       // 실패: 쓰던 글은 임시 저장에 남아 있으므로 창만 닫고 이유를 알려 줍니다
@@ -1367,8 +1406,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
   // 말풍선 버튼 글자. 창이 열려 있거나 트리 전체 보기 중이면 숨깁니다
   const nearResident = nearMailbox ? village.residents.find((r) => r.id === nearMailbox) : undefined;
+  // 초대받은 사람의 첫 편지 뒤 내 캐릭터 머리 위 말풍선 (12.8 C안). 다른 창이 열렸거나 트리 전체 보기 중에는 숨깁니다
+  const showPlayerBubble = (!clip || clip.hud === true) && newVillageAsk === "show" && !overlayOpen && !isTreeView;
   const promptLabel =
-    nearResident && !overlayOpen && !isTreeView
+    // 내 말풍선이 떠 있는 동안에는 우체통 말풍선을 숨깁니다 (편지를 막 보내 우체통 옆에 서 있으므로 겹침)
+    nearResident && !overlayOpen && !isTreeView && !showPlayerBubble
       ? nearResident.isMe
         ? t.openLetterboxPrompt
         : couple
@@ -1473,6 +1515,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onMailboxSelect={handleMailboxSelect}
           mailboxSpots={mailboxSpots}
           onNearMailboxChange={setNearMailbox}
+          playerBubble={showPlayerBubble}
           level={decorLevel}
           ornaments={shownOrnaments}
           // 걷는 화면에서도, 트리 전체 보기에서도 장식을 누르면 바꾸기 창이 열립니다
@@ -1513,6 +1556,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
           label={promptLabel}
           sentLabel={promptSent ? t.mailboxSent : undefined}
           onPress={() => nearMailbox && openMailbox(nearMailbox)}
+        />
+      )}
+
+      {/* 초대받은 사람의 첫 편지 뒤 「他の友達とも村を作ってみる？」 말풍선. 버튼을 누를 때까지 캐릭터를 따라다닙니다 */}
+      {showPlayerBubble && (
+        <PlayerBubbleLayer
+          text={t.newVillagePrompt}
+          ctaLabel={t.newVillagePromptCta}
+          laterLabel={t.howToLater}
+          onCreate={createFromPrompt}
+          onLater={laterFromPrompt}
         />
       )}
 
@@ -1629,7 +1683,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
 
         {/* 감정표현 (Task 029): 걷는 화면에서 다른 창이 없을 때만 (트리 전체 보기에서는 내 캐릭터가 작아 숨김)
             내 캐릭터가 멈춰 있으면 머리 위에 작은 😊 배지가 뜨고, 누르면 꽃잎 메뉴가 펼쳐집니다 (12.2: 캐릭터 누르기·왼쪽 아래 버튼은 걷기와 겹쳐 뺌) */}
-        {emoteReady && (
+        {/* 머리 위 「他の友達とも村を作ってみる？」 말풍선이 떠 있는 동안은 😊 배지를 숨깁니다 (같은 자리라 겹침, 12.8).
+            「あとで」·「村を作る」 중 하나를 누르면 말풍선이 닫히면서 다시 보입니다 */}
+        {emoteReady && !showPlayerBubble && (
           <EmoteWheel
             screen={characterScreen}
             open={wheelOpen}
