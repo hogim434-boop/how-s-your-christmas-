@@ -88,6 +88,11 @@ describe("loginUrl", () => {
 describe("resolveAfterLogin", () => {
   it("속한 마을이 없으면 마을 만들기로", () => {
     expect(resolveAfterLogin({ villageIds: [] })).toBe("/villages/new");
+    // (12.8) 옷을 입히고 온 초대받은 사람: 옷을 실은 입주 주소로 바로
+    expect(resolveAfterLogin({ inviteCode: "abc", next: "/invite/abc/join?p=x", villageIds: [] })).toBe("/invite/abc/join?p=x");
+    // 다른 초대 코드의 입주 주소나 다른 주소는 무시하고 초대 화면으로
+    expect(resolveAfterLogin({ inviteCode: "abc", next: "/invite/zzz/join?p=x", villageIds: [] })).toBe("/invite/abc");
+    expect(resolveAfterLogin({ inviteCode: "abc", next: "/villages/new", villageIds: [] })).toBe("/invite/abc");
   });
 
   it("속한 마을이 있으면 마지막으로 들어간 마을로", () => {

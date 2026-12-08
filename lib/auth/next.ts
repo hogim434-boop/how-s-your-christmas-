@@ -114,11 +114,13 @@ export function resolveAfterLogin(input: {
   lastVillageId?: string | null;
 }): string {
   const invite = safeInviteCode(input.inviteCode);
+  const next = safeNextPath(input.next);
+  // (12.8) 로그인 전에 옷을 입히고 온 초대받은 사람: 그 옷을 실은 입주 주소로 바로 (닉네임은 로그인 이름)
+  if (invite && next?.startsWith(`/invite/${invite}/join?`)) return next;
   // 초대 화면으로 돌려보냅니다 → 거기서 이 마을에서 쓸 닉네임을 정하고 들어갑니다 (11.27 사용자 요청)
   // (이미 그 마을 주민이면 초대 화면이 바로 마을로 보내 줍니다)
   if (invite) return `/invite/${invite}`;
 
-  const next = safeNextPath(input.next);
   if (next) return next;
 
   if (input.villageIds.length > 0) {

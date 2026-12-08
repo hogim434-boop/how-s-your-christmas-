@@ -11,7 +11,7 @@ import { lineChannel } from "./line";
 import { LINE_STATE_COOKIE, LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "./lineState";
 import { LINE_CALLBACK_PATH, buildLineAuthorizeUrl } from "./lineUrls";
 import { safeInviteCode, safeNextPath } from "./next";
-import { draftFinishPath, parseDraft } from "@/lib/start/draft";
+import { draftFinishPath, inviteJoinPath, parseDraft, parsePartsParam } from "@/lib/start/draft";
 
 export type PreparedLineLogin = { url: string; cookie: string; secure: boolean };
 
@@ -22,8 +22,14 @@ export function prepareLineLogin(request: NextRequest): PreparedLineLogin | null
   //   💡 LINE 앱(LIFF)은 넘겨받은 주소 값을 한 번 풀어서 전달해서, next 안에 든 "?…&…"가 깨져 로그인이 시작되지 않았습니다.
   //      평평한 값은 풀어도 모양이 그대로라 안전하게 넘어옵니다. 여기서 다시 돌아갈 주소로 조립합니다.
   const draft = parseDraft((name) => params.get(name));
-  const next = draft ? draftFinishPath(draft) : safeNextPath(params.get("next"));
   const invite = safeInviteCode(params.get("invite"));
+  // (12.8) 초대받은 사람이 옷을 입히고 온 경우도 같은 이유로 초대 코드 + 옷(p)이 평평하게 옵니다 → 입주 주소로 조립
+  const invitedParts = invite && !draft ? parsePartsParam(params.get("p")) : null;
+  const next = draft
+    ? draftFinishPath(draft)
+    : invite && invitedParts
+      ? inviteJoinPath(invite, invitedParts)
+      : safeNextPath(params.get("next"));
 
   const channel = lineChannel();
   if (!channel) return null;
