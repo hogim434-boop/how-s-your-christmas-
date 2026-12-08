@@ -20,7 +20,6 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
-import { CharacterPreview } from "@/components/character/CharacterPreview";
 import { LoginButtons } from "@/components/auth/LoginButtons";
 import { VillageKindCards } from "@/components/villages/VillageKindCards";
 import { useMessages } from "@/i18n/LocaleContext";
@@ -29,9 +28,20 @@ import { draftFinishPath, draftQuery, newDraftNonce, parseDraft, type StartDraft
 import { recordStartStep } from "@/lib/start/funnelLog";
 import { visitorKey } from "@/lib/village/inviteLog";
 import { UI_COLORS } from "@/lib/village/theme";
+import { HOME_POSTER_SRC, HOME_VIDEO_SRC, HomeScene } from "./HomeScene";
+import { StartBackdrop } from "./StartBackdrop";
 import type { CharacterParts, VillageKind } from "@/types/domain";
 
 type Step = "kind" | "dress" | "login";
+
+/** 카드를 누른 뒤 다음 단계로 넘어가기까지 기다리는 시간(밀리초). 고른 카드가 빛나는 걸 보여 줄 만큼만 */
+const PICK_FEEDBACK_MS = 220;
+
+/** 단계가 바뀔 때 밀려 들어오는 움직임 (앞으로 = 오른쪽에서, 뒤로 = 왼쪽에서). app/globals.css의 step-in-* */
+const STEP_IN = {
+  forward: "motion-safe:animate-[step-in-forward_380ms_cubic-bezier(0.2,0.8,0.2,1)_backwards]",
+  back: "motion-safe:animate-[step-in-back_380ms_cubic-bezier(0.2,0.8,0.2,1)_backwards]",
+} as const;
 
 interface StartFlowProps {
   /** 이미 로그인한 사람이면 ③ 로그인 단계를 건너뛰고 바로 마을을 만듭니다 */
@@ -46,6 +56,10 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   const [parts, setParts] = useState<CharacterParts>(DEFAULT_PARTS);
   // 이번 만들기의 번호: 로그인 뒤 같은 주소가 다시 열려도 마을이 두 번 생기지 않게 (CreateVillageForm)
   const [nonce, setNonce] = useState<string | null>(null);
+  // 마지막으로 움직인 방향 (단계가 들어오는 방향을 정합니다). 처음 화면은 null → 밀려 들어오지 않고 차례로 떠오르기만
+  const [direction, setDirection] = useState<keyof typeof STEP_IN | null>(null);
+  // 방금 고른 종류: 다음 단계로 넘어가기 전 잠깐 그 카드를 빛나게 합니다
+  const [picked, setPicked] = useState<VillageKind | null>(null);
 
   // 주소에 고른 값이 있으면(③에서 링크를 복사해 다른 브라우저로 연 경우) ③부터 이어서 보여 줍니다
   useEffect(() => {
@@ -64,10 +78,16 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   /** 지금까지 고른 값 (③과 로그인 주소에 씁니다) */
   const draft: StartDraft | null = nonce ? { kind, parts, visitor: visitorKey(), nonce } : null;
 
-  const pickKind = (picked: VillageKind) => {
-    recordStartStep("kind_pick", picked);
-    setKind(picked);
-    setStep("dress");
+  const pickKind = (choice: VillageKind) => {
+    recordStartStep("kind_pick", choice);
+    setKind(choice);
+    setPicked(choice);
+    // 고른 카드가 빛나는 걸 잠깐 보여 준 뒤 다음 단계로 (기다리는 동안 두 카드 모두 잠겨 두 번 눌리지 않습니다)
+    window.setTimeout(() => {
+      setDirection("forward");
+      setStep("dress");
+      setPicked(null);
+    }, PICK_FEEDBACK_MS);
   };
 
   const finishDress = (dressed: CharacterParts) => {
@@ -82,11 +102,13 @@ export function StartFlow({ signedIn }: StartFlowProps) {
     }
     // ③: 주소창에도 고른 값을 적어 둡니다 (화면을 새로 불러오지 않고 글자만 바꿈)
     window.history.replaceState(window.history.state, "", `/start?${draftQuery(next)}`);
+    setDirection("forward");
     setStep("login");
   };
 
   const goBack = (to: Step) => {
     if (to !== "login") window.history.replaceState(window.history.state, "", "/start");
+    setDirection("back");
     setStep(to);
   };
 
@@ -95,10 +117,25 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   // LINE 앱(LIFF)으로 갈 때는 next 안에 주소를 겹쳐 넣지 않고 고른 값만 평평하게 보냅니다 (LINE이 값을 한 번 풀어서 겹친 주소가 깨짐, 12.7)
   const liffQuery = draft ? `?${draftQuery(draft)}` : undefined;
 
+  // 옷을 입히는 동안 ③ 단계의 배경(첫 장면 그림 → 영상)을 미리 받아 둡니다 (로그인 화면이 비어 보이지 않게)
+  useEffect(() => {
+    if (step !== "dress") return;
+    const img = new Image();
+    img.src = HOME_POSTER_SRC;
+    fetch(HOME_VIDEO_SRC).catch(() => {});
+  }, [step]);
+
+  // 단계 칸에 붙일 움직임 (key={step}이 바뀌면 칸이 새로 그려져 움직임이 처음부터 나옵니다)
+  const stepIn = direction ? STEP_IN[direction] : "";
+
   return (
-    <div className="flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
-      {/* 위 줄: 뒤로 가기 + 언어 고르기 */}
-      <div className="flex items-center justify-between">
+    <div className="relative flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+      {/* 배경: 아래쪽 불빛 번짐 + 천천히 내리는 눈 (12.8) */}
+      <StartBackdrop />
+      {/* ③ 단계: 내 집 앞에서 손을 흔드는 내 캐릭터 (단계 칸 밖에 두어야 화면에 딱 붙습니다) */}
+      {step === "login" && <HomeScene parts={parts} houseLabel={t.myHouse} label={t.customize} />}
+      {/* 위 줄: 뒤로 가기 + 언어 고르기. relative: 배경보다 위에 그립니다 */}
+      <div className="relative flex items-center justify-between">
         {step === "kind" ? (
           <Link href="/" aria-label={t.startBack} className="-ml-2 flex size-11 items-center justify-center rounded-full text-white/80 transition hover:text-white active:scale-90">
             <ChevronLeft className="size-6" aria-hidden="true" />
@@ -117,25 +154,29 @@ export function StartFlow({ signedIn }: StartFlowProps) {
       </div>
 
       {step === "kind" && (
-        <div className="flex flex-1 flex-col justify-center gap-7 pb-10">
-          <h1 className="whitespace-pre-line text-center text-[26px] font-bold leading-snug tracking-tight">{t.createVillageQuestion}</h1>
-          <VillageKindCards onPick={pickKind} />
+        <div key="kind" className={`relative flex flex-1 flex-col justify-center gap-7 pb-10 ${stepIn}`}>
+          {/* 처음 들어올 때만(방향 없음) 제목·카드가 차례로 떠오릅니다. 뒤로 돌아왔을 때는 칸 전체가 왼쪽에서 들어오므로 생략 */}
+          <h1
+            className={`whitespace-pre-line text-center text-[26px] font-bold leading-snug tracking-tight ${direction ? "" : "motion-safe:animate-[start-rise_450ms_cubic-bezier(0.2,0.8,0.2,1)_backwards]"}`}
+          >
+            {t.createVillageQuestion}
+          </h1>
+          <VillageKindCards onPick={pickKind} selected={picked} stagger={!direction} />
         </div>
       )}
 
       {step === "dress" && (
         // 마을 안 꾸미기 창과 같은 흰 패널 위에 그대로 올립니다
-        <div className="flex flex-col gap-3 rounded-[28px] bg-white px-5 pb-5 pt-4" style={{ color: UI_COLORS.navy }}>
+        <div key="dress" className={`relative flex flex-col gap-3 rounded-[28px] bg-white px-5 pb-5 pt-4 ${stepIn}`} style={{ color: UI_COLORS.navy }}>
           <h1 className="text-[17px] font-bold tracking-tight">{t.customize}</h1>
           <CharacterEditor initial={parts} onConfirm={finishDress} />
         </div>
       )}
 
       {step === "login" && (
-        <div className="flex flex-1 flex-col justify-center gap-6 pb-6">
-          <h1 className="text-center text-[24px] font-bold leading-snug tracking-tight">{t.startLoginTitle}</h1>
-          {/* 방금 꾸민 내 캐릭터: "이 아이를 저장하려면 로그인" */}
-          <CharacterPreview parts={parts} label={t.customize} />
+        // 장면이 화면을 채우고, 로그인 버튼만 아래에 둡니다. 「ログイン」 제목은 화면 읽기 도구에만 (부담 줄이기, 12.8)
+        <div key="login" className={`relative flex flex-1 flex-col justify-end pb-2 ${stepIn}`}>
+          <h1 className="sr-only">{t.startLoginTitle}</h1>
           <div className="mx-auto w-full max-w-xs">
             <LoginButtons query={loginQuery} liffQuery={liffQuery} onTap={(provider) => recordStartStep("login_tap", provider)} />
           </div>

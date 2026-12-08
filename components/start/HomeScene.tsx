@@ -1,0 +1,191 @@
+"use client";
+
+// 마을 만들기 마지막 단계(/start의 ③ 로그인)의 배경 장면입니다. (12.8 사용자 결정: 전략 A)
+//
+// 💡 무엇을 보여 주나요?
+//    눈 내리는 밤, 마을 안 "내 집" 앞에 방금 꾸민 내 캐릭터가 서서 손을 흔듭니다.
+//    로그인이 "가입"이 아니라 "이 아이를 마을에 살게 하기"처럼 느껴지게 하려는 장면입니다.
+//    (옷 입히기 완료 → 로그인 버튼까지 42%가 떠나던 화면. 상자 속 캐릭터는 상품 사진처럼 보여 마을과 이어지지 않았습니다)
+//
+// 💡 어떻게 만들었나요? (가볍게, 그러면서 진짜 마을 안에 서 있게)
+//    - 집·눈밭·밤하늘은 실제 3D 마을을 촬영 도구로 찍은 4.8초 반복 영상입니다 (public/start/home-night.mp4, 684KB, 사진 클립 S01)
+//      굴뚝 연기·눈·전구가 실제 마을과 똑같이 움직이고, 끝과 처음을 1.2초 겹쳐 이음새 없이 돕니다
+//      (진짜 3D 마을을 통째로 띄우면 로딩·발열 위험이 커서 쓰지 않음)
+//    - 그 위에 캐릭터 한 명만 3D로 그리는데, **영상을 찍은 카메라와 똑같은 자리·각도·화각**으로 그립니다.
+//      캐릭터도 마을 좌표(내 집 앞 눈밭)에 서 있어서, 원근·발 위치가 영상 속 땅과 정확히 맞습니다.
+//      (12.8 1차: 정면에서 따로 그려 붙였더니 "영상에 캐릭터가 붕 떠 있다" → 카메라를 맞춤)
+//    - 조명도 마을 밤과 같은 값(푸른 달빛)이고, 발밑 그림자도 마을과 같은 둥근 그림자입니다 (가짜 빛 원칙)
+//
+// 💡 영상은 화면을 꽉 채우도록 잘립니다(object-cover). 3D 카메라도 setViewOffset으로 "같은 만큼 잘린 화면"을 그려서
+//    어떤 폰 비율에서도 캐릭터가 영상 속 같은 자리에 섭니다.
+
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
+import * as THREE from "three";
+import { CHIBI_MODEL_URL, animateChibi, createChibi, disposeChibi } from "@/components/village/chibiModel";
+import { softDot } from "@/components/village/particles";
+import { EMOTES, emotePose } from "@/lib/village/emotes";
+import type { CharacterParts } from "@/types/domain";
+
+/** 배경 영상과 그 첫 장면 그림 (실제 마을을 찍은 내 집 앞 밤 장면, 1080×2280) */
+export const HOME_VIDEO_SRC = "/start/home-night.mp4";
+export const HOME_POSTER_SRC = "/start/home-night.jpg";
+const VIDEO_W = 1080;
+const VIDEO_H = 2280;
+/** 영상을 세로로 자를 때 기준 자리 (0 = 위를 남김, 0.5 = 가운데). 아래 CSS object-position과 같은 값 */
+const CROP_Y = 0.4;
+
+/** 영상을 찍은 카메라 (scripts/trailer/shoot.cjs S01 --cam 과 같은 값. 바꾸면 영상도 다시 찍어야 합니다) */
+const SHOT_CAM = { pos: [-2.5, 5.2, 5.6] as const, look: [-14.3, 1.3, -4.5] as const, fov: 48 };
+
+/**
+ * 내 캐릭터가 서는 마을 좌표: 내 집(0번, x -14.3 z -4.5) 앞 눈밭. 이 길 위 어딘가에 섭니다 (땅 높이는 모두 거의 0, lib/village/terrain.ts)
+ *  - NEAR: 카메라 가까이 (크게 보임) — 보통 휴대폰
+ *  - FAR: 집 대문 앞 (작게, 화면 위쪽) — 화면이 짧아(X 앱 안·아이폰 SE) 가까이 서면 로그인 버튼에 가릴 때
+ */
+const STAND_NEAR = new THREE.Vector3(-9.9, 0.01, -0.9);
+const STAND_FAR = new THREE.Vector3(-12.0, 0, -2.45);
+/** 화면 아래에서 이만큼(px)은 로그인 버튼 자리라 발이 그 위에 오게 합니다 */
+const BUTTON_ROOM = 175;
+
+/** 손 흔들기를 되풀이하는 간격(초)과 처음 흔들기까지 기다리는 시간(초) */
+const WAVE_EVERY = 3.4;
+const FIRST_WAVE = 0.6;
+
+/** 영상과 같은 카메라를 만들고, 화면 비율에 맞춰 영상과 같은 만큼 잘라 그리게 합니다 */
+function makeShotCamera(width: number, height: number) {
+  const camera = new THREE.PerspectiveCamera(SHOT_CAM.fov, VIDEO_W / VIDEO_H, 0.5, 100);
+  camera.position.set(...SHOT_CAM.pos);
+  camera.lookAt(...SHOT_CAM.look);
+  // object-cover: 영상을 화면을 다 덮을 만큼 키운 뒤, 가로는 가운데·세로는 CROP_Y 자리를 남기고 자릅니다
+  const scale = Math.max(width / VIDEO_W, height / VIDEO_H);
+  const fullW = VIDEO_W * scale;
+  const fullH = VIDEO_H * scale;
+  camera.setViewOffset(fullW, fullH, (fullW - width) * 0.5, (fullH - height) * CROP_Y, width, height);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+/** 이 자리에 서면 발이 화면 위에서 몇 px에 오는지 */
+function footY(camera: THREE.PerspectiveCamera, at: THREE.Vector3, height: number) {
+  const p = at.clone().project(camera);
+  return (-p.y * 0.5 + 0.5) * height;
+}
+
+/** NEAR→FAR 길에서, 발이 로그인 버튼 자리 위에 오는 가장 가까운 자리를 고릅니다 */
+function pickStand(camera: THREE.PerspectiveCamera, height: number) {
+  const limit = height - BUTTON_ROOM;
+  for (let i = 0; i <= 10; i++) {
+    const at = STAND_NEAR.clone().lerp(STAND_FAR, i / 10);
+    if (footY(camera, at, height) <= limit) return at;
+  }
+  return STAND_FAR.clone();
+}
+
+/** 3D 화면 속 내용: 영상과 같은 카메라 + 화면 크기에 맞는 자리에 선 캐릭터 */
+function SceneContents({ parts }: { parts: CharacterParts }) {
+  const get = useThree((s) => s.get);
+  const size = useThree((s) => s.size);
+  const shot = useMemo(() => makeShotCamera(size.width, size.height), [size.width, size.height]);
+  const stand = useMemo(() => pickStand(shot, size.height), [shot, size.height]);
+  // 3D 도구의 기본 카메라를 영상 카메라와 똑같이 맞춥니다 (자리·각도·화각·잘린 범위 모두)
+  useEffect(() => {
+    const camera = get().camera as THREE.PerspectiveCamera;
+    camera.copy(shot);
+    camera.updateProjectionMatrix();
+  }, [get, shot]);
+  return (
+    <Suspense fallback={null}>
+      <WavingCharacter parts={parts} stand={stand} />
+    </Suspense>
+  );
+}
+
+function WavingCharacter({ parts, stand }: { parts: CharacterParts; stand: THREE.Vector3 }) {
+  const { scene } = useGLTF(CHIBI_MODEL_URL);
+  // 마을 안 캐릭터와 똑같이 만듭니다
+  const chibi = useMemo(() => createChibi(scene, parts), [scene, parts]);
+  useEffect(() => () => disposeChibi(chibi), [chibi]);
+  const time = useRef(0);
+  // "움직임 줄이기"를 켠 사람에게는 손을 흔들지 않고 숨쉬기만 합니다
+  const still = useMemo(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  // 카메라 쪽을 봅니다 (살짝 우체통 쪽으로 틀어 입체감)
+  const faceAngle = Math.atan2(SHOT_CAM.pos[0] - stand.x, SHOT_CAM.pos[2] - stand.z) + 0.15;
+
+  useFrame((_, delta) => {
+    time.current += Math.min(delta, 0.1);
+    const since = time.current - FIRST_WAVE;
+    const t = since < 0 ? -1 : since % WAVE_EVERY;
+    const pose = still || t > EMOTES.hello.duration ? null : emotePose("hello", t);
+    animateChibi(chibi, delta, false, pose);
+  });
+
+  return (
+    <group position={stand} rotation={[0, faceAngle, 0]}>
+      <primitive object={chibi.mesh} />
+      {/* 발밑 둥근 그림자: 마을 밤 화면의 내 캐릭터와 같은 것 (Player.tsx) */}
+      <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <planeGeometry args={[1.3, 1.3]} />
+        <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.55} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+interface HomeSceneProps {
+  parts: CharacterParts;
+  /** 집 위 이름표 글자 (「私の家」) */
+  houseLabel: string;
+  /** 화면 읽기 도구용 설명 */
+  label: string;
+}
+
+export function HomeScene({ parts, houseLabel, label }: HomeSceneProps) {
+  return (
+    // fixed: 화면 뒤에 붙어 있습니다. 단계 칸(움직임 transform이 있는 칸) 밖에 두어야 화면에 딱 붙습니다
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 flex justify-center motion-safe:animate-[sheet-fade_400ms_ease-out_backwards]">
+      <div className="relative h-full w-full max-w-md overflow-hidden">
+        {/* 소리 없는 반복 영상. 재생이 막힌 폰(저전력 모드 등)에서는 첫 장면 그림이 그대로 보입니다.
+            landing-video: 아이폰이 가운데 ▶ 버튼을 띄우지 않게 (app/globals.css) */}
+        <video
+          src={HOME_VIDEO_SRC}
+          poster={HOME_POSTER_SRC}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          className="landing-video absolute inset-0 size-full object-cover object-[50%_40%]"
+        />
+        {/* 넓은 화면에서 영상 양옆이 뚝 끊기지 않게 가장자리를 밤하늘색으로 흐리게 (휴대폰에서는 화면 밖이라 안 보임) */}
+        <div className="absolute inset-y-0 -left-px hidden w-10 bg-gradient-to-r from-[#141a3c] to-transparent md:block" />
+        <div className="absolute inset-y-0 -right-px hidden w-10 bg-gradient-to-l from-[#141a3c] to-transparent md:block" />
+
+        {/* 내 캐릭터: 영상과 같은 카메라로 그린 투명한 3D 화면을 영상 위에 그대로 겹칩니다 */}
+        <div role="img" aria-label={label} className="absolute inset-0">
+          {/* alpha: 뒤의 영상이 비치는 투명한 3D 화면. 색 처리는 마을 화면(VillageScene)과 같게 기본값
+              manual: 화면 크기가 바뀔 때 3D 도구가 카메라 비율을 멋대로 바꾸지 않게 (ShotCamera가 직접 맞춤) */}
+          <Canvas dpr={[1, 2]} camera={{ near: 0.5, far: 100, manual: true }} gl={{ stencil: true, alpha: true }}>
+            {/* 마을 밤과 같은 빛: 푸른 달빛 (NightAtmosphere.tsx) */}
+            <hemisphereLight args={["#9fb2f0", "#2c3566", 1.0]} />
+            <directionalLight position={[-6, 12, 5]} color="#b9c7ff" intensity={0.9} />
+            {/* 정면 빛: 달빛이 캐릭터 뒤쪽에서 와서 얼굴이 어두웠음(12.8 피드백) → 카메라 쪽에서 비추는 따뜻한 빛 하나.
+                방향만 있는 빛이라 그림자·무게 부담 없음. 집 앞 전구·가로등 불빛을 받은 느낌 */}
+            <directionalLight position={[8, 7, 9]} color="#fff0dc" intensity={1} />
+            <SceneContents parts={parts} />
+          </Canvas>
+        </div>
+
+        {/* 아래쪽을 어둡게: 로그인 버튼이 영상 위에서도 또렷하게 */}
+        <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#10142e]/90 via-[#10142e]/40 to-transparent" />
+
+        {/* 집 지붕 위 이름표: 마을 안 이름표와 같은 모양 */}
+        <span className="absolute left-1/2 top-[24%] -translate-x-1/2 rounded-full bg-[#1c2550]/75 px-3 py-1 text-[12px] font-semibold text-white shadow-[0_2px_10px_rgba(0,0,0,0.25)] backdrop-blur-sm">
+          {houseLabel}
+        </span>
+      </div>
+    </div>
+  );
+}
