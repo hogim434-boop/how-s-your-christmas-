@@ -836,11 +836,21 @@ export default function VillageView({ id, options, village: realVillage, level, 
     }, 2600);
     return () => clearTimeout(timer);
   }, [newVillageAsk, logInviteStep]);
+  // "내가 만든 마을이 있나?"를 마을에 들어올 때 미리 물어 둡니다 (12.8)
+  // 💡 편지를 보낸 뒤에 물으면 서버 대답을 한 번 더 기다려야 해서 말풍선이 늦게 뜹니다.
+  //    미리 물어 둔 대답(Promise)을 보관해 두면, 편지 저장이 끝나는 즉시 말풍선을 띄울 수 있습니다.
+  const createdVillageCheck = useRef<Promise<boolean> | null>(null);
+  const myResidentId = me?.id;
+  useEffect(() => {
+    if (!realVillage || !myResidentId || village.isCreator || village.isDemo || newVillagePromptSeen()) return;
+    createdVillageCheck.current ??= hasCreatedVillage(myResidentId);
+  }, [realVillage, myResidentId, village.isCreator, village.isDemo]);
   // 첫 새 편지를 보낸 직후 부릅니다. 초대받은 사람이고, 아직 본 적 없고, 자기가 만든 마을이 없을 때만 띄웁니다
   const maybeAskNewVillage = useCallback(
     async (userId: string) => {
       if (village.isCreator || village.isDemo || newVillagePromptSeen()) return;
-      if (await hasCreatedVillage(userId)) return;
+      // 미리 물어 둔 대답이 있으면 그대로 씁니다 (없을 때만 지금 묻기)
+      if (await (createdVillageCheck.current ?? hasCreatedVillage(userId))) return;
       setNewVillageAsk("wait");
     },
     [village.isCreator, village.isDemo],
