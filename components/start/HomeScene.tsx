@@ -187,7 +187,7 @@ export function HomeScene({ parts, houseLabel, bubble, label }: HomeSceneProps) 
             <directionalLight position={[-6, 12, 5]} color="#b9c7ff" intensity={0.9} />
             {/* 정면 빛: 달빛이 캐릭터 뒤쪽에서 와서 얼굴이 어두웠음(12.8 피드백) → 카메라 쪽에서 비추는 따뜻한 빛 하나.
                 방향만 있는 빛이라 그림자·무게 부담 없음. 집 앞 전구·가로등 불빛을 받은 느낌 */}
-            <directionalLight position={[8, 7, 9]} color="#fff0dc" intensity={1.3} />
+            <directionalLight position={[8, 7, 9]} color="#fff0dc" intensity={1.6} />
             <SceneContents parts={parts} onBubble={setSpot} />
           </Canvas>
         </div>
