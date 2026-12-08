@@ -26,7 +26,7 @@ export type NameTagData = {
   gold?: boolean;
   /** 이름표가 떠 있을 3D 좌표 */
   position: [number, number, number];
-  /** 내 집 이름표 옆 작은 칩 글자 (예: "💌 2/3" = 받은 편지 2통, 3통이면 다음 장식). 공유 유도 ①, 12.4 */
+  /** 이름표 옆 작은 칩 글자. 내 집: "Lv.2 · 💌 5/7"(받은 편지 수는 나만 봄, 12.4) / 다른 주민 집: "Lv.2"(단계만 공개, 12.9) */
   progress?: string;
   /** 내 집 이름표 버튼의 설명 (화면 읽기용) */
   actionLabel?: string;
@@ -127,11 +127,13 @@ export function NameTagLayer({ tags, onlineStore, onSelectMine }: NameTagLayerPr
   );
 }
 
-/** 이름표 옆 작은 칩: 내 집 단계와 받은 편지 진행률 (예: "Lv.2 · 💌 5/7") */
+/** 이름표 옆 작은 칩: 집 단계 (내 집은 받은 편지 진행률도, 예: "Lv.2 · 💌 5/7") */
 function ProgressChip({ tag }: { tag: NameTagData }) {
   if (!tag.progress) return null;
+  // 칩 바탕: 금색 이름표는 살짝 어둡게, 남색(내 집)은 살짝 밝게, 크림색(다른 주민)은 남색을 옅게 (크림 위 흰 바탕은 안 보여서)
+  const chipBg = tag.gold ? "bg-black/10" : tag.isMe ? "bg-white/20" : "bg-[#232b52]/10";
   return (
-    <span className={"ml-1.5 inline-block rounded-full px-1.5 text-[11px] font-semibold tabular-nums " + (tag.gold ? "bg-black/10" : "bg-white/20")}>
+    <span className={"ml-1.5 inline-block rounded-full px-1.5 text-[11px] font-semibold tabular-nums " + chipBg}>
       {tag.progress}
     </span>
   );

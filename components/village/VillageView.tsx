@@ -671,10 +671,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const tagsWithProgress: NameTagData[] = useMemo(() => {
     // 내 집 단계 "Lv.n"은 언제나 이름표에 붙입니다 (12.4 사용자 요청, 영어 표기 그대로)
     const lv = `Lv.${guestLevel(shownGuestCount)}`;
-    if (!locked) return nameTags.map((tag) => (tag.isMe ? { ...tag, progress: lv } : tag));
+    // 다른 주민 집에도 단계만 공개합니다 (12.9 사용자 요청). 받은 편지 수는 비밀이라 붙이지 않습니다
+    // 💡 화면에는 원래 주민마다 단계(guestLevels)만 내려오고 편지 수는 내려오지 않습니다
+    const otherLv = (tag: NameTagData) => ({ ...tag, progress: `Lv.${guestLevels[tag.id] ?? 0}` });
+    if (!locked) return nameTags.map((tag) => (tag.isMe ? { ...tag, progress: lv } : otherLv(tag)));
     const p = guestProgress(shownGuestCount);
     return nameTags.map((tag) => {
-      if (!tag.isMe) return tag;
+      if (!tag.isMe) return otherLv(tag);
       // 마지막 단계는 금색 이름표 + Lv만, 눌러서 자랑하기
       if (p.next === null) return { ...tag, progress: lv, actionLabel: t.myHouseDoneLabel };
       return {
@@ -683,7 +686,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
         actionLabel: t.myHouseProgressLabel.replace("{n}", String(p.count)).replace("{next}", String(p.next)),
       };
     });
-  }, [nameTags, locked, shownGuestCount, t.myHouseDoneLabel, t.myHouseProgressLabel]);
+  }, [nameTags, locked, shownGuestCount, guestLevels, t.myHouseDoneLabel, t.myHouseProgressLabel]);
   const openStoryShareFromTag = useCallback(() => setOverlay({ kind: "storyShare" }), []);
 
   // 재방문 배너 (Task 020): 없는 동안 새 장식이 달렸거나 편지 잠금이 풀렸으면, 들어온 순간 한 번 알려 줍니다
