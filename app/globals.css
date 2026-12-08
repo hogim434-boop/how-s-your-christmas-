@@ -658,3 +658,97 @@
     transform: translateY(0);
   }
 }
+
+/* ── 마을 만들기 흐름(/start)의 움직임 (12.8: "너무 정적이라 촌스럽다" → 짧고 은은한 움직임) ── */
+/* 단계가 바뀔 때: 다음 단계는 오른쪽에서, 뒤로 가면 왼쪽에서 밀려 들어옵니다 (StartFlow.tsx) */
+@keyframes step-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes step-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 제목·카드가 차례로 살짝 떠오르기 */
+@keyframes start-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 카드 그림(VillageKindArt.tsx): 별 반짝임 · 창문 불빛 일렁임 · 트리 별 빛남 · 하트 둥실 · 눈 내림 */
+@keyframes art-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes art-window {
+  0%, 100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.72;
+  }
+  55% {
+    opacity: 0.9;
+  }
+}
+@keyframes art-star {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+}
+@keyframes art-heart {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.07);
+  }
+}
+@keyframes art-snow {
+  from {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(150px);
+    opacity: 0.6;
+  }
+}
+/* 화면 전체에 천천히 내리는 눈 (StartBackdrop.tsx) */
+@keyframes backdrop-snow {
+  from {
+    transform: translate3d(0, -8vh, 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 12px), 108vh, 0);
+  }
+}

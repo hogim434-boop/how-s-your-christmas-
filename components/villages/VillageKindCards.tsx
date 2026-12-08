@@ -15,9 +15,13 @@ interface VillageKindCardsProps {
   onPick: (kind: VillageKind) => void;
   /** 만드는 중인 종류 (그 카드에 도는 표시 + 「만드는 중」). 이 값이 있으면 두 카드를 모두 잠급니다 */
   busyKind?: VillageKind | null;
+  /** 방금 고른 종류 (12.8, StartFlow): 그 카드는 금빛 테두리와 함께 살짝 커지고, 다른 카드는 흐려집니다 */
+  selected?: VillageKind | null;
+  /** 카드가 차례로 떠오르며 나타나게 할지 (12.8, StartFlow) */
+  stagger?: boolean;
 }
 
-export function VillageKindCards({ onPick, busyKind = null }: VillageKindCardsProps) {
+export function VillageKindCards({ onPick, busyKind = null, selected = null, stagger = false }: VillageKindCardsProps) {
   const t = useMessages();
   const kindNames: Record<VillageKind, string> = { friends: t.kindFriendsCard, couple: t.kindCoupleCard };
   const kindDescs: Record<VillageKind, string> = { friends: t.kindFriendsDesc, couple: t.kindCoupleDesc };
@@ -26,17 +30,29 @@ export function VillageKindCards({ onPick, busyKind = null }: VillageKindCardsPr
   return (
     // 두 장이면 나란히, 커플 선택지가 꺼져 있으면 친구 카드 하나만 가운데에
     <div className={kinds.length > 1 ? "grid grid-cols-2 gap-3" : "mx-auto grid w-1/2 grid-cols-1"}>
-      {kinds.map((kind) => {
+      {kinds.map((kind, index) => {
         const busy = busyKind === kind;
+        // 고른 카드 / 고르지 않은 카드 (아무것도 안 골랐으면 둘 다 보통 모양)
+        const picked = selected === kind;
+        const dimmed = selected !== null && !picked;
         return (
           <button
             key={kind}
             type="button"
             onClick={() => onPick(kind)}
-            disabled={busyKind !== null}
+            disabled={busyKind !== null || selected !== null}
             aria-busy={busy}
-            className="flex flex-col overflow-hidden rounded-[22px] bg-white text-left transition active:scale-[0.97] disabled:opacity-60"
-            style={{ color: UI_COLORS.navy }}
+            aria-pressed={picked || undefined}
+            className={
+              "flex flex-col overflow-hidden rounded-[22px] bg-white text-left transition duration-200 ease-out active:scale-[0.97] " +
+              // 고른 카드: 살짝 커지며 금빛 테두리 / 다른 카드: 흐려지며 살짝 작아짐 / 만드는 중: 둘 다 흐리게
+              (picked ? "scale-[1.04] ring-[3px] ring-[#f0d9a4] shadow-[0_0_32px_rgba(240,217,164,0.45)] " : "") +
+              (dimmed ? "scale-[0.96] opacity-40 " : "") +
+              (busyKind !== null ? "opacity-60 " : "") +
+              // 차례로 떠오르기: 제목 다음에 첫 카드, 그다음 둘째 카드 (0.08초 간격)
+              (stagger ? "motion-safe:animate-[start-rise_450ms_cubic-bezier(0.2,0.8,0.2,1)_backwards]" : "")
+            }
+            style={{ color: UI_COLORS.navy, animationDelay: stagger ? `${80 + index * 80}ms` : undefined }}
           >
             <span className="block h-[150px] w-full">
               <VillageKindArt kind={kind} />
