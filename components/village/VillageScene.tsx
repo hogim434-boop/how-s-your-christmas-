@@ -19,6 +19,7 @@ import { Decorations } from "./Decorations";
 import { CAMERA_FOV, FollowCamera } from "./FollowCamera";
 import { NameTagProjector, type NameTagData } from "./NameTag";
 import { MailboxPromptProjector } from "./MailboxPrompt";
+import { PlayerBubbleProjector } from "./PlayerBubble";
 import { StoryCapture, type StoryCaptureFn } from "./StoryCapture";
 import type { Spot } from "@/lib/village/proximity";
 import { FENCE_INNER_GAP, FENCE_MARGIN, type HouseSlot } from "@/lib/village/layout";
@@ -95,6 +96,8 @@ interface VillageSceneProps {
   mailboxSpots: Spot[];
   /** 캐릭터 가까이의 우체통이 바뀌었을 때 (없으면 null) */
   onNearMailboxChange: (residentId: string | null) => void;
+  /** true면 내 캐릭터 머리 위 말풍선(PlayerBubble.tsx)의 위치를 매 프레임 계산합니다 (12.8). 평소에는 끔 */
+  playerBubble?: boolean;
   /** 땅을 눌렀을 때 (눌린 곳의 3D 좌표) */
   onGroundPointerDown: (point: { x: number; y: number; z: number }) => void;
   /**
@@ -132,6 +135,7 @@ function VillageScene({
   onMailboxSelect,
   mailboxSpots,
   onNearMailboxChange,
+  playerBubble,
   onGroundPointerDown,
   trailer,
   storyCaptureRef,
@@ -218,6 +222,7 @@ function VillageScene({
         />
       )}
       <MailboxPromptProjector spots={mailboxSpots} onNearChange={onNearMailboxChange} />
+      {playerBubble && <PlayerBubbleProjector />}
 
       {/* 모델 파일을 받는 동안은 하늘색 배경만 보입니다 (불러오는 중 문구는 VillageView가 HTML로 띄움) */}
       <Suspense fallback={null}>

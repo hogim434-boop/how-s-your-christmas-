@@ -32,6 +32,7 @@ export function recordInviteShare(villageId: string, kind: InviteShareKind): voi
  *  - invite_open: 초대 창이 열림
  *  - howto_invite: 이용 방법 마지막 단계에서 「친구 초대하기」를 누름 (12.5, 마이그레이션 32)
  *  - howto_later: 이용 방법 마지막 단계에서 「나중에」를 누름
+ *  - newvillage_shown·click·later: 초대받은 사람의 첫 편지 뒤 「다른 친구와도 마을 만들기」 카드 (12.8, 마이그레이션 38)
  */
 export type InviteStep =
   | "capacity_open"
@@ -40,7 +41,10 @@ export type InviteStep =
   | "capacity_close"
   | "invite_open"
   | "howto_invite"
-  | "howto_later";
+  | "howto_later"
+  | "newvillage_shown"
+  | "newvillage_click"
+  | "newvillage_later";
 
 /** 마을 안 단계 기록. 실패해도 화면 흐름은 막지 않습니다 */
 export function recordInviteStep(villageId: string, step: InviteStep): void {
