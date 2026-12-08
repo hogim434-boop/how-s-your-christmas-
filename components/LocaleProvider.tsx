@@ -4,7 +4,7 @@
 // 이 브라우저에 저장된 언어(로그인 화면·마을 만들기 화면의 언어 버튼이나 마을 화면의 메뉴에서 고른 값)를 읽어서 같은 언어로 보여 줍니다.
 //
 // 링크 언어(linkLocale): 초대 링크 끝의 ?lang=ko 처럼, 링크를 보낸 사람이 쓰던 언어입니다.
-//  - 이 브라우저에서 언어를 고른 적이 없는 사람(처음 온 사람)은 링크 언어로 보여 주고, 그 언어를 저장해 둡니다.
+//  - 이 브라우저에서 언어를 고른 적이 없는 사람(처음 온 사람)은 휴대폰 언어(지원 안 하는 언어면 링크 언어)로 보여 주고, 그 언어를 저장해 둡니다.
 //    → 로그인·마을 화면으로 넘어가도 같은 언어가 이어집니다.
 //  - 이미 언어를 골라 둔 사람은 자기가 고른 언어를 그대로 씁니다 (링크가 사용자의 선택을 덮어쓰지 않게)
 //
@@ -55,22 +55,27 @@ export function LocaleProvider({
    */
   linkFirst?: boolean;
 }) {
-  // 브라우저: 저장된 언어 → 링크 언어 → 기본 언어(일본어)
+  // 브라우저: 저장된 언어 → 휴대폰 언어 → 링크 언어 → 기본 언어(일본어)
+  //   (12.8 사용자 결정: 처음 온 사람은 링크의 ?lang= 보다 휴대폰 언어를 먼저 따름.
+  //    저장된 언어는 언어 버튼으로 직접 고른 값이라 맨 앞에 둡니다. 아래로 내리면 버튼을 눌러도 안 바뀜)
   //   linkFirst면: 링크 언어 → 저장된 언어 → 휴대폰 언어 → 기본 언어
   const getSnapshot = useCallback(() => {
     if (linkFirst) {
       if (linkLocale) return linkLocale;
       return hasSavedLocale() ? loadLocale() : (deviceLocale() ?? DEFAULT_LOCALE);
     }
-    return hasSavedLocale() ? loadLocale() : (linkLocale ?? DEFAULT_LOCALE);
+    return hasSavedLocale() ? loadLocale() : (deviceLocale() ?? linkLocale ?? DEFAULT_LOCALE);
   }, [linkLocale, linkFirst]);
   const getServerSnapshot = useCallback(() => linkLocale ?? DEFAULT_LOCALE, [linkLocale]);
   const locale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  // 처음 온 사람이면 링크 언어를 저장해 둡니다 (다음 화면들도 같은 언어로 보이게)
+  // 처음 온 사람이면 지금 보이는 언어(휴대폰 언어, 없으면 링크 언어)를 저장해 둡니다
+  // → 로그인 뒤 마을 화면도 같은 언어로 이어집니다 (마을 화면은 저장된 언어만 읽음)
   // (linkFirst일 때는 저장하지 않습니다: 남의 링크 언어로 이 사람의 언어 선택을 굳히지 않음)
   useEffect(() => {
-    if (!linkFirst && linkLocale && !hasSavedLocale()) saveLocale(linkLocale);
+    if (linkFirst || hasSavedLocale()) return;
+    const first = deviceLocale() ?? linkLocale;
+    if (first) saveLocale(first);
   }, [linkLocale, linkFirst]);
 
   // 페이지 전체의 언어 표시(<html lang>)도 맞춰 둡니다 (화면 읽기 도구·글꼴 선택에 쓰임)
