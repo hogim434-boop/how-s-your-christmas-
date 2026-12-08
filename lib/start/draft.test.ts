@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BASE_DEFAULTS, DEFAULT_PARTS } from "@/lib/character/parts";
 import { safeNextPath } from "@/lib/auth/next";
-import { draftFinishPath, draftFromNext, draftQuery, parseDraft, type StartDraft } from "./draft";
+import { draftFinishPath, draftFromNext, draftQuery, inviteJoinPath, parseDraft, parsePartsParam, partsParam, type StartDraft } from "./draft";
 
 const draft: StartDraft = {
   kind: "couple",
@@ -69,5 +69,19 @@ describe("draftFromNext (로그인 처리에서 서버가 마을을 만들지 �
     expect(draftFromNext("/village/abc?k=f")).toBeNull();
     expect(draftFromNext("/invite/abcd?k=f&p=a&v=b&n=c")).toBeNull();
     expect(draftFromNext("//evil.example/villages/new?k=f")).toBeNull();
+  });
+});
+
+describe("초대받은 사람의 옷 주소 (12.8)", () => {
+  it("옷 한 줄로 바꿨다가 다시 읽으면 같은 옷", () => {
+    expect(parsePartsParam(partsParam(DEFAULT_PARTS))).toEqual(DEFAULT_PARTS);
+  });
+  it("모양이 틀린 옷 줄은 null", () => {
+    expect(parsePartsParam(null)).toBeNull();
+    expect(parsePartsParam("a.b")).toBeNull();
+    expect(parsePartsParam("a/b.c.d.e.f.g.h.i.j.k.l.m")).toBeNull();
+  });
+  it("입주 주소에 옷이 실림", () => {
+    expect(inviteJoinPath("abc", DEFAULT_PARTS)).toBe(`/invite/abc/join?p=${encodeURIComponent(partsParam(DEFAULT_PARTS))}`);
   });
 });

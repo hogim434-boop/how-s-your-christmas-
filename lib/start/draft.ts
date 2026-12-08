@@ -50,11 +50,35 @@ const PART_ORDER: readonly (keyof CharacterParts)[] = [
 /** 옷 값·표에 쓸 수 있는 글자: 영문·숫자·_·- 만 (주소에 그대로 넣어도 안전한 글자) */
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** 옷 값 → 주소에 넣을 한 줄 (예: girl.wavy.brown.cardigan.pink...) */
+export function partsParam(parts: CharacterParts): string {
+  return PART_ORDER.map((key) => parts[key]).join(".");
+}
+
+/**
+ * 주소의 옷 한 줄 → 옷 값. 모양이 맞지 않으면 null
+ * 💡 있는 옷인지는 parseCharacterParts로 다시 확인합니다 (없는 옷이 섞이면 기본 모습)
+ */
+export function parsePartsParam(p: string | null | undefined): CharacterParts | null {
+  if (!p) return null;
+  const values = p.split(".");
+  if (values.length !== PART_ORDER.length || !values.every((value) => SAFE.test(value))) return null;
+  return parseCharacterParts(Object.fromEntries(PART_ORDER.map((key, i) => [key, values[i]])));
+}
+
+/**
+ * 초대받은 사람이 로그인 전에 옷을 입혔을 때, 로그인 뒤 열 입주 주소 (12.8)
+ * 입주 처리(app/invite/[code]/join)가 이 옷을 저장하고 꾸미기 창 없이 마을로 보냅니다
+ */
+export function inviteJoinPath(code: string, parts: CharacterParts): string {
+  return `/invite/${encodeURIComponent(code)}/join?${new URLSearchParams({ p: partsParam(parts) }).toString()}`;
+}
+
 /** 고른 값 → 주소 뒤 글자 (k=..&p=..&v=..&n=..) */
 export function draftQuery(draft: StartDraft): string {
   const params = new URLSearchParams({
     k: draft.kind === "couple" ? "c" : "f",
-    p: PART_ORDER.map((key) => draft.parts[key]).join("."),
+    p: partsParam(draft.parts),
     v: draft.visitor,
     n: draft.nonce,
   });
@@ -79,14 +103,13 @@ export function parseDraft(get: (name: string) => string | null | undefined): St
   const n = get("n");
   if ((k !== "f" && k !== "c") || !p || !v || !n) return null;
   if (!SAFE.test(v) || !SAFE.test(n)) return null;
-  const values = p.split(".");
-  if (values.length !== PART_ORDER.length || !values.every((value) => SAFE.test(value))) return null;
-  const record = Object.fromEntries(PART_ORDER.map((key, i) => [key, values[i]]));
+  const parts = parsePartsParam(p);
+  if (!parts) return null;
   // 언어는 없어도 됩니다 (예전 주소). 모르는 값이면 무시하고 일본어로
   const locale = parseLocale(get("l"));
   return {
     kind: k === "c" ? "couple" : "friends",
-    parts: parseCharacterParts(record),
+    parts,
     visitor: v,
     nonce: n,
     ...(locale ? { locale } : {}),
