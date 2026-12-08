@@ -20,7 +20,21 @@ function setUniform(material: THREE.ShaderMaterial, name: string, value: number)
  * 시안의 VillageSnow: 작은 눈송이가 마을 안에서 위(높이 6)에서 아래로 계속 떨어집니다.
  * 시안은 매 장면 눈송이 위치를 코드로 옮겼지만, 여기서는 같은 움직임을 셰이더(그래픽 카드)로 계산해 휴대폰 부담을 줄였습니다.
  */
-function SnowPoints({ count, radius, color, opacity }: { count: number; radius: number; color: string; opacity: number }) {
+export function SnowPoints({
+  count,
+  radius,
+  color,
+  opacity,
+  center = [0, 0],
+}: {
+  count: number;
+  radius: number;
+  color: string;
+  opacity: number;
+  /** 눈이 내리는 동그라미의 가운데 (x, z). 마을은 가운데(0, 0), 로그인 장면은 캐릭터 둘레 (12.9) */
+  center?: readonly [number, number];
+}) {
+  const [cx, cz] = center;
   const geometry = useMemo(() => {
     // 새로고침해도 같은 배치가 되도록 정해진 규칙의 "가짜 난수"
     let seed = 7;
@@ -33,9 +47,9 @@ function SnowPoints({ count, radius, color, opacity }: { count: number; radius: 
     for (let i = 0; i < count; i++) {
       const angle = rand() * Math.PI * 2;
       const r = Math.sqrt(rand()) * radius;
-      positions[i * 3] = Math.cos(angle) * r;
+      positions[i * 3] = cx + Math.cos(angle) * r;
       positions[i * 3 + 1] = rand() * 6;
-      positions[i * 3 + 2] = Math.sin(angle) * r;
+      positions[i * 3 + 2] = cz + Math.sin(angle) * r;
       // 시안: 떨어지는 속도 0.5 + (i % 5) × 0.1
       speed[i] = 0.5 + (i % 5) * 0.1;
     }
@@ -43,7 +57,7 @@ function SnowPoints({ count, radius, color, opacity }: { count: number; radius: 
     g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     g.setAttribute("speed", new THREE.BufferAttribute(speed, 1));
     return g;
-  }, [count, radius]);
+  }, [count, radius, cx, cz]);
 
   const material = useMemo(
     () =>
