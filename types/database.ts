@@ -631,6 +631,10 @@ export type Database = {
         Args: { p_step: string; p_village: string }
         Returns: undefined
       }
+      record_invite_guest_step: {
+        Args: { p_code: string; p_step: string; p_visitor: string }
+        Returns: undefined
+      }
       record_invite_landing: {
         Args: { p_code: string; p_visitor: string }
         Returns: undefined

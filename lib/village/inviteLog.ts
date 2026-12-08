@@ -80,3 +80,24 @@ export function recordInviteLanding(code: string): void {
       () => {},
     );
 }
+
+/** 초대받은 사람의 로그인 전 단계 (12.8, 마이그레이션 39) */
+export type InviteGuestStep = "guest_dress_done" | "guest_login_tap";
+
+/**
+ * 초대받은 사람의 로그인 전 단계 기록. 실패해도 화면은 그대로
+ *  - guest_dress_done: 옷 입히기에서 확인을 누름
+ *  - guest_login_tap: 로그인 버튼을 누름
+ * 💡 로그인 버튼을 누르면 곧바로 LINE·Google로 넘어가서 보통 통신은 끊기기 쉽습니다.
+ *    그래서 처음 온 사람 기록과 같은 통로(app/api/start-log, sendBeacon)로 보냅니다.
+ */
+export function recordInviteGuestStep(code: string, step: InviteGuestStep): void {
+  try {
+    const body = JSON.stringify({ step, invite: code, visitor: visitorKey() });
+    const endpoint = "/api/start-log";
+    const sent = typeof navigator.sendBeacon === "function" && navigator.sendBeacon(endpoint, new Blob([body], { type: "application/json" }));
+    if (!sent) void fetch(endpoint, { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
+  } catch {
+    // 기록 실패가 사이트 사용을 막으면 안 되므로 무시합니다
+  }
+}
