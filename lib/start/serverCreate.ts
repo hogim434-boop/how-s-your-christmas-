@@ -20,8 +20,8 @@ import type { StartDraft } from "./draft";
 /**
  * 고른 값으로 마을을 만들고 마을 번호를 돌려줍니다. 실패하면 null.
  * - supabase: 방금 로그인 상태가 만들어진 연결 (그 사람의 권한으로 만듭니다)
- * 💡 마을 이름은 일본어 틀(「○○さんの村」)을 씁니다. 언어 설정은 브라우저에만 있어서 서버는 모릅니다.
- *    (LINE 앱 안 브라우저도 처음엔 일본어라 전과 같습니다. 이름은 메뉴에서 바꿀 수 있습니다)
+ * 💡 마을 이름은 고를 때의 화면 언어 틀을 씁니다 (일 「○○さんの村」·한 「○○의 마을」·영 「○○'s village」).
+ *    언어 설정은 브라우저에만 있어서, 고른 값 주소(l=)로 받아 옵니다. 없으면 일본어. (12.8 한국 사람 마을이 일본어 이름이 된 문제)
  */
 export async function createVillageFromDraft(
   supabase: SupabaseClient<Database>,
@@ -31,7 +31,7 @@ export async function createVillageFromDraft(
   try {
     const { data: me } = await supabase.from("users").select("name").eq("id", userId).maybeSingle();
     const nickname = initialNickname(me?.name ?? "");
-    const t = getMessages();
+    const t = getMessages(draft.locale);
 
     const { data, error } = await supabase.rpc("create_village", {
       p_name: autoVillageName(nickname, t.autoVillageName, t.autoVillageNameFallback),

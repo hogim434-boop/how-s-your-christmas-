@@ -14,7 +14,7 @@
 // 💡 고른 값은 로그인 주소에 실어 보냅니다 (lib/start/draft.ts): X 안에서 LINE으로 로그인하면 다른 브라우저로 넘어가기 때문
 // 💡 ③ 단계에서는 주소창에도 고른 값을 적어 둡니다(/start?k=..). Google 안내의 「링크 복사」로 Safari에서 열어도 ③부터 이어집니다
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -22,7 +22,7 @@ import { LanguageButton } from "@/components/LanguageButton";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { LoginButtons } from "@/components/auth/LoginButtons";
 import { VillageKindCards } from "@/components/villages/VillageKindCards";
-import { useMessages } from "@/i18n/LocaleContext";
+import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
 import { draftFinishPath, draftQuery, newDraftNonce, parseDraft, type StartDraft } from "@/lib/start/draft";
 import { recordStartStep } from "@/lib/start/funnelLog";
@@ -50,6 +50,8 @@ interface StartFlowProps {
 
 export function StartFlow({ signedIn }: StartFlowProps) {
   const t = useMessages();
+  // 지금 화면 언어 (서버가 마을 이름을 이 언어로 만들도록 고른 값에 함께 싣습니다)
+  const locale = useContext(LocaleContext);
   const router = useRouter();
   const [step, setStep] = useState<Step>("kind");
   const [kind, setKind] = useState<VillageKind>("friends");
@@ -76,7 +78,7 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   }, []);
 
   /** 지금까지 고른 값 (③과 로그인 주소에 씁니다) */
-  const draft: StartDraft | null = nonce ? { kind, parts, visitor: visitorKey(), nonce } : null;
+  const draft: StartDraft | null = nonce ? { kind, parts, visitor: visitorKey(), nonce, locale } : null;
 
   const pickKind = (choice: VillageKind) => {
     recordStartStep("kind_pick", choice);
@@ -93,7 +95,7 @@ export function StartFlow({ signedIn }: StartFlowProps) {
   const finishDress = (dressed: CharacterParts) => {
     recordStartStep("dress_done");
     setParts(dressed);
-    const next: StartDraft = { kind, parts: dressed, visitor: visitorKey(), nonce: nonce ?? newDraftNonce() };
+    const next: StartDraft = { kind, parts: dressed, visitor: visitorKey(), nonce: nonce ?? newDraftNonce(), locale };
     setNonce(next.nonce);
     // 이미 로그인한 사람: 로그인 없이 바로 마을 만들기
     if (signedIn) {

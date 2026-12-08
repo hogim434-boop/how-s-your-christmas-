@@ -20,6 +20,15 @@ describe("draft (로그인 전에 고른 값)", () => {
     expect(read(draftQuery(draft))).toEqual(draft);
   });
 
+  it("화면 언어(l)도 주소로 오가고, 없거나 모르는 값이면 빠짐", () => {
+    expect(read(draftQuery({ ...draft, locale: "ko" }))?.locale).toBe("ko");
+    expect(read(draftQuery(draft))?.locale).toBeUndefined();
+    const q = new URLSearchParams(draftQuery(draft));
+    q.set("l", "fr");
+    expect(read(q.toString())?.locale).toBeUndefined();
+    expect(draftFromNext(draftFinishPath({ ...draft, locale: "en" }))?.locale).toBe("en");
+  });
+
   it("친구 마을은 k=f", () => {
     expect(read(draftQuery({ ...draft, kind: "friends" }))?.kind).toBe("friends");
   });

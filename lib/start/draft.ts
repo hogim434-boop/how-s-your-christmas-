@@ -12,9 +12,11 @@
 //    p = 옷 값 13개를 정해진 순서로 "."으로 이은 것 (예: girl.wavy.brown.cardigan.pink...)
 //    v = 이 브라우저의 무작위 표 (단계 기록을 로그인 전후로 이어 세기 위함, 사람 정보 아님)
 //    n = 이번 만들기의 무작위 번호 (같은 주소가 다시 열려도 마을이 두 번 생기지 않게)
+//    l = 고를 때의 화면 언어 ja|ko|en (서버가 마을 이름을 그 언어 틀로 만들기 위함, 12.8). 없으면 일본어
 
 import { safeNextPath } from "@/lib/auth/next";
 import { parseCharacterParts } from "@/lib/character/parts";
+import { parseLocale, type Locale } from "@/i18n/messages";
 import type { CharacterParts, VillageKind } from "@/types/domain";
 
 export type StartDraft = {
@@ -24,6 +26,8 @@ export type StartDraft = {
   visitor: string;
   /** 이번 만들기의 무작위 번호 */
   nonce: string;
+  /** 고를 때의 화면 언어. 서버는 브라우저 언어 설정을 모르므로 주소로 알려 줍니다 (예전 주소엔 없음) */
+  locale?: Locale;
 };
 
 /** 옷 값을 잇는 순서. 바꾸면 이미 보낸 주소를 못 읽으니 끝에만 더합니다 */
@@ -54,6 +58,7 @@ export function draftQuery(draft: StartDraft): string {
     v: draft.visitor,
     n: draft.nonce,
   });
+  if (draft.locale) params.set("l", draft.locale);
   return params.toString();
 }
 
@@ -77,11 +82,14 @@ export function parseDraft(get: (name: string) => string | null | undefined): St
   const values = p.split(".");
   if (values.length !== PART_ORDER.length || !values.every((value) => SAFE.test(value))) return null;
   const record = Object.fromEntries(PART_ORDER.map((key, i) => [key, values[i]]));
+  // 언어는 없어도 됩니다 (예전 주소). 모르는 값이면 무시하고 일본어로
+  const locale = parseLocale(get("l"));
   return {
     kind: k === "c" ? "couple" : "friends",
     parts: parseCharacterParts(record),
     visitor: v,
     nonce: n,
+    ...(locale ? { locale } : {}),
   };
 }
 
