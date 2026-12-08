@@ -181,6 +181,9 @@ export type Messages = {
   revisitOrnamentMore: string;
   /** 재방문 배너: 12.25 이후 처음 들어왔을 때 */
   revisitUnlock: string;
+  /** 초대받은 사람의 첫 편지 뒤 머리 위 말풍선 (12.8, PlayerBubble.tsx) */
+  newVillagePrompt: string;
+  newVillagePromptCta: string;
   /** 단계마다 새로 생기는 장식 이름 (첫 번째 = 10%, 열 번째 = 100%). 순서는 lib/decor/decorTable.ts의 DECOR_STAGES와 같습니다 */
   decorNames: readonly string[];
   /** 편지 쓰기 창 (F004·F006). {name} 자리에 이름, {max} 자리에 글자 수 제한 */
@@ -667,6 +670,8 @@ const messages = {
     revisitOrnament: "留守の間に新しい飾りがつきました",
     revisitOrnamentMore: "他{n}つ",
     revisitUnlock: "手紙を開けられるようになりました！",
+    newVillagePrompt: "他の友達とも村を作ってみる？",
+    newVillagePromptCta: "村を作る",
     decorNames: [
       "街灯のイルミネーション",
       "ツリーの飾り",
@@ -1125,6 +1130,8 @@ const messages = {
     revisitOrnament: "새로운 장식이 달렸어요",
     revisitOrnamentMore: "외 {n}개",
     revisitUnlock: "이제 편지를 열어 볼 수 있어요!",
+    newVillagePrompt: "다른 친구들과도 마을을 만들어 볼까요?",
+    newVillagePromptCta: "마을 만들기",
     decorNames: [
       "가로등 전구 줄",
       "트리 장식",

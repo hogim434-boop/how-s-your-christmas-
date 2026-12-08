@@ -111,6 +111,8 @@ export const en = {
   revisitOrnament: "New decorations went up while you were away",
   revisitOrnamentMore: "+{n} more",
   revisitUnlock: "Your letters are ready to open!",
+  newVillagePrompt: "Make a village with other friends too?",
+  newVillagePromptCta: "Make a village",
   decorNames: [
     "Glowing streetlights",
     "Tree ornaments",
