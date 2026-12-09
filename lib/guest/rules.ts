@@ -2,7 +2,7 @@
 // ⚠️ DB 쪽 짝: supabase/migrations 21 파일의 send_guest_letter (이름 1~20자, 내용 500자, 편지지 4종)
 
 import { validateLetter } from "@/lib/letters/rules";
-import { PAPER_KEYS, type PaperKey } from "@/lib/letters/papers";
+import { PAPER_KEYS, type FreePaperKey } from "@/lib/letters/papers";
 
 /** 보내는 사람 이름 최대 글자 수 */
 export const GUEST_NAME_MAX = 20;
@@ -29,14 +29,14 @@ export type GuestLetterInput = { code: string; senderName: string; content: stri
 /** 서버로 보내기 전에 입력을 검사합니다. 통과하면 앞뒤 빈칸을 뗀 이름을 돌려줍니다 */
 export function checkGuestLetter(
   input: GuestLetterInput,
-): { ok: true; senderName: string; paper: PaperKey } | { ok: false; error: "invalid_code" | "invalid_input" } {
+): { ok: true; senderName: string; paper: FreePaperKey } | { ok: false; error: "invalid_code" | "invalid_input" } {
   if (!isStoryCode(input.code)) return { ok: false, error: "invalid_code" };
   const senderName = input.senderName.trim();
   const nameLength = [...senderName].length;
   if (nameLength < 1 || nameLength > GUEST_NAME_MAX) return { ok: false, error: "invalid_input" };
   if (validateLetter(input.content) !== "ok") return { ok: false, error: "invalid_input" };
   if (!(PAPER_KEYS as readonly string[]).includes(input.paper)) return { ok: false, error: "invalid_input" };
-  return { ok: true, senderName, paper: input.paper as PaperKey };
+  return { ok: true, senderName, paper: input.paper as FreePaperKey };
 }
 
 /** 데이터베이스가 돌려준 오류 글 → 화면이 안내할 이유 */

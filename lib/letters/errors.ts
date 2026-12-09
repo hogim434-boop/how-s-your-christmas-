@@ -7,9 +7,10 @@
  * - not_resident: 보내는 사람이나 받는 사람이 이 마을 주민이 아님
  * - not_found: 그 편지가 없음 (이미 지웠거나 내 편지가 아님)
  * - questions_first: 커플 마을에서 질문지를 다 답하기 전에 편지를 쓰려 함 (Task 018)
+ * - paper_locked: 사지 않은 유료 편지지로 보내거나 고치려 함 (12.9, 마이그레이션 40)
  * - failed: 그 밖의 실패 (통신 문제 등)
  */
-export type LetterError = "closed" | "duplicate" | "not_resident" | "not_found" | "questions_first" | "failed";
+export type LetterError = "closed" | "duplicate" | "not_resident" | "not_found" | "questions_first" | "paper_locked" | "failed";
 
 /**
  * 💡 데이터베이스 오류에는 숫자·글자로 된 "코드"와 사람이 읽는 "글"이 함께 옵니다.
@@ -26,5 +27,6 @@ export function parseLetterError(error: { code?: string | null; message?: string
   if (message.includes("not_resident")) return "not_resident";
   if (message.includes("not_found")) return "not_found";
   if (message.includes("questions_first")) return "questions_first";
+  if (message.includes("paper_locked")) return "paper_locked";
   return "failed";
 }

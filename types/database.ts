@@ -265,6 +265,44 @@ export type Database = {
           },
         ]
       }
+      purchases: {
+        Row: {
+          amount: number | null
+          created_at: string
+          currency: string | null
+          id: string
+          product: string
+          stripe_session_id: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          currency?: string | null
+          id?: string
+          product: string
+          stripe_session_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          currency?: string | null
+          id?: string
+          product?: string
+          stripe_session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       residents: {
         Row: {
           character_parts: Json | null

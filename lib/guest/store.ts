@@ -9,7 +9,7 @@
 //    - my_house_letter_count: 내가 받은 편지 수 = 내가 사는 모든 마을의 밖 편지 + 지우지 않은 마을 편지 (12.4, 마이그레이션 23)
 
 import { createClient } from "@/lib/supabase/client";
-import type { PaperKey } from "@/lib/letters/papers";
+import type { FreePaperKey } from "@/lib/letters/papers";
 import { PAPER_KEYS } from "@/lib/letters/papers";
 import { visitorKey } from "@/lib/village/inviteLog";
 import { clampGuestLevel } from "./levels";
@@ -54,7 +54,7 @@ export function recordStoryView(code: string): void {
 export type GuestLetter = {
   id: string;
   senderName: string;
-  paper: PaperKey;
+  paper: FreePaperKey;
   /** 12.25 전에는 null (데이터베이스가 내용을 보내지 않음) */
   content: string | null;
   createdAt: string;
@@ -67,7 +67,7 @@ export async function fetchMyGuestLetters(villageId: string): Promise<GuestLette
   return data.map((row) => ({
     id: row.id,
     senderName: row.sender_name,
-    paper: (PAPER_KEYS as readonly string[]).includes(row.paper) ? (row.paper as PaperKey) : "plain",
+    paper: (PAPER_KEYS as readonly string[]).includes(row.paper) ? (row.paper as FreePaperKey) : "plain",
     // 자동 타입은 글자로 적혀 있지만, 잠금 전에는 실제로 null이 옵니다
     content: (row.content as string | null) ?? null,
     createdAt: row.created_at,

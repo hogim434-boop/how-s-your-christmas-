@@ -24,8 +24,10 @@ interface VillageLoaderProps {
   notice?: Notice;
   /** 함께 걷기(같은 마을에 접속한 주민이 서로 보이는 기능)를 켤지. 서버 환경 변수 LIVE_WALK=1 일 때만 true */
   liveWalk?: boolean;
+  /** 유료 편지지 판매를 켤지 (서버에 Stripe 설정이 있을 때만 true, 12.9) */
+  paperSales?: boolean;
 }
 
-export default function VillageLoader({ id, options, village, notice, liveWalk }: VillageLoaderProps) {
-  return <VillageView id={id} options={options} village={village} notice={notice} liveWalk={liveWalk} />;
+export default function VillageLoader({ id, options, village, notice, liveWalk, paperSales }: VillageLoaderProps) {
+  return <VillageView id={id} options={options} village={village} notice={notice} liveWalk={liveWalk} paperSales={paperSales} />;
 }

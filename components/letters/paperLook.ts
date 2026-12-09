@@ -4,7 +4,8 @@
 // 편지지 이름(키) 목록과 옛 이름 ↔ 새 디자인 연결은 lib/letters/papers.ts에 있습니다. (12.3 교체, 12.8 tree·snow를 리스·가랜드로 교체)
 
 import type { CSSProperties } from "react";
-import type { PaperKey } from "@/lib/letters/papers";
+import { PREMIUM_PAPER_KEYS, type FreePaperKey, type PaperKey, type PremiumPaperKey } from "@/lib/letters/papers";
+import { PREMIUM_LOOKS } from "./premium/papers";
 
 export type PaperLook = {
   /** 편지지 바탕 (색 + 무늬) */
@@ -31,7 +32,7 @@ export type PaperLook = {
   tint: CSSProperties;
 };
 
-export const PAPER_LOOK: Record<PaperKey, PaperLook> = {
+const FREE_PAPER_LOOK: Record<FreePaperKey, PaperLook> = {
   // 리본 리스 (12.8 미드나잇 골드에서 교체): 크림색 종이, 위 가운데 리본 리스 그림, 빨간 두 줄 테두리(PaperDecor)
   tree: {
     background: { backgroundColor: "#faf6ec" },
@@ -121,4 +122,31 @@ export const PAPER_LOOK: Record<PaperKey, PaperLook> = {
     chipInk: "#ffffff",
     tint: { backgroundColor: "#f5ece0" },
   },
+};
+
+/**
+ * 유료 편지지 20종의 생김새 (12.9). 그림·이펙트는 premium/ 폴더에, 여기서는 색만 정리합니다.
+ * 💡 color-mix: 두 색을 섞는 CSS 기능입니다. 글자 색을 옅게 만들어 안내 글자·편지함 바탕에 씁니다
+ */
+function premiumLook(key: PremiumPaperKey): PaperLook {
+  const look = PREMIUM_LOOKS[key];
+  return {
+    background: look.background,
+    padding: look.padding,
+    ink: look.ink,
+    accentInk: look.accentInk,
+    muted: `color-mix(in srgb, ${look.ink} 60%, transparent)`,
+    placeholder: `color-mix(in srgb, ${look.ink} 38%, transparent)`,
+    line: look.line,
+    swatch: look.accentInk,
+    // 고르기 동그라미: 편지지 바탕을 그대로 작게 보여 주고, 가운데에 그 편지지의 강조색 점
+    chip: { ...look.background, backgroundSize: "auto", boxShadow: undefined },
+    chipInk: look.ink,
+    tint: { backgroundColor: `color-mix(in srgb, ${look.accentInk} 12%, #ffffff)` },
+  };
+}
+
+export const PAPER_LOOK: Record<PaperKey, PaperLook> = {
+  ...FREE_PAPER_LOOK,
+  ...(Object.fromEntries(PREMIUM_PAPER_KEYS.map((key) => [key, premiumLook(key)])) as Record<PremiumPaperKey, PaperLook>),
 };

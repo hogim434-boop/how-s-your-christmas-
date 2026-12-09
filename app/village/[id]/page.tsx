@@ -44,12 +44,15 @@ async function VillageContent({ params, searchParams }: PageProps<"/village/[id]
   // 💡 NEXT_PUBLIC_ 으로 시작하지 않는 값이라 브라우저로 나가지 않고, 서버가 요청을 받을 때마다 읽습니다.
   //    그래서 화면에는 "켜짐/꺼짐"(true/false)만 내려보냅니다. 문제가 생기면 이 값을 지우고 다시 배포하면 꺼집니다.
   const liveWalk = process.env.LIVE_WALK === "1";
+  // 유료 편지지 판매 (12.9): Stripe 키·가격 번호가 서버에 들어 있을 때만 켭니다.
+  // 키를 넣기 전에는 유료 카드·결제 버튼이 보이지 않아, 반쯤 준비된 판매 화면이 손님에게 나가지 않습니다
+  const paperSales = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_PAPER_PACK);
   // (12.8) 로그인과 함께 서버가 마을을 만들어 준 사람이면 X 광고에 「마을 만들기」를 알립니다 (lib/start/serverCreate.ts)
   const made = query.made === "1";
   return (
     <>
       {made && <VillageMadeConversion villageId={id} />}
-      <VillageLoader id={id} options={realOptions} village={village} notice={notice} liveWalk={liveWalk} />
+      <VillageLoader id={id} options={realOptions} village={village} notice={notice} liveWalk={liveWalk} paperSales={paperSales} />
     </>
   );
 }

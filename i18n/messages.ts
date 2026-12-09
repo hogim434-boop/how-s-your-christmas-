@@ -3,6 +3,7 @@
 // 화면 코드에는 글자를 직접 쓰지 않고, 여기서 꺼내 씁니다.
 // 그래야 문구를 고칠 때 이 파일 하나만 보면 되고, 두 언어가 어긋나지 않습니다.
 
+import type { PremiumPaperKey } from "@/lib/letters/papers";
 import { withJaBreaks } from "./jaLineBreak";
 import { en } from "./messagesEn";
 
@@ -202,6 +203,14 @@ export type Messages = {
   paperTree: string;
   paperKnit: string;
   paperCandy: string;
+  /** 유료 편지지 세트 (12.9): 20종 이름, 고르기 버튼, 결제 안내 */
+  premiumPaperNames: Record<PremiumPaperKey, string>;
+  /** 결제 버튼 ({price} 자리에 가격) */
+  paperUnlockButton: string;
+  paperPrice: string;
+  paperUnlocked: string;
+  paperBuyFailed: string;
+  letterPaperLocked: string;
   /** 임시 저장 */
   letterDraftRestored: string;
   letterDraftDiscard: string;
@@ -696,6 +705,17 @@ const messages = {
     paperTree: "リース",
     paperKnit: "ニット",
     paperCandy: "タータン",
+    premiumPaperNames: {
+      santa: "サンタの夜空", musicbox: "オルゴールツリー", snowglobe: "スノードーム", fireplace: "暖炉の夜", wreath: "金箔リース",
+      gingerbread: "ジンジャーブレッド", candycane: "キャンディケイン", snowman: "雪だるま", reindeer: "トナカイ", presents: "プレゼント",
+      auroraforest: "オーロラの森", ornaments: "オーナメント", poinsettia: "ポインセチア", bells: "ジングルベル", cocoa: "ホットココア",
+      polarbear: "シロクマ", crystal: "雪の結晶", candles: "聖夜のキャンドル", penguin: "ペンギンの冬", lights: "イルミネーション",
+    },
+    paperUnlockButton: "{price}で全て解放",
+    paperPrice: "150円",
+    paperUnlocked: "限定便箋が使えるようになりました",
+    paperBuyFailed: "決済を開始できませんでした。もう一度お試しください",
+    letterPaperLocked: "限定便箋を解放してから送ってください",
     letterDraftRestored: "下書きを復元しました",
     letterDraftDiscard: "最初から書く",
     letterDraftSaved: "下書きを保存しました",
@@ -1155,6 +1175,17 @@ const messages = {
     paperTree: "리스",
     paperKnit: "니트",
     paperCandy: "타탄",
+    premiumPaperNames: {
+      santa: "산타의 밤하늘", musicbox: "오르골 트리", snowglobe: "스노우볼", fireplace: "벽난로의 밤", wreath: "금박 리스",
+      gingerbread: "진저브레드", candycane: "캔디케인", snowman: "눈사람", reindeer: "순록", presents: "선물 상자",
+      auroraforest: "오로라 숲", ornaments: "오너먼트", poinsettia: "포인세티아", bells: "징글벨", cocoa: "핫초코",
+      polarbear: "북극곰", crystal: "눈 결정", candles: "성탄 촛불", penguin: "펭귄의 겨울", lights: "일루미네이션",
+    },
+    paperUnlockButton: "{price}에 전체 잠금 해제",
+    paperPrice: "1,500원",
+    paperUnlocked: "한정 편지지를 쓸 수 있게 됐어요",
+    paperBuyFailed: "결제를 시작하지 못했어요. 다시 시도해 주세요",
+    letterPaperLocked: "한정 편지지를 연 뒤에 보내 주세요",
     letterDraftRestored: "쓰던 편지를 불러왔어요",
     letterDraftDiscard: "처음부터",
     letterDraftSaved: "쓰던 편지를 저장해 뒀어요",

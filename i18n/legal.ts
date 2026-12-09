@@ -238,6 +238,7 @@ function privacyJa(): LegalDoc {
           "村の外の人が書く手紙（ストーリーのリンクから）：書いた人が入力した名前と手紙の内容。続けて大量に送られるのを防ぐため、IPアドレスとブラウザ情報を元に戻せない形（ハッシュ値）に変えたものだけを保存し、元のIPアドレスは保存しません。",
           "利用の記録：登録日時、登録のきっかけ（招待リンクかどうか）、村に入った日時、ストーリー共有ボタンを押した記録、村ごとの写真保存の回数。",
           "お問い合わせ：種類、内容、返信用メールアドレス（入力した場合のみ）、ログイン中ならその利用者番号、上と同じハッシュ値。",
+          "有料便箋の購入：購入した日時・金額・通貨・決済番号。カード番号などの支払い情報は決済会社（Stripe）が扱い、本サービスは受け取りません。",
         ],
       },
       {
@@ -257,6 +258,7 @@ function privacyJa(): LegalDoc {
           "お問い合わせに答えるため",
           "利用状況を把握してサービスを良くするため、広告の効果を測るため",
           "サイトに広告を表示するため",
+          "有料便箋の販売と代金の決済のため",
         ],
       },
       {
@@ -274,6 +276,7 @@ function privacyJa(): LegalDoc {
           "Vercel（サイトの配信、アクセス統計 Vercel Web Analytics）",
           "Kakao・LINE・Google（ログイン）",
           "X Corp.（Xの広告ピクセル：広告を見て来た人の訪問や村づくりなどを広告効果としてXに送ります。Xがクッキーを使うことがあります）",
+          "Stripe（有料便箋の決済。一部の国・地域では、Stripeが販売者として税金の計算・納付を行います）",
           "Google（広告配信 Google AdSense）：Googleなどの第三者配信事業者は、クッキーを使って、利用者がこのサイトやほかのサイトを過去に訪れた情報をもとに広告を表示します。パーソナライズ広告は Google の広告設定（https://adssettings.google.com）で無効にできます。詳しくは https://policies.google.com/technologies/ads をご覧ください",
         ],
       },
@@ -316,6 +319,7 @@ function privacyKo(): LegalDoc {
           "마을 밖 사람이 쓰는 편지(스토리 링크): 쓴 사람이 적은 이름과 편지 내용. 연속으로 많이 보내는 것을 막기 위해 IP 주소와 브라우저 정보를 되돌릴 수 없는 값(해시)으로 바꾼 것만 저장하고, 원래 IP 주소는 저장하지 않습니다.",
           "이용 기록: 가입 시각, 가입 경로(초대 링크인지), 마을에 들어간 시각, 스토리 공유 버튼을 누른 기록, 마을별 사진 저장 횟수.",
           "문의: 종류, 내용, 답장 받을 메일(적은 경우만), 로그인 중이면 그 사용자 번호, 위와 같은 해시 값.",
+          "유료 편지지 구매: 구매한 날짜와 시각, 금액, 통화, 결제 번호. 카드 번호 같은 결제 정보는 결제 회사(Stripe)가 다루며, 이 서비스는 받지 않습니다.",
         ],
       },
       {
@@ -335,6 +339,7 @@ function privacyKo(): LegalDoc {
           "문의에 답하기",
           "이용 현황을 파악해 서비스를 개선하고, 광고 효과를 측정하기",
           "사이트에 광고를 보여 주기",
+          "유료 편지지를 팔고 대금을 결제하기",
         ],
       },
       {
@@ -352,6 +357,7 @@ function privacyKo(): LegalDoc {
           "Vercel (사이트 전송, 방문 통계 Vercel Web Analytics)",
           "Kakao·LINE·Google (로그인)",
           "X Corp. (X 광고 픽셀: 광고를 보고 온 사람의 방문·마을 만들기 등을 광고 효과로 X에 보냅니다. X가 쿠키를 쓸 수 있습니다)",
+          "Stripe (유료 편지지 결제. 일부 나라·지역에서는 Stripe가 판매자로서 세금을 계산하고 납부합니다)",
           "Google (광고 게재 Google AdSense): Google 등 제3자 광고 업체는 쿠키를 써서, 이용자가 이 사이트나 다른 사이트를 전에 방문한 정보를 바탕으로 광고를 보여 줍니다. 맞춤 광고는 Google 광고 설정(https://adssettings.google.com)에서 끌 수 있습니다. 자세한 내용은 https://policies.google.com/technologies/ads 를 참고하세요",
         ],
       },
@@ -476,6 +482,7 @@ function privacyEn(): LegalDoc {
           "Letters from people outside the village (through your Story link): the name the writer enters and the letter itself. To stop people from sending too many letters in a row, we store only an irreversible value (a hash) made from the IP address and browser information. We never store the original IP address.",
           "Usage records: when you signed up, how you signed up (whether through an invite link), when you joined a village, when you tapped the Story share button, and how many times photos were saved in each village.",
           "Inquiries: the category, the message, a reply email address (only if you enter one), your user ID if you are logged in, and the same kind of hash value described above.",
+          "Purchases of premium stationery: the date and time, amount, currency and payment ID. Card numbers and other payment details are handled by our payment processor (Stripe); we never receive them.",
         ],
       },
       {
@@ -495,6 +502,7 @@ function privacyEn(): LegalDoc {
           "To reply to your inquiries",
           "To understand how the Service is used so we can improve it, and to measure how well our ads work",
           "To show ads on the website",
+          "To sell premium stationery and process payments",
         ],
       },
       {
@@ -514,6 +522,7 @@ function privacyEn(): LegalDoc {
           "Vercel (website hosting and visitor statistics via Vercel Web Analytics)",
           "Kakao, LINE and Google (login)",
           "X Corp. (X ad pixel: sends visits and actions such as creating a village by people who came from our ads to X, to measure ad results. X may use cookies)",
+          "Stripe (payments for premium stationery. In some countries and regions, Stripe acts as the seller and calculates and pays the taxes)",
           "Google (ads via Google AdSense): third-party vendors, including Google, use cookies to serve ads based on your prior visits to this website or other websites. You can opt out of personalized advertising in Google Ads Settings (https://adssettings.google.com). Learn more at https://policies.google.com/technologies/ads",
         ],
       },

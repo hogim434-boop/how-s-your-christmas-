@@ -4,21 +4,25 @@
 // 11.26 사용자 요청으로 크게 키웠습니다:
 //  - 화면을 거의 다 채우는 "큰 편지지" (줄이 그어진 종이, 위에 ○○님께, 아래에 △△ 드림)
 //  - 편지지 고르기 (5종, 12.3 디자인 교체. 받는 사람도 같은 편지지로 봅니다)
+//  - 유료 편지지 20종 (12.9): 무료 5종 뒤에 큰 견본 카드로 이어집니다(가로로 넘김). 안 산 사람도 골라서
+//    "내가 쓴 편지에 입혀" 미리 볼 수 있고, 그 상태에서는 보내기 버튼이 같은 크기의 「150円で全て解放」 버튼으로 바뀝니다
+//    결제하고 돌아오면 편지지 위로 금가루가 한 번 반짝입니다 (게임·앱 판매 화면 조사 결과 ①~③)
 //  - 임시 저장: 쓰는 동안 계속 기억해 두어, 창을 닫아도 다시 열면 이어서 쓸 수 있습니다
 //  - 보내기 연출: 편지지가 접혀 봉투가 되고, 아래 우체통 쪽으로 쏙 들어갑니다
 //
 // 이 부품은 "보내기를 누르면 onSubmit(글, 편지지)을 부른다"까지만 합니다.
 // 실제로 어디에 저장하는지는 모릅니다 → 나중에 진짜 서버로 바꿔도 이 파일은 그대로 둘 수 있습니다.
 
-import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { Check, Lock, RotateCcw, Send } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import { draftFor, type LetterDraft } from "@/lib/letters/drafts";
-import { PAPER_KEYS, type PaperKey } from "@/lib/letters/papers";
+import { isPremiumPaper, PAPER_KEYS, PREMIUM_PAPER_KEYS, type PaperKey } from "@/lib/letters/papers";
 import { LETTER_MAX_LENGTH, letterLength, validateLetter } from "@/lib/letters/rules";
 import { UI_COLORS } from "@/lib/village/theme";
 import { PaperDecor } from "./PaperDecor";
+import { PaperThumb, THUMB_H, THUMB_W } from "./PaperThumb";
 import { PAPER_LOOK } from "./paperLook";
 
 interface LetterFormProps {
@@ -37,6 +41,12 @@ interface LetterFormProps {
   /** 쓰는 중인 글이 바뀔 때마다 알려 줍니다. 저장할 것이 없으면 null (받은 쪽이 임시 저장을 맡습니다) */
   onDraftChange: (draft: LetterDraft | null) => void;
   onSubmit: (content: string, paper: PaperKey) => void;
+  /**
+   * 유료 편지지 세트 (12.9). 없으면 무료 5종만 보입니다 (마을 밖 손님 편지 등)
+   * - owned: 샀는지 / buying: 결제 화면으로 넘어가는 중 / justUnlocked: 방금 결제하고 돌아옴 (금가루 연출)
+   * - onBuy: 쓰던 글·고른 편지지를 넘겨줍니다 (결제 뒤 돌아와서 이어 쓰도록 부모가 임시 저장합니다)
+   */
+  premium?: { owned: boolean; buying: boolean; justUnlocked?: boolean; onBuy: (content: string, paper: PaperKey) => void };
 }
 
 /** 글 한 줄의 높이(px). 편지지의 줄 간격과 글줄을 똑같이 맞추는 데 씁니다 */
@@ -44,7 +54,7 @@ const LINE_HEIGHT = 32;
 /** 보내기 연출 길이(ms). 아래 봉투에 건 움직임 클래스의 1300ms와 같아야 합니다 */
 const SEND_ANIMATION_MS = 1300;
 
-export function LetterForm({ toName, fromName, initial, draft, mode, closed, onDraftChange, onSubmit }: LetterFormProps) {
+export function LetterForm({ toName, fromName, initial, draft, mode, closed, onDraftChange, onSubmit, premium }: LetterFormProps) {
   const t = useMessages();
   // 지금 편지지에 적힌 글과 고른 편지지. 임시 저장된 글이 있으면 그것으로 시작합니다
   const [content, setContent] = useState(draft?.content ?? initial.content);
@@ -53,6 +63,14 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
   const [restored, setRestored] = useState(draft !== null);
   // 보내기 연출이 진행 중인지
   const [sending, setSending] = useState(false);
+  // 편지지 고르기 줄: 창이 열릴 때 고른 카드가 화면 밖(오른쪽)에 있으면 보이는 곳까지 넘겨 둡니다
+  const paperRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = paperRow.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (row && chosen) row.scrollLeft = Math.max(0, chosen.offsetLeft - row.clientWidth / 2 + chosen.clientWidth / 2);
+  }, []);
+  const choosePaper = (key: PaperKey) => setPaper(key);
 
   // 💡 useEffectEvent: "효과(useEffect) 안에서 부르는 함수"를 만드는 React 도구입니다.
   //    항상 가장 최신 값(글, 편지지, 부모가 준 함수)을 쓰면서도, 그 값들이 바뀔 때마다 효과가 다시 돌지는 않습니다.
@@ -85,6 +103,8 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
   // 고치기 모드에서 글도 편지지도 그대로면 다시 보낼 필요가 없습니다
   const unchanged = mode === "edit" && content === initial.content && paper === initial.paper;
   const canSend = check === "ok" && !unchanged && !sending;
+  // 안 산 유료 편지지를 고른 상태: 보내기 대신 결제 버튼을 보여 줍니다
+  const needsUnlock = premium !== undefined && !premium.owned && isPremiumPaper(paper);
 
   const paperNames: Record<PaperKey, string> = {
     tree: t.paperTree,
@@ -92,6 +112,62 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     knit: t.paperKnit,
     snow: t.paperSnow,
     candy: t.paperCandy,
+    ...t.premiumPaperNames,
+  };
+
+  /** 편지지 견본 카드 한 장 (무료·유료 같이 씀). 유료는 금색 테두리, 안 샀으면 작은 자물쇠를 얹습니다 */
+  const paperCard = (key: PaperKey) => {
+    const selected = key === paper;
+    const isPremium = isPremiumPaper(key);
+    const locked = isPremium && premium !== undefined && !premium.owned;
+    return (
+      // 💡 <button> 대신 div + role="radio"를 씁니다: 견본 안에 편지지 그림의 버튼(🔔 등)이 들어 있어서,
+      //    버튼 안에 버튼을 넣으면 HTML 규칙 위반이 되기 때문입니다. 키보드(Enter·Space)로도 고를 수 있게 합니다
+      <div
+        key={key}
+        role="radio"
+        tabIndex={sending ? -1 : 0}
+        aria-checked={selected}
+        aria-disabled={sending}
+        aria-label={`${t.letterPaper}: ${paperNames[key]}`}
+        onClick={() => !sending && choosePaper(key)}
+        onKeyDown={(e) => {
+          if (sending || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          choosePaper(key);
+        }}
+        // 💡 snap-start: 옆으로 넘길 때 카드가 반쯤 잘린 채 멈추지 않고 카드 단위로 딱 맞춰 섭니다
+        className="relative flex shrink-0 cursor-pointer snap-start flex-col items-center rounded-[10px] outline-none transition focus-visible:ring-2 active:scale-95"
+        style={{ width: THUMB_W }}
+      >
+        <span
+          className="relative block overflow-hidden rounded-[10px]"
+          style={{
+            width: THUMB_W,
+            height: THUMB_H,
+            boxShadow: selected
+              ? `0 0 0 2px #ffffff, 0 0 0 4px ${UI_COLORS.navy}`
+              : isPremium
+                ? "0 0 0 1.5px #d9a93e"
+                : "0 0 0 1px rgba(0,0,0,0.12)",
+          }}
+        >
+          <PaperThumb paper={key} />
+          {selected && (
+            <span className="absolute inset-0 flex items-center justify-center">
+              <span className="flex size-6 items-center justify-center rounded-full shadow" style={{ backgroundColor: UI_COLORS.navy }}>
+                <Check className="size-3.5 text-white" strokeWidth={3} aria-hidden="true" />
+              </span>
+            </span>
+          )}
+          {locked && !selected && (
+            <span className="absolute bottom-1 right-1 flex size-4 items-center justify-center rounded-full bg-white/95 shadow-sm">
+              <Lock className="size-2.5" strokeWidth={3} style={{ color: UI_COLORS.navy }} aria-hidden="true" />
+            </span>
+          )}
+        </span>
+      </div>
+    );
   };
 
   return (
@@ -100,7 +176,7 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
       onSubmit={(e) => {
         // 기본 동작(페이지 새로고침)을 막고, 우리가 정한 보내기만 실행합니다
         e.preventDefault();
-        if (!canSend) return;
+        if (!canSend || needsUnlock) return;
         // "동작 줄이기"를 켠 사람에게는 연출 없이 바로 보냅니다
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) onSubmit(content, paper);
         else setSending(true);
@@ -142,6 +218,8 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
       >
         {/* 테두리·나뭇가지·뜨개 띠 같은 장식 그림 (PaperDecor.tsx) */}
         <PaperDecor paper={paper} />
+        {/* 방금 결제하고 돌아왔을 때 한 번만: 금가루가 가운데에서 퍼집니다 */}
+        {premium?.justUnlocked && <UnlockBurst />}
 
         <p className="relative shrink-0 text-[15px] font-semibold" style={{ color: look.accentInk }}>
           {t.letterTo.replace("{name}", toName)}
@@ -174,41 +252,17 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         </div>
       </div>
 
-      {/* ── 편지지 고르기 ── */}
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="pl-1 text-[13px] font-semibold" style={{ color: UI_COLORS.muted }}>
-          {t.letterPaper}
-        </span>
-        <div role="radiogroup" aria-label={t.letterPaper} className="flex shrink-0">
-          {PAPER_KEYS.map((key) => {
-            const selected = key === paper;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-label={`${t.letterPaper}: ${paperNames[key]}`}
-                disabled={sending}
-                onClick={() => setPaper(key)}
-                // 누르는 영역은 40px, 보이는 동그라미는 28px
-                className="flex size-10 items-center justify-center rounded-full transition active:scale-90"
-              >
-                {/* 동그라미 안에 그 편지지의 작은 견본(chip)을 보여 줍니다 */}
-                <span
-                  className="flex size-7 items-center justify-center rounded-full"
-                  style={{
-                    ...PAPER_LOOK[key].chip,
-                    boxShadow: selected ? `0 0 0 2px #ffffff, 0 0 0 4px ${UI_COLORS.navy}` : "inset 0 0 0 1px rgba(0,0,0,0.1)",
-                  }}
-                >
-                  {selected && <Check className="size-3.5" strokeWidth={3} style={{ color: PAPER_LOOK[key].chipInk }} aria-hidden="true" />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
+      {/* ── 편지지 고르기 ── 큰 견본 카드를 가로 한 줄로: 무료 5종 → 유료 20종 (옆으로 넘김) */}
+      <div
+        ref={paperRow}
+        role="radiogroup"
+        aria-label={t.letterPaper}
+        // -mx-1·px-1: 선택 테두리가 잘리지 않게 여유를 줍니다 / 스크롤 막대는 숨깁니다
+        className="relative -mx-1 flex shrink-0 snap-x gap-2 overflow-x-auto px-1 pb-1 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {PAPER_KEYS.map(paperCard)}
+        {/* 유료 20종은 금색 테두리·자물쇠로 구분합니다 (따로 「限定」 표시는 두지 않음, 12.9 피드백) */}
+        {premium && PREMIUM_PAPER_KEYS.map(paperCard)}
       </div>
 
       {/* 안내 한 줄: 평소에는 "크리스마스까지 못 읽어요", 글이 너무 길면 경고 */}
@@ -227,10 +281,25 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         )}
       </p>
 
-      <button type="submit" disabled={!canSend} className={`${PRIMARY_BUTTON} shrink-0`}>
-        <Send className="size-4" aria-hidden="true" />
-        {mode === "edit" ? t.letterEdit : t.letterSend}
-      </button>
+      {needsUnlock ? (
+        // 결제 버튼: 보내기 버튼과 같은 자리·같은 크기 → 잠긴 편지지를 골라도 편지지 높이가 바뀌지 않습니다 (12.9 피드백)
+        // 쓰던 글은 부모가 임시 저장해 두고 Stripe 결제 화면으로 넘어갑니다
+        <button
+          type="button"
+          disabled={premium.buying}
+          onClick={() => premium.onBuy(content, paper)}
+          className={`${PRIMARY_BUTTON} shrink-0`}
+          style={{ background: "linear-gradient(135deg, #f2c75c, #d99a2b)", color: "#4a2f05" }}
+        >
+          <Lock className="size-4" strokeWidth={2.6} aria-hidden="true" />
+          {t.paperUnlockButton.replace("{price}", t.paperPrice)}
+        </button>
+      ) : (
+        <button type="submit" disabled={!canSend} className={`${PRIMARY_BUTTON} shrink-0`}>
+          <Send className="size-4" aria-hidden="true" />
+          {mode === "edit" ? t.letterEdit : t.letterSend}
+        </button>
+      )}
 
       {/* ── 보내기 연출: 봉투가 나타나 아래(우체통 쪽)로 들어갑니다 ── */}
       {sending && (
@@ -253,5 +322,39 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         </div>
       )}
     </form>
+  );
+}
+
+/** 금가루 한 알의 날아갈 방향 (일정한 값이라 화면을 다시 그려도 모양이 같습니다) */
+const BURST = Array.from({ length: 18 }, (_, i) => {
+  const angle = (i / 18) * Math.PI * 2;
+  const dist = 90 + (i % 3) * 40;
+  return { dx: Math.round(Math.cos(angle) * dist), dy: Math.round(Math.sin(angle) * dist), delay: (i % 4) * 60, size: 6 + (i % 3) * 3 };
+});
+
+/** 결제 직후 한 번 반짝이는 금가루 (1.4초 뒤 사라짐). 움직임은 transform·opacity만 바꿔 가볍습니다 */
+function UnlockBurst() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
+      <style>{`@keyframes lf-burst { 0% { transform: translate(0, 0) scale(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }`}</style>
+      {BURST.map((b, i) => (
+        <span
+          key={i}
+          className="absolute left-1/2 top-1/3 block rotate-45"
+          style={
+            {
+              width: b.size,
+              height: b.size,
+              marginLeft: -b.size / 2,
+              background: i % 2 ? "#ffd970" : "#fff3c2",
+              boxShadow: "0 0 8px rgba(255,210,90,0.9)",
+              "--dx": `${b.dx}px`,
+              "--dy": `${b.dy}px`,
+              animation: `lf-burst 1.4s cubic-bezier(0.2,0.7,0.3,1) ${b.delay}ms both`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
   );
 }

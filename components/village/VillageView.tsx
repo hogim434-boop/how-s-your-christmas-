@@ -101,6 +101,8 @@ import { putSentLetter, type SentLetter } from "@/lib/letters/types";
 import type { LetterError } from "@/lib/letters/errors";
 import { computeDecorLevel, progressPercent, requiredCount } from "@/lib/decor/progress";
 import { loadDraft, saveDraft, type LetterDraft } from "@/lib/letters/drafts";
+import type { PaperKey } from "@/lib/letters/papers";
+import { confirmPaperPurchase, hasPaperPack, startPaperCheckout } from "@/lib/letters/purchases";
 import { DEFAULT_PAPER } from "@/lib/letters/papers";
 import { DEFAULT_PARTS, loadCharacterParts, partsFromSeed, saveCharacterParts } from "@/lib/character/parts";
 import type { CharacterParts } from "@/types/domain";
@@ -144,6 +146,8 @@ interface VillageViewProps {
   notice?: Notice;
   /** 함께 걷기를 켤지 (서버 환경 변수 LIVE_WALK=1). 연습용 마을에서는 켜지지 않습니다 */
   liveWalk?: boolean;
+  /** 유료 편지지 판매를 켤지 (서버에 Stripe 설정이 있을 때만 true, 12.9). 꺼져 있으면 무료 5종만 보입니다 */
+  paperSales?: boolean;
 }
 
 /** 마을에 처음 들어온 사람에게 이용 방법 안내를 띄우기까지 기다리는 시간(밀리초). 마을을 한번 둘러볼 틈을 줍니다 */
@@ -201,7 +205,7 @@ const HOUSE_UP_TEXT: Record<Locale, { away: string; live: string }> = {
   en: { away: "Your house leveled up while you were away", live: "New letter! Your house leveled up" },
 };
 
-export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk }: VillageViewProps) {
+export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk, paperSales }: VillageViewProps) {
   // 개발용 홍보 영상 촬영 모드 (?shoot=C13&lang=ko). 연습용 마을에서만 켜지고, 클립표(lib/trailer/clips.ts)대로 움직입니다.
   // clip이 없으면(평소) 아래 코드는 모두 지금까지와 똑같이 동작합니다
   const clip = realVillage ? undefined : findClip(options.shoot);
@@ -997,14 +1001,65 @@ export default function VillageView({ id, options, village: realVillage, level, 
       if (reason === "closed") {
         setLettersClosed(true);
         showToast(t.lettersClosed);
+      } else if (reason === "paper_locked") {
+        // 사지 않은 유료 편지지로 보내려 함 (다른 기기에서 고른 경우 등. 데이터베이스가 막음)
+        showToast(t.letterPaperLocked);
       } else {
         showToast(action === "delete" ? t.letterDeleteFailed : t.letterSaveFailed);
       }
     },
-    [showToast, t.lettersClosed, t.letterSaveFailed, t.letterDeleteFailed],
+    [showToast, t.lettersClosed, t.letterSaveFailed, t.letterDeleteFailed, t.letterPaperLocked],
   );
   // 저장 요청을 보내는 중인지 (같은 편지가 두 번 보내지지 않게 막습니다)
   const letterBusy = useRef(false);
+
+  // ── 유료 편지지 세트 (12.9) ──
+  // paperOwned: 샀는지 / paperBuying: Stripe 결제 화면으로 넘어가는 중
+  const [paperOwned, setPaperOwned] = useState(false);
+  const [paperBuying, setPaperBuying] = useState(false);
+  // 방금 결제하고 돌아왔는지 → 다시 열린 편지 쓰기 창에서 금가루가 한 번 반짝입니다
+  const [paperJustUnlocked, setPaperJustUnlocked] = useState(false);
+  // 결제하고(또는 취소하고) 돌아온 표시와 "샀는지" 확인 결과를 한 번만 만들어 담아 둡니다
+  // 💡 개발 모드의 React는 화면 준비(useEffect)를 일부러 두 번 실행합니다. 그때 주소의 표시를 두 번째에 다시 읽으면
+  //    이미 지워져 있어서 "그냥 들어온 사람"이 되고, 확인도 결제 기록보다 먼저 끝나 "안 샀음"이 됩니다 (12.9 실제로 겪음)
+  //    → 처음 한 번 읽은 값과 확인 작업(Promise)을 ref에 담아 두고, 몇 번 실행돼도 같은 결과를 씁니다
+  const paperReturn = useRef<{ paid: string | null; write: string | null; owned: Promise<boolean> } | null>(null);
+  useEffect(() => {
+    if (!isRealVillage || !paperSales) return;
+    if (!paperReturn.current) {
+      const url = new URL(window.location.href);
+      const paid = url.searchParams.get("paper_paid");
+      const write = url.searchParams.get("write");
+      // 돌아온 표시는 한 번만 쓰고 주소에서 지웁니다 (새로고침 때 다시 처리되지 않게)
+      if (paid || write) {
+        url.searchParams.delete("paper_paid");
+        url.searchParams.delete("write");
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      }
+      // 결제 번호가 있으면 서버에 확인을 부탁해 바로 기록하고, 그 뒤에 산 기록을 읽습니다 (순서대로라 "안 샀음"이 먼저 나오지 않음)
+      const owned = paid ? confirmPaperPurchase(paid).then((ok) => ok || hasPaperPack()) : hasPaperPack();
+      paperReturn.current = { paid, write, owned };
+    }
+    const { paid, write, owned } = paperReturn.current;
+    let cancelled = false;
+    void owned.then((isOwned) => {
+      if (cancelled) return;
+      setPaperOwned(isOwned);
+      if (paid && isOwned) {
+        showToast(t.paperUnlocked);
+        setPaperJustUnlocked(true);
+        // 연출(1.4초)이 끝나면 표시를 내립니다 → 보내고 다시 창을 열어도 또 반짝이지 않습니다
+        setTimeout(() => setPaperJustUnlocked(false), 2500);
+      }
+      // 결제를 마치거나 취소하고 돌아오면 쓰던 편지 창을 다시 엽니다 (쓰던 글·고른 편지지는 임시 저장에서 이어집니다)
+      if (write && village.residents.some((r) => r.id === write)) setOverlay({ kind: "write", residentId: write });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // 처음 들어왔을 때 한 번만 확인합니다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRealVillage, paperSales]);
   // 내가 편지를 보낸 주민 id 목록 → 우체통의 "보냄" 표시에 씁니다
   // 촬영 모드(V02)에서는 창 없이 "보냄" 불만 켤 수 있게 따로 더합니다
   const [shootSent, setShootSent] = useState<string[]>([]);
@@ -1287,6 +1342,25 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 그 친구에게 쓰다 만 글 (편지 쓰기 창은 열릴 때의 값만 씁니다)
   const writeDraft = writeTarget ? loadDraft(id, writeTarget.id) : null;
   // 쓰는 동안 글이 바뀔 때마다 임시 저장 (저장할 것이 없으면 지움)
+  // 「200円で解放」: 쓰던 글·고른 편지지를 임시 저장한 뒤 Stripe 결제 화면으로 갑니다 (12.9)
+  const handlePaperBuy = async (content: string, paper: PaperKey) => {
+    if (!writeTarget || paperBuying) return;
+    // 글이 비어 있어도 고른 편지지를 기억해 두어, 돌아왔을 때 그 편지지로 이어 쓰게 합니다
+    saveDraft(id, writeTarget.id, { content, paper });
+    setPaperBuying(true);
+    const result = await startPaperCheckout({ villageId: id, recipientId: writeTarget.id, locale });
+    if ("url" in result) {
+      window.location.assign(result.url);
+      return; // 페이지를 떠나므로 buying 상태를 그대로 둡니다 (버튼 두 번 누르기 방지)
+    }
+    setPaperBuying(false);
+    if ("owned" in result) {
+      setPaperOwned(true);
+      showToast(t.paperUnlocked);
+    } else {
+      showToast(t.paperBuyFailed);
+    }
+  };
   const handleDraftChange = (draft: LetterDraft | null) => {
     if (writeTarget) saveDraft(id, writeTarget.id, draft);
   };
@@ -1402,6 +1476,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const closeWrite = () => {
     if (writeTarget && loadDraft(id, writeTarget.id)) showToast(t.letterDraftSaved);
     setOverlay(null);
+    // 금가루 연출은 결제 직후 한 번만 (다음에 창을 열 때는 반짝이지 않음)
+    setPaperJustUnlocked(false);
   };
   const overlayOpen = overlay !== null;
   // 감정표현을 쓸 수 있는 때: 3D가 다 뜬 뒤, 다른 창이 없고 걷는 화면일 때 (트리 전체 보기에서는 내 캐릭터가 작아서 뺌)
@@ -1754,6 +1830,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
             closed={!locked}
             onDraftChange={handleDraftChange}
             onSubmit={handleLetterSubmit}
+            // 유료 편지지는 진짜 마을 + 서버에 Stripe 설정이 있을 때만 (연습 마을·촬영·설정 전에는 무료 5종만)
+            premium={isRealVillage && paperSales ? { owned: paperOwned, buying: paperBuying, justUnlocked: paperJustUnlocked, onBuy: (c, p) => void handlePaperBuy(c, p) } : undefined}
           />
         )}
       </Overlay>

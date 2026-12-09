@@ -8,12 +8,15 @@
 //    리본 리스·호랑가시 가랜드(12.8)만 옛날 그림 파일(public/letters/, 모두 합쳐 약 70KB)을 씁니다.
 
 import { useId } from "react";
-import type { PaperKey } from "@/lib/letters/papers";
+import { isPremiumPaper, type PaperKey } from "@/lib/letters/papers";
+import { PremiumDecor } from "./premium/papers";
 
 const LAYER = "pointer-events-none absolute select-none";
 
 /** 편지지 종류에 맞는 장식 그림 */
 export function PaperDecor({ paper }: { paper: PaperKey }) {
+  // 유료 편지지 20종 (12.9): 움직이는 그림·누르는 이펙트는 premium/ 폴더에 있습니다
+  if (isPremiumPaper(paper)) return <PremiumDecor paper={paper} />;
   switch (paper) {
     case "tree":
       return <RibbonWreath />;
