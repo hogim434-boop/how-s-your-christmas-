@@ -309,6 +309,8 @@ export type Messages = {
   googleInAppCopy: string;
   googleInAppCopied: string;
   invitedTo: string;
+  /** 초대 링크로 다시 온 기존 주민이 옷 입히기를 건너뛰고 로그인하는 길 (12.9). 뒤에 loginLink가 붙습니다 */
+  inviteResidentLogin: string;
   /** 마을 화면의 "이용 방법" 안내 (마을에 처음 들어오면 한 번 자동으로 뜨고, 메뉴에서 다시 볼 수 있습니다) */
   howToOpen: string;
   howToTitle: string;
@@ -818,6 +820,7 @@ const messages = {
     googleInAppCopy: "リンクをコピー",
     googleInAppCopied: "コピーしました",
     invitedTo: "「{name}」に招待されました",
+    inviteResidentLogin: "既にこの村の住人の方は",
     howToOpen: "使い方",
     howToTitle: "How's your Christmas の使い方",
     howToStep1Title: "友達を村に招待する",
@@ -1276,6 +1279,7 @@ const messages = {
     googleInAppCopy: "링크 복사",
     googleInAppCopied: "복사했어요",
     invitedTo: "{name} 마을에서 초대가 왔어요",
+    inviteResidentLogin: "이미 이 마을 주민이라면",
     howToOpen: "이용 방법",
     howToTitle: "How's your Christmas 이용 방법",
     howToStep1Title: "친구를 마을에 초대하기",

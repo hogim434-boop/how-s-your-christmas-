@@ -263,6 +263,7 @@ export const en = {
   googleInAppCopy: "Copy link",
   googleInAppCopied: "Copied",
   invitedTo: "You've been invited to “{name}”",
+  inviteResidentLogin: "Already live here?",
   howToOpen: "How to play",
   howToTitle: "How to play",
   howToStep1Title: "Invite friends to your village",
