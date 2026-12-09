@@ -256,6 +256,7 @@ function privacyJa(): LegalDoc {
           "迷惑行為・連続投稿を防ぐため",
           "お問い合わせに答えるため",
           "利用状況を把握してサービスを良くするため、広告の効果を測るため",
+          "サイトに広告を表示するため",
         ],
       },
       {
@@ -273,6 +274,7 @@ function privacyJa(): LegalDoc {
           "Vercel（サイトの配信、アクセス統計 Vercel Web Analytics）",
           "Kakao・LINE・Google（ログイン）",
           "X Corp.（Xの広告ピクセル：広告を見て来た人の訪問や村づくりなどを広告効果としてXに送ります。Xがクッキーを使うことがあります）",
+          "Google（広告配信 Google AdSense）：Googleなどの第三者配信事業者は、クッキーを使って、利用者がこのサイトやほかのサイトを過去に訪れた情報をもとに広告を表示します。パーソナライズ広告は Google の広告設定（https://adssettings.google.com）で無効にできます。詳しくは https://policies.google.com/technologies/ads をご覧ください",
         ],
       },
       {
@@ -332,6 +334,7 @@ function privacyKo(): LegalDoc {
           "괴롭힘·연속 작성 방지",
           "문의에 답하기",
           "이용 현황을 파악해 서비스를 개선하고, 광고 효과를 측정하기",
+          "사이트에 광고를 보여 주기",
         ],
       },
       {
@@ -349,6 +352,7 @@ function privacyKo(): LegalDoc {
           "Vercel (사이트 전송, 방문 통계 Vercel Web Analytics)",
           "Kakao·LINE·Google (로그인)",
           "X Corp. (X 광고 픽셀: 광고를 보고 온 사람의 방문·마을 만들기 등을 광고 효과로 X에 보냅니다. X가 쿠키를 쓸 수 있습니다)",
+          "Google (광고 게재 Google AdSense): Google 등 제3자 광고 업체는 쿠키를 써서, 이용자가 이 사이트나 다른 사이트를 전에 방문한 정보를 바탕으로 광고를 보여 줍니다. 맞춤 광고는 Google 광고 설정(https://adssettings.google.com)에서 끌 수 있습니다. 자세한 내용은 https://policies.google.com/technologies/ads 를 참고하세요",
         ],
       },
       {
@@ -490,6 +494,7 @@ function privacyEn(): LegalDoc {
           "To prevent harassment and spam",
           "To reply to your inquiries",
           "To understand how the Service is used so we can improve it, and to measure how well our ads work",
+          "To show ads on the website",
         ],
       },
       {
@@ -509,6 +514,7 @@ function privacyEn(): LegalDoc {
           "Vercel (website hosting and visitor statistics via Vercel Web Analytics)",
           "Kakao, LINE and Google (login)",
           "X Corp. (X ad pixel: sends visits and actions such as creating a village by people who came from our ads to X, to measure ad results. X may use cookies)",
+          "Google (ads via Google AdSense): third-party vendors, including Google, use cookies to serve ads based on your prior visits to this website or other websites. You can opt out of personalized advertising in Google Ads Settings (https://adssettings.google.com). Learn more at https://policies.google.com/technologies/ads",
         ],
       },
       {

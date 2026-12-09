@@ -13,6 +13,12 @@ import { DEFAULT_LOCALE, getPlainMessages, parseLocale, type Locale } from "./me
 /** 미리보기 그림 (app/opengraph-image.jpg, 1200×630). 앞쪽 사이트 주소는 배포할 때 Next.js가 붙여 줍니다 */
 const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "How's your Christmas" };
 
+/**
+ * Google AdSense 게시자 ID (12.9 가입). 구글이 "이 사이트가 이 AdSense 계정 것"임을 확인하는 표시에 씁니다.
+ * 💡 공개되는 값이라 코드에 그대로 둬도 괜찮습니다. public/ads.txt 에도 같은 번호가 있습니다.
+ */
+export const ADSENSE_CLIENT = "ca-pub-5635937430982980";
+
 /** 주소의 ? 뒤 값에서 언어를 꺼냅니다. 같은 이름이 여러 번 오면(배열) 첫 번째만 봅니다 */
 export function localeFromQuery(value: string | string[] | undefined): Locale | null {
   return parseLocale(Array.isArray(value) ? value[0] : value);
@@ -36,6 +42,9 @@ export function shareMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
     },
     // 큰 그림으로 보여 달라는 표시 (X·일부 메신저가 참고합니다)
     twitter: { card: "summary_large_image", title: t.appName, description: t.tagline, images: [SHARE_IMAGE] },
+    // <meta name="google-adsense-account"> : AdSense 사이트 확인용 표시 (광고 코드가 아니라서 화면·성능에 영향 없음)
+    // ⚠️ 여기에 두는 이유: page.tsx가 이 함수로 metadata를 새로 만들어도 이 표시가 빠지지 않게 하려고
+    other: { "google-adsense-account": ADSENSE_CLIENT },
   };
 }
 
