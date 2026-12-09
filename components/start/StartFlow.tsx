@@ -18,13 +18,14 @@
 //   ② 옷 입히기 → ③ 로그인 → 로그인이 끝나면 /invite/코드/join?p=옷 이 열려 바로 입주 + 옷 저장 (닉네임은 로그인 이름)
 //   위에는 「○○に招待されました」를 계속 보여 줍니다. 단계 기록은 초대 흐름 기록(guest_*)으로 남깁니다
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { LoginButtons } from "@/components/auth/LoginButtons";
+import { LoginSheet } from "@/components/auth/LoginSheet";
 import { VillageKindCards } from "@/components/villages/VillageKindCards";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
@@ -85,6 +86,10 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
   const [direction, setDirection] = useState<keyof typeof STEP_IN | null>(null);
   // 방금 고른 종류: 다음 단계로 넘어가기 전 잠깐 그 카드를 빛나게 합니다
   const [picked, setPicked] = useState<VillageKind | null>(null);
+  // (12.9) 초대 모드: 이미 이 마을에 사는 사람이 옷 입히기를 건너뛰고 로그인하는 창
+  const [showResidentLogin, setShowResidentLogin] = useState(false);
+  // 💡 useCallback: 로그인 창이 "닫기 함수가 바뀌었다"며 뒤로 가기 기록을 다시 만들지 않게 같은 함수를 유지합니다
+  const closeResidentLogin = useCallback(() => setShowResidentLogin(false), []);
 
   // 초대 모드: 초대 입구를 봤다는 기록 (예전 흰 초대 카드와 같은 기록, 마이그레이션 31)
   // 💡 모듈 밖이 아닌 ref로: 개발 모드에서 효과가 두 번 실행돼도 한 번만 남깁니다
@@ -260,6 +265,29 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
           <h1 className="text-[17px] font-bold tracking-tight">{t.customize}</h1>
           <CharacterEditor initial={parts} onConfirm={finishDress} />
         </div>
+      )}
+
+      {/* (12.9) 초대 모드: 이미 이 마을 주민인데 로그인이 풀린 브라우저(인스타 앱 안·오래 안 들어온 아이폰 등)로 링크를 다시 연 사람.
+          옷 입히기를 건너뛰고 바로 로그인 → 초대 화면이 "이미 주민"을 알아보고 그 마을로 보냅니다 (lib/auth/next.ts resolveAfterLogin)
+          💡 처음 온 사람이 잘못 눌러도 예전 방식(닉네임 정하고 입주 → 꾸미기 창)으로 들어갈 수 있습니다 */}
+      {invite && step === "dress" && (
+        <p className="relative -mt-2 flex items-center justify-center gap-1 text-[12px] text-white/60">
+          {t.inviteResidentLogin}
+          <button
+            type="button"
+            onClick={() => setShowResidentLogin(true)}
+            className="min-h-11 px-1 font-semibold text-white/90 underline underline-offset-4 transition hover:text-white"
+          >
+            {t.loginLink}
+          </button>
+        </p>
+      )}
+      {invite && (
+        <LoginSheet
+          open={showResidentLogin}
+          onClose={closeResidentLogin}
+          query={`?${new URLSearchParams({ invite: invite.code }).toString()}`}
+        />
       )}
 
       {step === "login" && (
