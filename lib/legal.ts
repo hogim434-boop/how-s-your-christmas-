@@ -7,6 +7,17 @@
 export const TERMS_PATH = "/terms";
 export const PRIVACY_PATH = "/privacy";
 export const CONTACT_PATH = "/contact";
+/** 특정상거래법 표기(일본에서 인터넷으로 물건을 팔 때 꼭 있어야 하는 판매자 정보 페이지, 12.9) */
+export const TOKUSHOHO_PATH = "/tokushoho";
+
+/**
+ * 판매자 정보 (특정상거래법 표기, 12.9)
+ * ⚠️ name은 Stripe에 등록한 "법적 이름"과 같아야 합니다 (12.9 김호로 확인)
+ * 💡 주소·전화번호는 "요청하면 바로 알려 드림"으로 적어 생략합니다 (특정상거래법 제11조 단서). 요청이 오면 메일로 바로 알려 줘야 합니다.
+ */
+export const SELLER = {
+  name: { ja: "KIM HO（キム・ホ）", ko: "김호", en: "KIM HO" },
+} as const;
 
 /** 약관·개인정보처리방침을 마지막으로 고친 날 (글을 고치면 함께 바꿉니다) */
 export const POLICY_UPDATED = "2026-12-09";

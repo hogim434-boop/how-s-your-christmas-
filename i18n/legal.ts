@@ -561,6 +561,7 @@ const LEGAL_UI = {
     terms: "利用規約",
     privacy: "プライバシーポリシー",
     contact: "お問い合わせ",
+    tokushoho: "特定商取引法に基づく表記",
     /** 메뉴 한 줄 이름 */
     menuTerms: "利用規約・プライバシー",
     back: "戻る",
@@ -609,6 +610,7 @@ const LEGAL_UI = {
     terms: "이용약관",
     privacy: "개인정보처리방침",
     contact: "문의하기",
+    tokushoho: "특정상거래법에 따른 표기",
     menuTerms: "이용약관·개인정보처리방침",
     back: "뒤로",
     updated: "마지막 수정일: {date}",
@@ -656,6 +658,7 @@ const LEGAL_UI = {
     terms: "Terms of Service",
     privacy: "Privacy Policy",
     contact: "Contact us",
+    tokushoho: "Legal Notice",
     menuTerms: "Terms & Privacy",
     back: "Back",
     updated: "Last updated: {date}",

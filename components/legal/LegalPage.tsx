@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, ChevronLeft } from "lucide-react";
 import { LocaleContext } from "@/i18n/LocaleContext";
 import { legalDate, legalDocs, legalUi, type LegalDoc } from "@/i18n/legal";
-import { CONTACT_PATH, CREDITS, OPERATOR, POLICY_UPDATED, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
+import { CONTACT_PATH, CREDITS, OPERATOR, POLICY_UPDATED, PRIVACY_PATH, TERMS_PATH, TOKUSHOHO_PATH } from "@/lib/legal";
 
 export type LegalKind = "terms" | "privacy" | "contact";
 
@@ -436,9 +436,13 @@ export function LegalDocPage({ kind }: { kind: "terms" | "privacy" }) {
         </p>
         <OperatorInfo />
         {kind === "terms" && <Credits />}
-        <nav className="mt-12 flex justify-center text-[13px]" style={{ color: DOC.muted }}>
+        <nav className="mt-12 flex flex-wrap justify-center text-[13px]" style={{ color: DOC.muted }}>
           <Link href={CONTACT_PATH} className="flex min-h-11 items-center px-3 underline underline-offset-2">
             {ui.contact}
+          </Link>
+          {/* 특정상거래법 표기 (12.9, 유료 편지지 판매 준비) */}
+          <Link href={TOKUSHOHO_PATH} className="flex min-h-11 items-center px-3 underline underline-offset-2">
+            {ui.tokushoho}
           </Link>
         </nav>
       </main>
