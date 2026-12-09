@@ -274,9 +274,9 @@ function VillageScene({
         {/* 12.25 ~ 12.26: 트리 위 하늘에 "Merry Christmas" 글자 폭죽 (모든 마을) */}
         {christmas && <MerryFireworks />}
         {/* 집집마다 굴뚝 연기 (아침·밤 모두) */}
-        <ChimneySmoke slots={slots.slice(0, residents.length)} levels={drawnLevels} sky={sky} />
+        <ChimneySmoke slots={residentSlots} levels={drawnLevels} sky={sky} />
         {/* 마을 밖 편지로 꾸며진 집들 (안 B): 창문 불빛·리스·랜턴·지붕 전구… */}
-        <GuestHouseDecor slots={slots.slice(0, residents.length)} levels={drawnLevels} heightAt={terrain.heightAt} />
+        <GuestHouseDecor slots={residentSlots} levels={drawnLevels} heightAt={terrain.heightAt} />
         {/* 걸을 수 있는 범위: 울타리 바로 안쪽까지. 캐릭터 높이는 땅 + 대문 앞 마루 (walkHeightAt) */}
         <Player
           parts={playerParts}

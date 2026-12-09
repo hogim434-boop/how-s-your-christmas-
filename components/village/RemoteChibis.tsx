@@ -284,7 +284,13 @@ function RemoteAvatar({ id, parts, store, heightAt, register }: RemoteAvatarProp
   const group = useRef<THREE.Group>(null);
   const { scene } = useGLTF(CHIBI_MODEL_URL);
   // 모두가 똑같은 박자로 숨 쉬지 않게, 서 있는 동작의 시작 시점을 사람마다 다르게 둡니다
-  const chibi = useMemo(() => createChibi(scene, parts, (hashText(id) % 1000) / 100), [scene, parts, id]);
+  // 옷 정보는 "내용"으로 비교합니다: 서버에서 마을을 다시 받으면(router.refresh) 내용이 같아도 새 객체로 오는데,
+  // 객체로 비교하면 접속 중인 주민 모두의 캐릭터를 한꺼번에 다시 만들게 되기 때문입니다 (멈칫함·발열)
+  const partsKey = JSON.stringify(parts);
+  const chibi = useMemo(
+    () => createChibi(scene, JSON.parse(partsKey) as CharacterParts, (hashText(id) % 1000) / 100),
+    [scene, partsKey, id],
+  );
   useEffect(() => () => disposeChibi(chibi), [chibi]);
   // 밤에는 캐릭터가 자기 색을 스스로 조금 밝힙니다 (chibiModel.ts)
   useEffect(() => setChibiNight(chibi, night), [chibi, night]);

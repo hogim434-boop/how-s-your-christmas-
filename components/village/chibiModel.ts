@@ -105,9 +105,19 @@ function buildGeometry(pieces: Piece[], parts: CharacterParts, deepSkin: boolean
     const colors = new Float32Array(count * 3);
     const limbs = new Float32Array(count * 4);
     const pivot = PIVOTS[piece.limb] ?? PIVOTS[0];
+    // 점마다 임시 배열을 만들지 않고 칸에 바로 씁니다 (버려지는 배열이 쌓여 생기는 멈칫함 방지)
+    const { r, g: green, b } = TINT;
+    const [px, py, pz] = pivot;
     for (let i = 0; i < count; i++) {
-      colors.set([TINT.r, TINT.g, TINT.b], i * 3);
-      limbs.set([pivot[0], pivot[1], pivot[2], piece.limb], i * 4);
+      const c = i * 3;
+      colors[c] = r;
+      colors[c + 1] = green;
+      colors[c + 2] = b;
+      const l = i * 4;
+      limbs[l] = px;
+      limbs[l + 1] = py;
+      limbs[l + 2] = pz;
+      limbs[l + 3] = piece.limb;
     }
     // 자리·방향·그림 좌표는 원본 것을 그대로 함께 쓰고(복사하지 않음), 색과 팔다리 표시만 새로 붙입니다
     const g = new THREE.BufferGeometry();
