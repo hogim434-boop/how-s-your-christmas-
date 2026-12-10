@@ -129,6 +129,15 @@ import { ShootDirector, type ShootActions } from "./trailer/ShootDirector";
 import { LetterDrop } from "./trailer/LetterDrop";
 import { PhotoProps } from "./trailer/PhotoProps";
 
+/**
+ * 꾸미기 중(12.10 E2) 위아래 버튼·이름표를 숨기는 방법: 화면에서 지우지 않고 투명하게(opacity 0)만 합니다.
+ * 💡 지웠다가 다시 만들면 줌인·줌아웃이 시작되는 장면에 그 일이 몰려 살짝 걸렸습니다 (12.10 사용자 실기 확인)
+ *    inert를 함께 걸어, 투명한 동안에는 누르기·키보드 이동이 닿지 않게 합니다
+ */
+const DRESS_HIDE = { opacity: 0 } as const;
+/** 숨기고 보일 때 부드럽게 (투명도만 바꿔서 휴대폰 부담이 거의 없음) */
+const DRESS_FADE = "transition-opacity duration-200";
+
 /** 업데이트 소식 (12.5): 최신이 맨 위로 정렬한 목록과 가장 최근 소식 id. 배포마다 고정이라 한 번만 계산합니다 */
 const NEWS_SORTED = sortNews(NEWS);
 const LATEST_NEWS_ID = latestNewsId(NEWS);
@@ -1637,13 +1646,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
       </div>
 
       {/* 이름표 글자 상자들 (3D 위에 겹침). 촬영 모드에서는 클립이 끄라고 하면 숨깁니다 */}
-      {(!clip || clip.nameTags !== false) && !dressing && (
-        <>
+      {(!clip || clip.nameTags !== false) && (
+        // 꾸미기 중에는 지우지 않고 투명하게만 숨깁니다 (DRESS_HIDE 설명 참고)
+        // 💡 visibility로 숨기면 안 됩니다: 이름표가 매 장면 스스로 visibility를 "visible"로 바꿔서 다시 보여 버립니다
+        <div className={"pointer-events-none absolute inset-0 z-10 " + DRESS_FADE} style={dressing ? DRESS_HIDE : undefined} inert={dressing}>
           {/* 내 이름표는 편지 진행률 버튼 (촬영 모드·잠금 후에는 보통 이름표) */}
           <NameTagLayer tags={tagsWithProgress} onlineStore={onlineStore} onSelectMine={locked && !clip ? openStoryShareFromTag : undefined} />
           {/* 함께 걷는 다른 주민의 머리 위 이름표 */}
           <RemoteNameTagLayer store={remoteStore} names={remoteNames} />
-        </>
+        </div>
       )}
 
       {/* 감정표현 효과 (나와 다른 주민의 머리 주변에 터지는 겨울 만화 기호) */}
@@ -1687,8 +1698,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
       )}
 
       {/* HUD: 화면 전체를 덮지만 pointer-events-none이라 빈 곳을 눌러도 3D(걷기)로 전달됩니다 (촬영 모드에서는 숨김) */}
-      {showHud && !dressing && (
-      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between">
+      {/* 꾸미기 중에는 이름표처럼 지우지 않고 투명하게만 숨깁니다 (DRESS_HIDE) */}
+      {showHud && (
+      <div
+        className={"pointer-events-none absolute inset-0 z-20 flex flex-col justify-between " + DRESS_FADE}
+        style={dressing ? DRESS_HIDE : undefined}
+        inert={dressing}
+      >
         <div className="flex flex-col gap-2">
           {/* 촬영 모드의 hideTopBar 클립(사용법 영상 1편)은 위쪽 막대를 빼서, 그 자리에 영상 글자를 얹습니다 */}
           {!clip?.hideTopBar && <TopBar
