@@ -82,6 +82,8 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
   const [step, setStep] = useState<Step>(invite ? "dress" : "kind");
   const [kind, setKind] = useState<VillageKind>("friends");
   const [parts, setParts] = useState<CharacterParts>(DEFAULT_PARTS);
+  // Coming soon 펫에 멈춰 있을 때 장면에만 보여 주는 모습 (저장 안 함, 12.11)
+  const [petPreview, setPetPreview] = useState<CharacterParts | null>(null);
   // 이번 만들기의 번호: 로그인 뒤 같은 주소가 다시 열려도 마을이 두 번 생기지 않게 (CreateVillageForm)
   const [nonce, setNonce] = useState<string | null>(null);
   // 마지막으로 움직인 방향 (단계가 들어오는 방향을 정합니다). 처음 화면은 null → 밀려 들어오지 않고 차례로 떠오르기만
@@ -233,7 +235,12 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
       {/* ②·③ 배경: 10단계 트리 앞에 선 내 캐릭터 (12.10). ③ 로그인에서는 배경이 바뀌지 않고 그 자리에서 손을 흔듭니다
           💡 두 단계에서 같은 자리에 그려서, 단계가 바뀌어도 장면이 새로 만들어지지 않고 그대로 이어집니다 */}
       {(step === "dress" || step === "login") && (
-        <StartDressScene parts={parts} label={t.customize} wave={step === "login"} bubble={t.homeSceneBubble} />
+        <StartDressScene
+          parts={step === "dress" && petPreview ? petPreview : parts}
+          label={t.customize}
+          wave={step === "login"}
+          bubble={t.homeSceneBubble}
+        />
       )}
       {/* ② 옷 입히기 (12.10 E2): 10단계 트리 앞에 선 내 캐릭터 + 위에 얹은 고르기 화면 (위 줄·초대 표시도 고르기 화면이 그립니다) */}
       {step === "dress" && (
@@ -243,6 +250,9 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
             parts={parts}
             onChange={setParts}
             onConfirm={() => finishDress(finalizeParts(parts))}
+            // 펫도 고를 수 있습니다 (12.11, 강아지만. 나머지는 Coming soon)
+            showPet
+            onPreview={setPetPreview}
             topLeft={
               invite ? (
                 // 초대 모드의 첫 단계: 돌아갈 앞 단계가 없습니다

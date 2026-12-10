@@ -309,7 +309,8 @@ function RemoteAvatar({ id, parts, store, heightAt, register }: RemoteAvatarProp
 
   return (
     // 💡 이름을 "player"로 두면 안 됩니다. 카메라·우체통 안내가 그 이름으로 "내 캐릭터"를 찾기 때문입니다
-    <group ref={group} scale={PLAYER_SCALE} userData={NO_SHADOW_CAST}>
+    // 이름 "remote:<id>": 다른 주민 캐릭터를 장면에서 찾을 때 씁니다 (펫이 주인을 찾을 때 Pets.tsx, 촬영 모드의 머리 위치 TrailerCamera trackHeads)
+    <group ref={group} name={`remote:${id}`} scale={PLAYER_SCALE} userData={NO_SHADOW_CAST}>
       <primitive object={chibi.mesh} />
       {/* 밤의 발밑 그림자는 위(RemoteChibis)에서 모두 한 번에 그립니다 */}
     </group>

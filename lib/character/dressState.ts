@@ -3,6 +3,7 @@
 //  - 탭: 머리 + 부위 5가지 (상의·하의·장갑·목도리·신발)
 //  - 머리 탭: 그 캐릭터(여자·남자)에 있는 머리 모양과 머리용 색 10가지
 //  - 부위 탭: 그 부위의 모양과 옷 색 10가지. "없음"을 고른 부위는 색을 고를 수 없습니다
+//  - 펫 탭 (12.11, 마을 꾸미기에서만): 없음 + 펫 5종. 색은 없고, 아직 팔지 않는 펫은 「Coming soon」이라 고를 수 없습니다
 
 import {
   HAIR_COLORS,
@@ -18,12 +19,32 @@ import {
   type PartKey,
 } from "./parts";
 import type { CharacterParts } from "@/types/domain";
+import { PET_KEYS, isPetComingSoon, isPetKey } from "./pets";
 
-/** 꾸미기 탭 종류: 머리 + 부위 5가지 */
-export type DressTab = PartKey | "hair";
+/** 꾸미기 탭 종류: 머리 + 부위 5가지 + 펫 */
+export type DressTab = PartKey | "hair" | "pet";
 
-/** 탭 순서 (화면에 놓이는 순서) */
+/** 탭 순서 (화면에 놓이는 순서). 펫 탭은 마을 꾸미기에서만 맨 앞에 붙입니다 (dressTabs) */
 export const DRESS_TABS: readonly DressTab[] = ["hair", ...PART_KEYS];
+
+/**
+ * 펫 탭까지 붙인 탭 순서.
+ * 12.11 사용자 피드백: 맨 뒤에 두니 칩 줄 밖으로 밀려나 펫이 있는지 알 수 없었음 → 맨 앞에 둡니다
+ */
+const DRESS_TABS_WITH_PET: readonly DressTab[] = ["pet", ...DRESS_TABS];
+
+/** 화면에 놓을 탭 순서. withPet이면 맨 앞에 펫 탭이 붙습니다 */
+export function dressTabs(withPet: boolean): readonly DressTab[] {
+  return withPet ? DRESS_TABS_WITH_PET : DRESS_TABS;
+}
+
+/** 펫 탭에서 고를 수 있는 것: 없음 + 펫 5종 */
+const PET_SHAPES: readonly string[] = [NONE, ...PET_KEYS];
+
+/** 이 칸을 지금 고를 수 없는지 (펫 탭의 Coming soon 펫) */
+export function isLockedShape(tab: DressTab, shape: string): boolean {
+  return tab === "pet" && isPetKey(shape) && isPetComingSoon(shape);
+}
 
 /** 한 탭에서 보여 줄 것: 고를 수 있는 모양·색 목록과 지금 고른 것 */
 export interface TabView {
@@ -37,6 +58,9 @@ export interface TabView {
 
 /** 이 꾸미기 값에서 한 탭의 목록과 지금 고른 것 */
 export function tabView(parts: CharacterParts, tab: DressTab): TabView {
+  if (tab === "pet") {
+    return { shapes: PET_SHAPES, shape: isPetKey(parts.pet) ? parts.pet : NONE, colors: [], color: "", noColor: true };
+  }
   if (tab === "hair") {
     return {
       shapes: HAIR_SHAPES[parts.base as BaseKey] ?? HAIR_SHAPES.girl,
@@ -50,13 +74,22 @@ export function tabView(parts: CharacterParts, tab: DressTab): TabView {
   return { shapes: PART_SHAPES[tab], shape, colors: PART_COLORS, color: parts[colorField(tab)], noColor: shape === NONE };
 }
 
-/** 모양을 고릅니다 (머리 탭이면 머리 모양) */
+/** 모양을 고릅니다 (머리 탭이면 머리 모양, 펫 탭이면 펫. 아직 고를 수 없는 펫이면 그대로 둡니다) */
 export function pickShape(parts: CharacterParts, tab: DressTab, shape: string): CharacterParts {
+  if (tab === "pet") {
+    if (isLockedShape(tab, shape)) return parts;
+    if (isPetKey(shape)) return { ...parts, pet: shape };
+    // 없음: 펫 칸을 지웁니다
+    const rest = { ...parts };
+    delete rest.pet;
+    return rest;
+  }
   return tab === "hair" ? { ...parts, hair: shape } : { ...parts, [tab]: shape };
 }
 
-/** 색을 고릅니다 (머리 탭이면 머리 색) */
+/** 색을 고릅니다 (머리 탭이면 머리 색. 펫 탭은 색이 없어 그대로 둡니다) */
 export function pickColor(parts: CharacterParts, tab: DressTab, color: string): CharacterParts {
+  if (tab === "pet") return parts;
   return tab === "hair" ? { ...parts, hairColor: color } : { ...parts, [colorField(tab)]: color };
 }
 

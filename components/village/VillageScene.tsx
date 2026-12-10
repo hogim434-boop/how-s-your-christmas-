@@ -14,6 +14,9 @@ import { Forest } from "./Forest";
 import { Fence } from "./Fence";
 import { Player } from "./Player";
 import { RemotePlayers } from "./RemotePlayers";
+import { Pets, type PetOwner } from "./Pets";
+import { isPetKey } from "@/lib/character/pets";
+import { PLAYER_OBJECT_NAME } from "./FollowCamera";
 import { TapMarker } from "./TapMarker";
 import { Decorations } from "./Decorations";
 import { CAMERA_FOV, FollowCamera } from "./FollowCamera";
@@ -172,6 +175,15 @@ function VillageScene({
     },
     [terrain, residentSlots, houseLevels, deckBases],
   );
+  // 펫을 데리고 있는 캐릭터들 (꾸미기 값의 pet 칸, 12.10). 다른 주민은 지금 접속해 있는 사람만 Pets가 골라 그립니다
+  const petOwners = useMemo(() => {
+    const list: PetOwner[] = [];
+    if (isPetKey(playerParts.pet)) list.push({ id: null, objectName: PLAYER_OBJECT_NAME, kind: playerParts.pet });
+    for (const [id, parts] of Object.entries(remoteParts)) {
+      if (isPetKey(parts.pet)) list.push({ id, objectName: `remote:${id}`, kind: parts.pet });
+    }
+    return list;
+  }, [playerParts, remoteParts]);
   return (
     <Canvas
       // frameloop: "always"는 매 장면 계속 그리기, "demand"는 꼭 필요할 때(화면 크기가 바뀔 때 등)만 그리기
@@ -302,6 +314,8 @@ function VillageScene({
           boundsRadius={villageRadius + FENCE_MARGIN - FENCE_INNER_GAP}
           heightAt={walkHeightAt}
         />
+        {/* 캐릭터 뒤를 따라다니는 펫 (12.10). 펫을 데리고 있는 사람이 없으면 그리지 않아 모델 파일도 받지 않습니다 */}
+        {petOwners.length > 0 && <Pets owners={petOwners} remoteStore={remoteStore} heightAt={walkHeightAt} dressView={dressView} />}
         {!trailer && <TapMarker store={walkStore} heightAt={walkHeightAt} />}
         {trailer?.extra}
       </Suspense>

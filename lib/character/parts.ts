@@ -7,6 +7,7 @@
 
 import type { CharacterParts } from "@/types/domain";
 import { readStorageJson, writeStorage } from "@/lib/storage";
+import { isPetKey } from "./pets";
 
 export type PartKey = "top" | "bottom" | "gloves" | "scarf" | "shoes";
 export type BaseKey = "girl" | "boy";
@@ -163,6 +164,8 @@ export function parseCharacterParts(value: unknown): CharacterParts {
     parts[part] = shape;
     parts[colorField(part)] = color;
   }
+  // 펫은 고른 사람만 있습니다. 목록에 없는 값이면 옷은 그대로 두고 펫만 뺍니다
+  if (isPetKey(record.pet)) parts.pet = record.pet;
   return parts as CharacterParts;
 }
 

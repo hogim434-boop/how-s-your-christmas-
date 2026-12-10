@@ -1,9 +1,10 @@
 // 결제를 마치고 마을로 돌아온 화면이 "방금 결제했어요"라고 확인을 부탁하는 통로입니다. (12.9)
 // Stripe에 그 결제 번호를 직접 물어보고, 정말 이 사람이 낸 결제가 맞을 때만 구매를 기록합니다.
 // (Stripe가 보내는 결제 완료 알림(webhook)보다 먼저 도착해도 바로 쓸 수 있게 하는 빠른 길입니다)
+// 💡 결제 번호에 적힌 물건(편지지 세트·펫 세트)을 그대로 기록하므로, 펫 세트 확인도 이 통로를 함께 씁니다 (12.10)
 
 import { NextResponse } from "next/server";
-import { getStripe, recordPaperPack } from "@/lib/payments/stripe";
+import { getStripe, recordPurchase } from "@/lib/payments/stripe";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     const session = await getStripe().checkout.sessions.retrieve(sessionId);
     // 다른 사람의 결제 번호를 가져와 쓰는 것을 막습니다
     if (session.client_reference_id !== userId) return NextResponse.json({ owned: false }, { status: 403 });
-    const recorded = await recordPaperPack(session);
+    const recorded = await recordPurchase(session);
     return NextResponse.json({ owned: recorded === userId });
   } catch (error) {
     console.error("[papers/confirm]", error instanceof Error ? error.message : error);

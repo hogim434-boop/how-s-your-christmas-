@@ -46,6 +46,8 @@ export type CharacterParts = {
   scarfColor: string;
   shoes: string;
   shoesColor: string;
+  /** 따라다니는 펫 (lib/character/pets.ts의 PET_KEYS 중 하나). 없으면 펫 없음 (12.10) */
+  pet?: string;
 };
 
 /** 사용자 */

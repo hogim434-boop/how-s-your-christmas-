@@ -226,6 +226,21 @@
   }
 }
 /* 로고 위 작은 별(✦)이 같은 순간 반짝 커졌다가 돌아옵니다 */
+/* 꾸미기 화면의 펫 칩 (DressCarousel.tsx, 12.11): 빛줄기가 왼쪽 밖 → 오른쪽 밖으로 한 번 훑고, 나머지 시간은 쉽니다 */
+@keyframes chip-shine {
+  0% {
+    opacity: 1;
+    transform: translateX(0) skewX(-12deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translateX(400%) skewX(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(400%) skewX(-12deg);
+  }
+}
 @keyframes logo-star-twinkle {
   0%,
   100% {

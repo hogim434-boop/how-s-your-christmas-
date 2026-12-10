@@ -107,6 +107,7 @@ import type { PaperKey } from "@/lib/letters/papers";
 import { confirmPaperPurchase, hasPaperPack, startPaperCheckout } from "@/lib/letters/purchases";
 import { DEFAULT_PAPER } from "@/lib/letters/papers";
 import { DEFAULT_PARTS, loadCharacterParts, partsFromSeed, saveCharacterParts } from "@/lib/character/parts";
+import { PET_KEYS, isPetKey } from "@/lib/character/pets";
 import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
 import { countText, getMessages, type Locale } from "@/i18n/messages";
@@ -175,7 +176,8 @@ type OverlayState =
   // 받은 편지 읽기. firstOpen = 처음 여는 편지인지(봉투 개봉 연출을 보여 줄지). 창을 여는 순간 한 번만 정합니다
   | { kind: "read"; letterId: string; firstOpen: boolean }
   // 꾸미기 (12.10 E2): draft = 고르는 중인 모습 (마을 속 내 캐릭터가 바로 이 옷을 입습니다). 창을 닫으면 함께 사라집니다
-  | { kind: "customize"; draft?: CharacterParts }
+  // preview = Coming soon 펫에 멈춰 있을 때 장면에만 보여 주는 모습 (저장·전송 안 함, 12.11)
+  | { kind: "customize"; draft?: CharacterParts; preview?: CharacterParts }
   | { kind: "nickname" }
   // 마을 이름 바꾸기 (Task 032): 주민이면 누구나
   | { kind: "villageName" }
@@ -527,13 +529,15 @@ export default function VillageView({ id, options, village: realVillage, level, 
     for (let i = 0; i < ghostCount; i++) {
       // 촬영 클립이 바꿀 칸(머리 색·하의 등)을 정했으면 그 칸만 덮어씁니다 (F3ja)
       const parts = { ...partsFromSeed(ghostId(i)), ...clip?.ghostPartsPatch?.[i] };
+      // 개발용 ?pets=1: 가짜 주민에게 펫을 종류별로 돌아가며 붙입니다 (12.10)
+      if (options.pets) parts.pet = PET_KEYS[i % PET_KEYS.length];
       map[ghostId(i)] = hairColor ? { ...parts, hairColor } : parts;
     }
     for (const r of village.residents) if (!r.isMe && r.characterParts) map[r.id] = r.characterParts;
     const buddy = clip && typeof window !== "undefined" ? window.__photoBuddy : undefined;
     if (buddy) map[PHOTO_BUDDY_ID] = buddy.parts;
     return map;
-  }, [village.residents, ghostCount, clip]);
+  }, [village.residents, ghostCount, clip, options.pets]);
 
   // 3D 모델 파일을 받는 중인지 (drei가 다운로드 진행 상황을 알려 줍니다)
   const { active } = useProgress();
@@ -1263,10 +1267,24 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const [characterParts, setCharacterParts] = useState<CharacterParts>(() =>
     clip ? clip.parts : village.isDemo ? loadCharacterParts(id) : (me?.characterParts ?? DEFAULT_PARTS),
   );
+  // 개발용 ?pet=dog: 3D 화면의 내 캐릭터에게만 펫을 붙입니다 (저장하는 꾸미기 값은 그대로, 12.10)
   // 꾸미기 중이면 고르는 중인 모습을 입힙니다 (확인을 누르기 전까지 저장도, 다른 주민에게 보내지도 않음)
   const dressing = overlay?.kind === "customize";
   const shownParts = overlay?.kind === "customize" ? (overlay.draft ?? characterParts) : characterParts;
-  const changeDressDraft = useCallback((draft: CharacterParts) => setOverlay({ kind: "customize", draft }), []);
+  const previewParts = overlay?.kind === "customize" ? overlay.preview : undefined;
+  const scenePlayerParts = useMemo(() => {
+    const parts = previewParts ?? shownParts;
+    return isPetKey(options.pet) ? { ...parts, pet: options.pet } : parts;
+  }, [previewParts, shownParts, options.pet]);
+  const changeDressDraft = useCallback(
+    (draft: CharacterParts) => setOverlay((prev) => (prev?.kind === "customize" ? { ...prev, draft } : prev)),
+    [],
+  );
+  const changeDressPreview = useCallback(
+    (preview: CharacterParts | null) =>
+      setOverlay((prev) => (prev?.kind === "customize" ? { ...prev, preview: preview ?? undefined } : prev)),
+    [],
+  );
   const handlePartsConfirm = async (parts: CharacterParts) => {
     // 화면은 먼저 바꾸고(기다리지 않게), 저장 결과는 뒤에 알려 줍니다
     setCharacterParts(parts);
@@ -1631,7 +1649,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
           remoteStore={remoteStore}
           emoteStore={emoteStore}
           characterScreen={characterScreen}
-          playerParts={shownParts}
+          playerParts={scenePlayerParts}
           remoteParts={remoteParts}
           playerStart={playerStart}
           // 편지 쓰기 큰 창(화면의 93%)이 열려 있는 동안에는 뒤의 3D를 멈춥니다
@@ -1989,6 +2007,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onChange={changeDressDraft}
           onConfirm={() => void handlePartsConfirm(finalizeParts(shownParts))}
           onClose={closeOverlay}
+          // 마을 꾸미기에는 맨 앞에 펫 탭이 있습니다 (12.11, 강아지만 고를 수 있고 나머지는 Coming soon)
+          showPet
+          onPreview={changeDressPreview}
           topRight={
             <button
               type="button"

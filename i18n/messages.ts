@@ -251,6 +251,10 @@ export type Messages = {
   partGloves: string;
   partShoes: string;
   partNone: string;
+  /** 꾸미기: 펫 탭 (12.11), 펫 이름 (lib/character/pets.ts의 PET_KEYS), 아직 고를 수 없는 펫 표시 */
+  partPet: string;
+  petNames: Record<string, string>;
+  petComingSoon: string;
   customizeConfirm: string;
   customizeSaved: string;
   /** 꾸미기: 캐릭터 고르기 (여자·남자) */
@@ -751,6 +755,9 @@ const messages = {
     partGloves: "手袋",
     partShoes: "靴",
     partNone: "なし",
+    partPet: "ペット",
+    petNames: { dog: "子犬", cat: "子猫", rabbit: "うさぎ", penguin: "ペンギン", reindeer: "子トナカイ" },
+    petComingSoon: "Coming soon",
     customizeConfirm: "決定",
     customizeSaved: "着替えました",
     characterBase: "キャラクター",
@@ -1224,6 +1231,9 @@ const messages = {
     partGloves: "장갑",
     partShoes: "신발",
     partNone: "없음",
+    partPet: "펫",
+    petNames: { dog: "강아지", cat: "고양이", rabbit: "토끼", penguin: "펭귄", reindeer: "아기 순록" },
+    petComingSoon: "Coming soon",
     customizeConfirm: "확인",
     customizeSaved: "옷을 갈아입었어요",
     characterBase: "캐릭터",

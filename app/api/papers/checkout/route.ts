@@ -2,7 +2,7 @@
 // 화면은 받은 주소로 이동하고, 결제가 끝나면 Stripe가 마을(returnPath)로 돌려보냅니다.
 
 import { NextResponse, type NextRequest } from "next/server";
-import { getStripe, PAPER_PACK, paperPackPrice } from "@/lib/payments/stripe";
+import { createCheckout, PAPER_PACK } from "@/lib/payments/stripe";
 import { createClient } from "@/lib/supabase/server";
 
 /** 결제 뒤 돌아올 수 있는 주소: 우리 마을 화면만 (다른 사이트로 보내는 데 악용되지 않도록) */
@@ -28,19 +28,15 @@ export async function POST(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const back = `${origin}${returnPath}?${write ? `write=${write}&` : ""}`;
   try {
-    const session = await getStripe().checkout.sessions.create({
-      mode: "payment",
-      line_items: [{ price: paperPackPrice(), quantity: 1 }],
-      // Managed Payments: Stripe가 판매 대행을 맡아 나라별 세금(한국 부가세 등)을 처리합니다
-      managed_payments: { enabled: true },
-      client_reference_id: userId,
-      metadata: { product: PAPER_PACK },
+    const url = await createCheckout({
+      product: PAPER_PACK,
+      userId,
       locale,
-      // {CHECKOUT_SESSION_ID}: Stripe가 실제 결제 번호로 바꿔 넣어 줍니다
-      success_url: `${back}paper_paid={CHECKOUT_SESSION_ID}`,
-      cancel_url: write ? `${origin}${returnPath}?write=${write}` : `${origin}${returnPath}`,
+      back,
+      paidParam: "paper_paid",
+      cancelUrl: write ? `${origin}${returnPath}?write=${write}` : `${origin}${returnPath}`,
     });
-    return NextResponse.json({ url: session.url });
+    return NextResponse.json({ url });
   } catch (error) {
     console.error("[papers/checkout]", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "failed" }, { status: 500 });

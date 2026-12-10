@@ -1,4 +1,4 @@
-// 🔒 Stripe(결제 회사)와 이야기하는 서버 전용 도구입니다. (12.9 유료 편지지 세트)
+// 🔒 Stripe(결제 회사)와 이야기하는 서버 전용 도구입니다. (12.9 유료 편지지 세트, 12.10 펫 세트 추가)
 //
 // 흐름
 //  ① 화면에서 「解放する」를 누르면 /api/papers/checkout 이 Stripe 결제 화면 주소를 만들어 돌려줍니다
@@ -15,6 +15,24 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /** 파는 물건 이름 (데이터베이스 purchases.product 와 같은 값) */
 export const PAPER_PACK = "paper_pack";
+export const PET_PACK = "pet_pack";
+export type Product = typeof PAPER_PACK | typeof PET_PACK;
+
+/** 물건마다 Stripe 가격 번호(price_...)를 담아 둔 환경 변수 이름 */
+const PRICE_ENV: Record<Product, string> = {
+  [PAPER_PACK]: "STRIPE_PRICE_PAPER_PACK",
+  [PET_PACK]: "STRIPE_PRICE_PET_PACK",
+};
+
+/** 우리가 파는 물건 이름인지 */
+export function isProduct(value: unknown): value is Product {
+  return value === PAPER_PACK || value === PET_PACK;
+}
+
+/** 그 물건을 팔 준비가 됐는지 (비밀 키와 가격 번호가 둘 다 있을 때만 판매 화면을 보여 줍니다) */
+export function canSell(product: Product): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY && process.env[PRICE_ENV[product]]);
+}
 
 export function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -22,28 +40,29 @@ export function getStripe() {
   return new Stripe(key);
 }
 
-/** 편지지 세트의 가격 번호 (Stripe 대시보드의 price_...) */
-export function paperPackPrice() {
-  const price = process.env.STRIPE_PRICE_PAPER_PACK;
-  if (!price) throw new Error("STRIPE_PRICE_PAPER_PACK(편지지 세트 가격 번호)이 없습니다");
+/** 물건의 가격 번호 (Stripe 대시보드의 price_...) */
+export function productPrice(product: Product) {
+  const price = process.env[PRICE_ENV[product]];
+  if (!price) throw new Error(`${PRICE_ENV[product]}(가격 번호)이 없습니다`);
   return price;
 }
 
 /**
- * 결제가 끝난 Stripe 결제 기록을 보고 "편지지 세트를 샀음"을 데이터베이스에 적습니다.
- * - 돈이 실제로 들어온 결제(paid)이고, 우리 물건(paper_pack)일 때만 적습니다
+ * 결제가 끝난 Stripe 결제 기록을 보고 "그 물건을 샀음"을 데이터베이스에 적습니다.
+ * - 돈이 실제로 들어온 결제(paid)이고, 우리 물건(편지지 세트·펫 세트)일 때만 적습니다
  * - 같은 결제 번호는 한 번만 적힙니다 (stripe_session_id가 겹치면 조용히 건너뜀)
  * @returns 적었거나 이미 적혀 있으면 산 사람의 번호, 아니면 null
  */
-export async function recordPaperPack(session: Stripe.Checkout.Session): Promise<string | null> {
+export async function recordPurchase(session: Stripe.Checkout.Session): Promise<string | null> {
   const userId = session.client_reference_id;
-  if (!userId || session.payment_status !== "paid" || session.metadata?.product !== PAPER_PACK) return null;
+  const product = session.metadata?.product;
+  if (!userId || session.payment_status !== "paid" || !isProduct(product)) return null;
   const { error } = await createAdminClient()
     .from("purchases")
     .upsert(
       {
         user_id: userId,
-        product: PAPER_PACK,
+        product,
         stripe_session_id: session.id,
         amount: session.amount_total,
         currency: session.currency,
@@ -55,4 +74,32 @@ export async function recordPaperPack(session: Stripe.Checkout.Session): Promise
     throw new Error("purchase_record_failed");
   }
   return userId;
+}
+
+/**
+ * 결제 화면(Stripe Checkout) 주소를 만듭니다. 편지지 세트·펫 세트가 함께 씁니다.
+ * @param back 결제 뒤 돌아올 주소 (끝에 "?…&" 형태로 붙여 결제 번호 표시를 더합니다)
+ * @param paidParam 돌아온 주소에 결제 번호를 담을 이름 (예: paper_paid, pet_paid)
+ */
+export async function createCheckout(input: {
+  product: Product;
+  userId: string;
+  locale: "ja" | "ko" | "en";
+  back: string;
+  paidParam: string;
+  cancelUrl: string;
+}): Promise<string | null> {
+  const session = await getStripe().checkout.sessions.create({
+    mode: "payment",
+    line_items: [{ price: productPrice(input.product), quantity: 1 }],
+    // Managed Payments: Stripe가 판매 대행을 맡아 나라별 세금(한국 부가세 등)을 처리합니다
+    managed_payments: { enabled: true },
+    client_reference_id: input.userId,
+    metadata: { product: input.product },
+    locale: input.locale,
+    // {CHECKOUT_SESSION_ID}: Stripe가 실제 결제 번호로 바꿔 넣어 줍니다
+    success_url: `${input.back}${input.paidParam}={CHECKOUT_SESSION_ID}`,
+    cancel_url: input.cancelUrl,
+  });
+  return session.url;
 }

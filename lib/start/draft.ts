@@ -50,9 +50,10 @@ const PART_ORDER: readonly (keyof CharacterParts)[] = [
 /** 옷 값·표에 쓸 수 있는 글자: 영문·숫자·_·- 만 (주소에 그대로 넣어도 안전한 글자) */
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** 옷 값 → 주소에 넣을 한 줄 (예: girl.wavy.brown.cardigan.pink...) */
+/** 옷 값 → 주소에 넣을 한 줄 (예: girl.wavy.brown.cardigan.pink...). 펫을 골랐으면 맨 끝에 펫이 하나 더 붙습니다 (12.11) */
 export function partsParam(parts: CharacterParts): string {
-  return PART_ORDER.map((key) => parts[key]).join(".");
+  const line = PART_ORDER.map((key) => parts[key]).join(".");
+  return parts.pet ? `${line}.${parts.pet}` : line;
 }
 
 /**
@@ -62,8 +63,14 @@ export function partsParam(parts: CharacterParts): string {
 export function parsePartsParam(p: string | null | undefined): CharacterParts | null {
   if (!p) return null;
   const values = p.split(".");
-  if (values.length !== PART_ORDER.length || !values.every((value) => SAFE.test(value))) return null;
-  return parseCharacterParts(Object.fromEntries(PART_ORDER.map((key, i) => [key, values[i]])));
+  // 옷 13칸 (예전 주소) 또는 옷 13칸 + 펫 1칸 (12.11)
+  if ((values.length !== PART_ORDER.length && values.length !== PART_ORDER.length + 1) || !values.every((value) => SAFE.test(value))) {
+    return null;
+  }
+  const record: Record<string, string> = Object.fromEntries(PART_ORDER.map((key, i) => [key, values[i]]));
+  if (values.length > PART_ORDER.length) record.pet = values[PART_ORDER.length];
+  // 없는 펫이면 parseCharacterParts가 펫 칸만 뺍니다
+  return parseCharacterParts(record);
 }
 
 /**

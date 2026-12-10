@@ -159,10 +159,10 @@ transformed = chibiTurn * ( transformed - aLimb.xyz ) + aLimb.xyz;
 // 밤에 캐릭터가 "자기 색을 스스로 밝히는" 조각 (11.29 피드백: 저녁에 캐릭터가 잘 안 보임)
 // 💡 밤에는 푸르고 약한 달빛만 비춰서 옷 색이 어둡게 가라앉습니다.
 //    진짜 조명을 더하는 대신, 캐릭터의 원래 색(옷 색·얼굴 그림)을 uGlow 만큼 그대로 더해 줍니다. (트리가 쓰는 방식과 같음)
-const GLOW_PARS = /* glsl */ `
+export const GLOW_PARS = /* glsl */ `
 uniform float uGlow;
 `;
-const GLOW_EMISSIVE = /* glsl */ `
+export const GLOW_EMISSIVE = /* glsl */ `
 // 밤공기에 어울리게 살짝 푸른 기를 섞어 밝힙니다 (원래 색 그대로 밝히면 캐릭터만 붕 떠 보임)
 totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.84, 0.9, 1.0 ) * uGlow;
 `;

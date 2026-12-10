@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DRESS_TABS, finalizeParts, pickBase, pickColor, pickShape, tabView } from "./dressState";
+import { DRESS_TABS, dressTabs, finalizeParts, isLockedShape, pickBase, pickColor, pickShape, tabView } from "./dressState";
+import { PET_KEYS } from "./pets";
 import { BASE_DEFAULTS, HAIR_COLORS, HAIR_SHAPES, NONE, PART_COLORS, PART_SHAPES } from "./parts";
 
 const girl = BASE_DEFAULTS.girl;
@@ -43,5 +44,32 @@ describe("꾸미기 탭 규칙", () => {
     expect(boy.hair).toBe("wavy_bob");
     expect(finalizeParts(boy).hair).toBe(HAIR_SHAPES.boy[0]);
     expect(pickBase(boy, "girl").hair).toBe("wavy_bob");
+  });
+
+  it("펫 탭은 마을 꾸미기에서만 맨 앞에 붙는다", () => {
+    expect(dressTabs(false)).toEqual(DRESS_TABS);
+    expect(dressTabs(true)).toEqual(["pet", ...DRESS_TABS]);
+  });
+
+  it("펫 탭은 없음 + 펫 5종이고 색은 고를 수 없다", () => {
+    const view = tabView(girl, "pet");
+    expect(view.shapes).toEqual([NONE, ...PET_KEYS]);
+    expect(view.shape).toBe(NONE);
+    expect(view.noColor).toBe(true);
+    expect(tabView({ ...girl, pet: "dog" }, "pet").shape).toBe("dog");
+  });
+
+  it("강아지는 고를 수 있고, 없음을 고르면 펫이 빠진다", () => {
+    const withDog = pickShape(girl, "pet", "dog");
+    expect(withDog.pet).toBe("dog");
+    expect("pet" in pickShape(withDog, "pet", NONE)).toBe(false);
+  });
+
+  it("Coming soon 펫(고양이 등)은 골라도 바뀌지 않는다", () => {
+    expect(isLockedShape("pet", "dog")).toBe(false);
+    expect(isLockedShape("pet", "cat")).toBe(true);
+    expect(isLockedShape("top", "cat")).toBe(false);
+    const withDog = pickShape(girl, "pet", "dog");
+    expect(pickShape(withDog, "pet", "cat")).toBe(withDog);
   });
 });

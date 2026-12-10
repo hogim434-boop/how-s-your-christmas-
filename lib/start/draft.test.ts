@@ -75,6 +75,11 @@ describe("draftFromNext (로그인 처리에서 서버가 마을을 만들지 �
 describe("초대받은 사람의 옷 주소 (12.8)", () => {
   it("옷 한 줄로 바꿨다가 다시 읽으면 같은 옷", () => {
     expect(parsePartsParam(partsParam(DEFAULT_PARTS))).toEqual(DEFAULT_PARTS);
+    // 펫을 고르면 맨 끝에 붙고, 다시 읽어도 그대로 (12.11). 예전 주소(13칸)는 펫 없이 읽힘
+    const withDog = { ...DEFAULT_PARTS, pet: "dog" };
+    expect(partsParam(withDog)).toBe(`${partsParam(DEFAULT_PARTS)}.dog`);
+    expect(parsePartsParam(partsParam(withDog))).toEqual(withDog);
+    expect(parsePartsParam(`${partsParam(DEFAULT_PARTS)}.unicorn`)).toEqual(DEFAULT_PARTS);
   });
   it("모양이 틀린 옷 줄은 null", () => {
     expect(parsePartsParam(null)).toBeNull();

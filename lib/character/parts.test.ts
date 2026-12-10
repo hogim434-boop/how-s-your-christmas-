@@ -122,3 +122,17 @@ describe("partsFromSeed (가짜 주민 옷)", () => {
     expect(looks.size).toBeGreaterThan(8);
   });
 });
+
+describe("펫 (12.10)", () => {
+  it("목록에 있는 펫은 그대로 읽습니다", () => {
+    expect(parseCharacterParts({ ...DEFAULT_PARTS, pet: "penguin" }).pet).toBe("penguin");
+  });
+  it("목록에 없는 펫은 옷은 그대로 두고 펫만 뺍니다", () => {
+    const parsed = parseCharacterParts({ ...DEFAULT_PARTS, top: "santa", pet: "dragon" });
+    expect(parsed.pet).toBeUndefined();
+    expect(parsed.top).toBe("santa");
+  });
+  it("펫 칸이 없으면 펫 없음", () => {
+    expect(parseCharacterParts(DEFAULT_PARTS).pet).toBeUndefined();
+  });
+});

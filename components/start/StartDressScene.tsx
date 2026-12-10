@@ -15,14 +15,28 @@
 //      찍는 법: scripts/trailer/shoot-dress-bg.cjs. 진짜 3D 마을을 통째로 띄우면 처음 온 사람의 로딩·발열이 커서 쓰지 않습니다
 //    - 그 위에 캐릭터 한 명만 3D로 그리는데, **사진을 찍은 카메라와 똑같은 자리·각도·화각**으로 그려 발이 사진 속 땅에 딱 맞습니다
 //    - 빛도 마을 밤과 같은 값(푸른 달빛 + 캐릭터 스스로 조금 밝히기)이라 사진 속 마을과 색이 맞습니다
+//    - (12.11) 펫을 고르면 캐릭터 오른쪽 옆에 펫이 서 있습니다 (마을 꾸미기와 같은 자리·방향, petDressSpot.ts).
+//      펫 모델은 펫을 고른 사람만 받습니다 (고르기 전에는 이 장면이 펫 파일을 받지 않음)
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { CHIBI_MODEL_URL, animateChibi, createChibi, disposeChibi, setChibiNight } from "@/components/village/chibiModel";
+import {
+  CHIBI_MODEL_URL,
+  CHIBI_NIGHT_GLOW,
+  CHIBI_SCALE,
+  GLOW_EMISSIVE,
+  GLOW_PARS,
+  animateChibi,
+  createChibi,
+  disposeChibi,
+  setChibiNight,
+} from "@/components/village/chibiModel";
 import { DRESS_CAM, DRESS_FACING, CAMERA_FOV } from "@/components/village/FollowCamera";
 import { softDot } from "@/components/village/particles";
+import { dressPetSpot } from "@/components/village/petDressSpot";
+import { PET_MODEL_URL, PET_SIZE, isPetKey, type PetKey } from "@/lib/character/pets";
 import { SnowPoints } from "@/components/village/VillageSnow";
 import { EMOTES, emotePose } from "@/lib/village/emotes";
 import { PLAYER_START } from "@/lib/village/layout";
@@ -90,6 +104,12 @@ function SceneContents({ parts, wave, onBubble }: { parts: CharacterParts; wave:
       <Suspense fallback={null}>
         <StandingCharacter parts={parts} wave={wave} />
       </Suspense>
+      {/* 펫은 따로 받습니다: 펫 파일을 받는 동안에도 캐릭터는 먼저 보이게 */}
+      {isPetKey(parts.pet) && (
+        <Suspense fallback={null}>
+          <StandingPet kind={parts.pet} />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -129,6 +149,43 @@ function StandingCharacter({ parts, wave }: { parts: CharacterParts; wave: boole
       <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
         <planeGeometry args={[1.3, 1.3]} />
         <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.55} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** 펫이 서는 자리 (마을 꾸미기와 같은 자리) */
+const PET_SPOT = dressPetSpot(STAND.x, STAND.z);
+/** 펫 발밑 둥근 그림자 크기 (마을 Pets.tsx와 같은 값) */
+const PET_SHADOW_SIZE = 0.8 * PET_SIZE;
+
+/**
+ * 캐릭터 옆에 서서 카메라 쪽을 보는 펫 한 마리 (12.11)
+ * 💡 이 장면에는 펫이 한 마리뿐이라 마을처럼 묶어 그리지 않고 보통 물체 하나로 그립니다.
+ *    서 있기만 해서 다리를 움직이는 셰이더도 쓰지 않습니다. 밤 밝기는 캐릭터와 같은 만큼 스스로 밝힙니다
+ */
+function StandingPet({ kind }: { kind: PetKey }) {
+  const { scene } = useGLTF(PET_MODEL_URL);
+  const geometry = (scene.getObjectByName(`pet_${kind}`) as THREE.Mesh | undefined)?.geometry;
+  const material = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uGlow = { value: CHIBI_NIGHT_GLOW };
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\n" + GLOW_PARS)
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + GLOW_EMISSIVE);
+    };
+    m.customProgramCacheKey = () => "start-pet-glow";
+    return m;
+  }, []);
+  useEffect(() => () => material.dispose(), [material]);
+  if (!geometry) return null;
+  return (
+    <group position={[PET_SPOT.x, STAND.y, PET_SPOT.z]}>
+      <mesh geometry={geometry} material={material} rotation={[0, DRESS_FACING, 0]} scale={CHIBI_SCALE * PET_SIZE} />
+      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <planeGeometry args={[PET_SHADOW_SIZE, PET_SHADOW_SIZE]} />
+        <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.5} depthWrite={false} />
       </mesh>
     </group>
   );
