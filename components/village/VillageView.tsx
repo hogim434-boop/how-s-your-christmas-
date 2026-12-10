@@ -1831,7 +1831,14 @@ export default function VillageView({ id, options, village: realVillage, level, 
             onDraftChange={handleDraftChange}
             onSubmit={handleLetterSubmit}
             // 유료 편지지는 진짜 마을 + 서버에 Stripe 설정이 있을 때만 (연습 마을·촬영·설정 전에는 무료 5종만)
-            premium={isRealVillage && paperSales ? { owned: paperOwned, buying: paperBuying, justUnlocked: paperJustUnlocked, onBuy: (c, p) => void handlePaperBuy(c, p) } : undefined}
+            premium={
+              !isRealVillage
+                ? undefined
+                : paperSales
+                  ? { owned: paperOwned, buying: paperBuying, justUnlocked: paperJustUnlocked, onBuy: (c, p) => void handlePaperBuy(c, p) }
+                  : // 결제 키가 아직 없으면(Stripe 승인 전) 유료 편지지는 구경만: 「Coming soon」
+                    { owned: false, buying: false, comingSoon: true, onBuy: () => {} }
+            }
           />
         )}
       </Overlay>

@@ -46,7 +46,8 @@ interface LetterFormProps {
    * - owned: 샀는지 / buying: 결제 화면으로 넘어가는 중 / justUnlocked: 방금 결제하고 돌아옴 (금가루 연출)
    * - onBuy: 쓰던 글·고른 편지지를 넘겨줍니다 (결제 뒤 돌아와서 이어 쓰도록 부모가 임시 저장합니다)
    */
-  premium?: { owned: boolean; buying: boolean; justUnlocked?: boolean; onBuy: (content: string, paper: PaperKey) => void };
+  /** comingSoon: 결제 준비 중(Stripe 승인 전) → 편지지는 구경만, 결제 버튼 대신 「Coming soon」 */
+  premium?: { owned: boolean; buying: boolean; justUnlocked?: boolean; comingSoon?: boolean; onBuy: (content: string, paper: PaperKey) => void };
 }
 
 /** 글 한 줄의 높이(px). 편지지의 줄 간격과 글줄을 똑같이 맞추는 데 씁니다 */
@@ -281,7 +282,18 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         )}
       </p>
 
-      {needsUnlock ? (
+      {needsUnlock && premium.comingSoon ? (
+        // 결제 준비 중: 결제 버튼과 같은 자리·모양이지만 누를 수 없습니다 (편지지 미리 보기만 가능)
+        <button
+          type="button"
+          disabled
+          className={`${PRIMARY_BUTTON} shrink-0`}
+          style={{ background: "linear-gradient(135deg, #f2c75c, #d99a2b)", color: "#4a2f05" }}
+        >
+          <Lock className="size-4" strokeWidth={2.6} aria-hidden="true" />
+          {t.paperComingSoon}
+        </button>
+      ) : needsUnlock ? (
         // 결제 버튼: 보내기 버튼과 같은 자리·같은 크기 → 잠긴 편지지를 골라도 편지지 높이가 바뀌지 않습니다 (12.9 피드백)
         // 쓰던 글은 부모가 임시 저장해 두고 Stripe 결제 화면으로 넘어갑니다
         <button

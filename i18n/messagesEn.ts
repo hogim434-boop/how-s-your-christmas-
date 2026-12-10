@@ -147,6 +147,7 @@ export const en = {
   },
   paperUnlockButton: "Unlock all for {price}",
   paperPrice: "¥150",
+  paperComingSoon: "Coming soon",
   paperUnlocked: "Limited stationery unlocked",
   paperBuyFailed: "Couldn't start checkout. Please try again",
   letterPaperLocked: "Unlock the limited stationery before sending",

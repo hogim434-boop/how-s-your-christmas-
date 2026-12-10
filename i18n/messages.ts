@@ -208,6 +208,8 @@ export type Messages = {
   /** 결제 버튼 ({price} 자리에 가격) */
   paperUnlockButton: string;
   paperPrice: string;
+  /** 결제 준비 중일 때 결제 버튼 자리에 보이는 문구 */
+  paperComingSoon: string;
   paperUnlocked: string;
   paperBuyFailed: string;
   letterPaperLocked: string;
@@ -713,6 +715,7 @@ const messages = {
     },
     paperUnlockButton: "{price}で全て解放",
     paperPrice: "150円",
+    paperComingSoon: "Coming soon",
     paperUnlocked: "限定便箋が使えるようになりました",
     paperBuyFailed: "決済を開始できませんでした。もう一度お試しください",
     letterPaperLocked: "限定便箋を解放してから送ってください",
@@ -1183,6 +1186,7 @@ const messages = {
     },
     paperUnlockButton: "{price}에 전체 잠금 해제",
     paperPrice: "1,500원",
+    paperComingSoon: "Coming soon",
     paperUnlocked: "한정 편지지를 쓸 수 있게 됐어요",
     paperBuyFailed: "결제를 시작하지 못했어요. 다시 시도해 주세요",
     letterPaperLocked: "한정 편지지를 연 뒤에 보내 주세요",
