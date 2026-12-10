@@ -95,6 +95,14 @@ export const CREDITS: Credit[] = [
     licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
   },
   {
+    usedFor: { ja: "便箋のベルの音", ko: "편지지 벨 소리", en: "Bell sound on a letter paper" },
+    title: "Bell #4",
+    author: "Joseph SARDIN (BigSoundBank)",
+    sourceUrl: "https://bigsoundbank.com/bell-4-s2116.html",
+    license: "CC0 1.0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  },
+  {
     usedFor: { ja: "エモートのアイコン", ko: "감정표현 아이콘", en: "Reaction icons" },
     title: "Fluent Emoji",
     author: "Microsoft Corporation",
