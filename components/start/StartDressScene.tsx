@@ -11,7 +11,7 @@
 //    아래의 고르기 화면(DressCarousel)에서 고르는 순간 이 캐릭터가 바로 갈아입습니다.
 //
 // 💡 어떻게 만들었나요? (예전 로그인 장면과 같은 방법: 실제 마을 사진 + 같은 카메라로 그린 3D 캐릭터)
-//    - 트리·광장·밤하늘은 실제 3D 마을을 찍은 사진 한 장입니다 (public/start/dress-tree.jpg, 캐릭터만 숨기고 찍음)
+//    - 트리·광장·밤하늘은 실제 3D 마을을 찍은 사진 한 장입니다 (public/start/dress-tree-wide.jpg, 캐릭터만 숨기고 찍음)
 //      찍는 법: scripts/trailer/shoot-dress-bg.cjs. 진짜 3D 마을을 통째로 띄우면 처음 온 사람의 로딩·발열이 커서 쓰지 않습니다
 //    - 그 위에 캐릭터 한 명만 3D로 그리는데, **사진을 찍은 카메라와 똑같은 자리·각도·화각**으로 그려 발이 사진 속 땅에 딱 맞습니다
 //    - 빛도 마을 밤과 같은 값(푸른 달빛 + 캐릭터 스스로 조금 밝히기)이라 사진 속 마을과 색이 맞습니다
@@ -33,38 +33,115 @@ import {
   disposeChibi,
   setChibiNight,
 } from "@/components/village/chibiModel";
-import { DRESS_CAM, DRESS_FACING, CAMERA_FOV } from "@/components/village/FollowCamera";
+import {
+  DRESS_CAM,
+  DRESS_FACING,
+  CAMERA_FOV,
+} from "@/components/village/FollowCamera";
 import { softDot } from "@/components/village/particles";
 import { dressPetSpot } from "@/components/village/petDressSpot";
-import { PET_MODEL_URL, PET_SIZE, isPetKey, type PetKey } from "@/lib/character/pets";
+import {
+  PET_MODEL_URL,
+  PET_SIZE,
+  isPetKey,
+  type PetKey,
+} from "@/lib/character/pets";
 import { SnowPoints } from "@/components/village/VillageSnow";
 import { EMOTES, emotePose } from "@/lib/village/emotes";
 import { PLAYER_START } from "@/lib/village/layout";
 import type { CharacterParts } from "@/types/domain";
 
-/** 배경 사진 (1080×2280) */
-export const DRESS_BG_SRC = "/start/dress-tree.jpg";
-const PHOTO_W = 1080;
+/**
+ * 배경 사진 (1404×2280)
+ * 💡 (12.11) 휴대폰 비율(1080)보다 좌우를 넓게 찍었습니다. 키 큰 화면은 높이에 맞춰 양옆을 잘라 예전과 똑같이 보이고,
+ *    아이폰 Safari처럼 주소창 때문에 짧은 화면은 위아래 대신 양옆을 잘라 캐릭터·배경이 확대돼 보이지 않습니다
+ *    파일 이름을 바꾼 것은 휴대폰에 남은 예전 사진(1080 폭)이 새 계산과 섞여 캐릭터 자리가 어긋나지 않게 하려는 것입니다
+ */
+export const DRESS_BG_SRC = "/start/dress-tree-wide.jpg";
+const PHOTO_W = 1404;
 const PHOTO_H = 2280;
 /**
- * 사진을 세로로 자를 때 기준 자리 (0 = 위를 남김, 1 = 아래를 남김). 아래 CSS object-position과 같은 값.
- * 💡 짧은 화면(아이폰 SE 등)에서는 사진 위아래가 잘리는데, 위쪽을 더 잘라 캐릭터를 위로 올려야 아래 고르기 화면에 가리지 않습니다
+ * 사진을 세로로 자를 때 기준 자리 (0 = 위를 남김, 1 = 아래를 남김).
+ * 💡 위쪽을 더 잘라야 캐릭터가 위로 올라가 아래 고르기 화면에 가리지 않습니다
  */
 const CROP_Y = 0.6;
+/**
+ * 짧은 화면(높이 740 미만, 색 막대가 가로 줄이 되는 화면 = DressCarousel과 같은 기준)에서 아래 고르기 화면이 차지하는 높이(px).
+ * 아이폰 Safari(650)·SE(553)에서 재어 보니 색 막대 위끝이 화면 아래에서 약 355px였습니다 (12.11)
+ */
+const SHORT_SCREEN = 740;
+const SHORT_PANEL = 360;
 
 /** 캐릭터가 서는 자리 = 사진을 찍을 때 숨긴 캐릭터 자리 (마을의 시작 자리, 땅 높이 0) */
 const STAND = new THREE.Vector3(PLAYER_START.x, 0, PLAYER_START.z);
 
-/** 사진과 같은 카메라를 만들고, 화면 비율에 맞춰 사진과 같은 만큼 잘라 그리게 합니다 */
-function makePhotoCamera(width: number, height: number) {
-  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, PHOTO_W / PHOTO_H, 0.5, 200);
-  camera.position.set(STAND.x + DRESS_CAM.offset[0], STAND.y + DRESS_CAM.offset[1], STAND.z + DRESS_CAM.offset[2]);
-  camera.lookAt(STAND.x + DRESS_CAM.look[0], STAND.y + DRESS_CAM.look[1], STAND.z + DRESS_CAM.look[2]);
-  // object-cover: 사진을 화면을 다 덮을 만큼 키운 뒤, 가로는 가운데·세로는 CROP_Y 자리를 남기고 자릅니다
+/** 사진을 찍은 카메라 (잘라 그리기 전, 사진 한 장 전체를 보는 카메라) */
+function makeBaseCamera() {
+  const camera = new THREE.PerspectiveCamera(
+    CAMERA_FOV,
+    PHOTO_W / PHOTO_H,
+    0.5,
+    200,
+  );
+  camera.position.set(
+    STAND.x + DRESS_CAM.offset[0],
+    STAND.y + DRESS_CAM.offset[1],
+    STAND.z + DRESS_CAM.offset[2],
+  );
+  camera.lookAt(
+    STAND.x + DRESS_CAM.look[0],
+    STAND.y + DRESS_CAM.look[1],
+    STAND.z + DRESS_CAM.look[2],
+  );
+  camera.updateMatrixWorld();
+  return camera;
+}
+/** 캐릭터 발이 사진 위에서부터 몇 % 자리에 있는지 (0~1) */
+const FEET_Y = (() => {
+  const p = STAND.clone().project(makeBaseCamera());
+  return -p.y * 0.5 + 0.5;
+})();
+
+/** 화면에 사진을 놓는 자리 (px). 사진(img)과 3D 카메라가 이 값 하나를 같이 써서 늘 딱 겹칩니다 */
+export type PhotoLayout = {
+  width: number;
+  height: number;
+  fullW: number;
+  fullH: number;
+  left: number;
+  top: number;
+};
+
+/**
+ * 화면 크기에 맞춰 사진을 놓을 자리를 정합니다.
+ * 1) 사진이 화면을 다 덮을 만큼 키웁니다 (가로는 가운데, 세로는 CROP_Y 자리를 남기고 자름)
+ * 2) 짧은 화면에서 캐릭터 발이 아래 고르기 화면에 가리면, 사진을 통째로 그만큼 올립니다.
+ *    💡 사진 아래 끝이 화면 안으로 들어오지만, 그 자리는 고르기 화면 뒤라 밤하늘색으로 흐리게 이어 둡니다 (12.11)
+ */
+function photoLayout(width: number, height: number): PhotoLayout {
   const scale = Math.max(width / PHOTO_W, height / PHOTO_H);
   const fullW = PHOTO_W * scale;
   const fullH = PHOTO_H * scale;
-  camera.setViewOffset(fullW, fullH, (fullW - width) * 0.5, (fullH - height) * CROP_Y, width, height);
+  let top = (fullH - height) * CROP_Y;
+  if (height < SHORT_SCREEN) {
+    const feet = FEET_Y * fullH - top;
+    const goal = height - SHORT_PANEL;
+    if (feet > goal) top += feet - goal;
+  }
+  return { width, height, fullW, fullH, left: (fullW - width) * 0.5, top };
+}
+
+/** 사진과 같은 카메라를 만들고, 사진을 놓은 자리와 똑같이 잘라 그리게 합니다 */
+function makePhotoCamera(layout: PhotoLayout) {
+  const camera = makeBaseCamera();
+  camera.setViewOffset(
+    layout.fullW,
+    layout.fullH,
+    layout.left,
+    layout.top,
+    layout.width,
+    layout.height,
+  );
   camera.updateMatrixWorld();
   return camera;
 }
@@ -83,14 +160,29 @@ const BUBBLE_MIN_Y = 104;
 /** 말풍선 자리 (3D 화면 안 px). 3D 계산으로 머리 위 자리를 구해 바깥 화면 요소에 알려 줍니다 */
 type BubbleSpot = { x: number; y: number };
 
-function SceneContents({ parts, wave, onBubble }: { parts: CharacterParts; wave: boolean; onBubble: (spot: BubbleSpot) => void }) {
+function SceneContents({
+  parts,
+  wave,
+  layout,
+  onBubble,
+}: {
+  parts: CharacterParts;
+  wave: boolean;
+  layout: PhotoLayout;
+  onBubble: (spot: BubbleSpot) => void;
+}) {
   const get = useThree((s) => s.get);
-  const size = useThree((s) => s.size);
-  const shot = useMemo(() => makePhotoCamera(size.width, size.height), [size.width, size.height]);
+  const size = layout;
+  const shot = useMemo(() => makePhotoCamera(layout), [layout]);
   // 머리 위 자리를 화면 px로 바꿔 알려 줍니다 (말풍선은 3D가 아니라 보통 화면 요소라 글자가 또렷함)
   useEffect(() => {
-    const p = STAND.clone().add(new THREE.Vector3(0, BUBBLE_HEIGHT, 0)).project(shot);
-    onBubble({ x: (p.x * 0.5 + 0.5) * size.width, y: (-p.y * 0.5 + 0.5) * size.height });
+    const p = STAND.clone()
+      .add(new THREE.Vector3(0, BUBBLE_HEIGHT, 0))
+      .project(shot);
+    onBubble({
+      x: (p.x * 0.5 + 0.5) * size.width,
+      y: (-p.y * 0.5 + 0.5) * size.height,
+    });
   }, [shot, size.width, size.height, onBubble]);
   // 3D 도구의 기본 카메라를 사진 카메라와 똑같이 맞춥니다 (자리·각도·화각·잘린 범위 모두)
   useEffect(() => {
@@ -118,7 +210,13 @@ function SceneContents({ parts, wave, onBubble }: { parts: CharacterParts; wave:
  * 카메라 쪽을 보고 서서 숨 쉬듯 살짝 흔들리는 캐릭터 (마을 안 캐릭터와 똑같이 만듭니다)
  * wave가 켜지면(③ 로그인) 그 자리에서 손을 흔듭니다 (마을 감정표현 「안녕」과 같은 동작)
  */
-function StandingCharacter({ parts, wave }: { parts: CharacterParts; wave: boolean }) {
+function StandingCharacter({
+  parts,
+  wave,
+}: {
+  parts: CharacterParts;
+  wave: boolean;
+}) {
   const { scene } = useGLTF(CHIBI_MODEL_URL);
   const chibi = useMemo(() => createChibi(scene, parts), [scene, parts]);
   // 옷을 갈아입어 새로 만들었거나 화면을 떠날 때, 전에 쓰던 것을 놓아 줍니다
@@ -131,7 +229,12 @@ function StandingCharacter({ parts, wave }: { parts: CharacterParts; wave: boole
     time.current = 0;
   }, [wave]);
   // "움직임 줄이기"를 켠 사람에게는 손을 흔들지 않고 숨쉬기만 합니다
-  const still = useMemo(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const still = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
   useFrame((_, delta) => {
     let pose = null;
     if (wave && !still) {
@@ -146,9 +249,19 @@ function StandingCharacter({ parts, wave }: { parts: CharacterParts; wave: boole
     <group position={STAND} rotation={[0, DRESS_FACING, 0]}>
       <primitive object={chibi.mesh} />
       {/* 발밑 둥근 그림자: 마을 밤 화면의 내 캐릭터와 같은 것 (Player.tsx) */}
-      <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+      <mesh
+        position={[0, 0.07, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={2}
+      >
         <planeGeometry args={[1.3, 1.3]} />
-        <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.55} depthWrite={false} />
+        <meshBasicMaterial
+          map={softDot()}
+          color="#0b1030"
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );
@@ -166,14 +279,23 @@ const PET_SHADOW_SIZE = 0.8 * PET_SIZE;
  */
 function StandingPet({ kind }: { kind: PetKey }) {
   const { scene } = useGLTF(PET_MODEL_URL);
-  const geometry = (scene.getObjectByName(`pet_${kind}`) as THREE.Mesh | undefined)?.geometry;
+  const geometry = (
+    scene.getObjectByName(`pet_${kind}`) as THREE.Mesh | undefined
+  )?.geometry;
   const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+    const m = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0,
+    });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uGlow = { value: CHIBI_NIGHT_GLOW };
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\n" + GLOW_PARS)
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + GLOW_EMISSIVE);
+        .replace(
+          "#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\n" + GLOW_EMISSIVE,
+        );
     };
     m.customProgramCacheKey = () => "start-pet-glow";
     return m;
@@ -182,10 +304,25 @@ function StandingPet({ kind }: { kind: PetKey }) {
   if (!geometry) return null;
   return (
     <group position={[PET_SPOT.x, STAND.y, PET_SPOT.z]}>
-      <mesh geometry={geometry} material={material} rotation={[0, DRESS_FACING, 0]} scale={CHIBI_SCALE * PET_SIZE} />
-      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+      <mesh
+        geometry={geometry}
+        material={material}
+        rotation={[0, DRESS_FACING, 0]}
+        scale={CHIBI_SCALE * PET_SIZE}
+      />
+      <mesh
+        position={[0, 0.06, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={2}
+      >
         <planeGeometry args={[PET_SHADOW_SIZE, PET_SHADOW_SIZE]} />
-        <meshBasicMaterial map={softDot()} color="#0b1030" transparent opacity={0.5} depthWrite={false} />
+        <meshBasicMaterial
+          map={softDot()}
+          color="#0b1030"
+          transparent
+          opacity={0.5}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );
@@ -201,30 +338,98 @@ interface StartDressSceneProps {
   bubble?: string;
 }
 
-export function StartDressScene({ parts, label, wave = false, bubble }: StartDressSceneProps) {
+export function StartDressScene({
+  parts,
+  label,
+  wave = false,
+  bubble,
+}: StartDressSceneProps) {
   const [spot, setSpot] = useState<BubbleSpot | null>(null);
+  // 사진 칸의 크기를 재서, 사진과 3D 카메라를 놓을 자리를 정합니다 (화면을 돌리거나 Safari 주소창이 접힐 때도 다시 잼)
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<PhotoLayout | null>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const measure = () => {
+      const w = box.clientWidth;
+      const h = box.clientHeight;
+      setLayout((prev) =>
+        prev && prev.width === w && prev.height === h
+          ? prev
+          : photoLayout(w, h),
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
   return (
     // fixed: 화면 뒤에 붙어 있습니다. 단계 칸(움직임 transform이 있는 칸) 밖에 두어야 화면에 딱 붙습니다
     <div className="pointer-events-none fixed inset-0 flex justify-center bg-[#1c2346] motion-safe:animate-[sheet-fade_400ms_ease-out_backwards]">
-      <div className="relative h-full w-full max-w-md overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 화면을 덮는 사진 한 장이라 Next 이미지 최적화 대신 그대로 씁니다 (3D 카메라와 자르는 자리를 맞추기 위해) */}
-        <img src={DRESS_BG_SRC} alt="" className="absolute inset-0 size-full object-cover object-[50%_60%]" draggable={false} />
+      <div
+        ref={boxRef}
+        className="relative h-full w-full max-w-md overflow-hidden"
+      >
+        {layout && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 화면을 덮는 사진 한 장이라 Next 이미지 최적화 대신 그대로 씁니다 (3D 카메라와 자르는 자리를 맞추기 위해) */}
+            <img
+              src={DRESS_BG_SRC}
+              alt=""
+              className="absolute max-w-none"
+              style={{
+                width: layout.fullW,
+                height: layout.fullH,
+                left: -layout.left,
+                top: -layout.top,
+              }}
+              draggable={false}
+            />
+            {/* 사진을 올려 아래 끝이 화면 안에 들어올 때, 눈밭과 밤하늘색 바탕이 뚝 끊기지 않게 흐리게 잇기 */}
+            {layout.fullH - layout.top < layout.height && (
+              <div
+                className="absolute inset-x-0 h-24 bg-gradient-to-b from-transparent to-[#1c2346]"
+                style={{ top: layout.fullH - layout.top - 96 }}
+              />
+            )}
+          </>
+        )}
         {/* 넓은 화면에서 사진 양옆이 뚝 끊기지 않게 가장자리를 밤하늘색으로 흐리게 (휴대폰에서는 화면 밖이라 안 보임) */}
         <div className="absolute inset-y-0 -left-px hidden w-10 bg-gradient-to-r from-[#1c2346] to-transparent md:block" />
         <div className="absolute inset-y-0 -right-px hidden w-10 bg-gradient-to-l from-[#1c2346] to-transparent md:block" />
         <div role="img" aria-label={label} className="absolute inset-0">
           {/* alpha: 뒤의 사진이 비치는 투명한 3D 화면 / manual: 화면 크기가 바뀔 때 카메라 비율을 멋대로 바꾸지 않게 */}
-          <Canvas dpr={[1, 2]} camera={{ near: 0.5, far: 200, manual: true }} gl={{ stencil: true, alpha: true }}>
-            {/* 마을 밤과 같은 빛 (NightAtmosphere.tsx): 푸른 하늘빛 + 달빛 */}
-            <hemisphereLight args={["#9fb2f0", "#2c3566", 1.0]} />
-            <directionalLight position={[-6, 12, 5]} color="#b9c7ff" intensity={0.9} />
-            <SceneContents parts={parts} wave={wave} onBubble={setSpot} />
-          </Canvas>
+          {layout && (
+            <Canvas
+              dpr={[1, 2]}
+              camera={{ near: 0.5, far: 200, manual: true }}
+              gl={{ stencil: true, alpha: true }}
+            >
+              {/* 마을 밤과 같은 빛 (NightAtmosphere.tsx): 푸른 하늘빛 + 달빛 */}
+              <hemisphereLight args={["#9fb2f0", "#2c3566", 1.0]} />
+              <directionalLight
+                position={[-6, 12, 5]}
+                color="#b9c7ff"
+                intensity={0.9}
+              />
+              <SceneContents
+                parts={parts}
+                wave={wave}
+                layout={layout}
+                onBubble={setSpot}
+              />
+            </Canvas>
+          )}
         </div>
 
         {/* ③ 머리 위 말풍선: 로그인을 "가입"이 아니라 "이 아이의 부탁 들어주기"로 느끼게 (12.8, 예전 로그인 장면과 같은 모양) */}
         {wave && bubble && spot && (
-          <div className="absolute -translate-x-1/2 -translate-y-full" style={{ left: spot.x, top: Math.max(spot.y, BUBBLE_MIN_Y) }}>
+          <div
+            className="absolute -translate-x-1/2 -translate-y-full"
+            style={{ left: spot.x, top: Math.max(spot.y, BUBBLE_MIN_Y) }}
+          >
             <div className="relative whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-bold text-[#1c2550] shadow-[0_4px_14px_rgba(0,0,0,0.3)] motion-safe:animate-[start-rise_450ms_cubic-bezier(0.2,0.8,0.2,1)_600ms_backwards]">
               {bubble}
               {/* 말풍선 꼬리 */}
