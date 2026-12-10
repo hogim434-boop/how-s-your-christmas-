@@ -280,7 +280,13 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         {paperHidden ? (
           // 실루엣: 장식 그림을 까맣게(brightness 0) 칠해 옅게만 보여 줍니다 (견본 카드의 실루엣과 같은 방식)
           // 💡 inert: 그림 안의 누르는 자리(종 울리기 등)가 눌리지 않게 막습니다 → 실루엣으로는 이펙트를 미리 볼 수 없습니다
-          <span inert aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-25" style={{ filter: "brightness(0)" }}>
+          // 💡 [animation-play-state:paused]: 눈 내리기·반짝임 같은 움직임을 모두 멈춰, 한 장의 정지된 그림으로 보여 줍니다 (12.10 피드백)
+          <span
+            inert
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-25 [&_*]:[animation-play-state:paused]!"
+            style={{ filter: "brightness(0)" }}
+          >
             <PaperDecor paper={paper} />
           </span>
         ) : (

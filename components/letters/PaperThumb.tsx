@@ -32,7 +32,7 @@ export function PaperThumb({ paper, silhouette = false, width = THUMB_W }: { pap
         <span
           inert
           aria-hidden="true"
-          className="absolute left-0 top-0 block origin-top-left overflow-hidden opacity-25 [&_*]:[animation-play-state:paused]"
+          className="absolute left-0 top-0 block origin-top-left overflow-hidden opacity-25 [&_*]:[animation-play-state:paused]!"
           style={{ width: FULL_W, height: FULL_H, transform: `scale(${scale})`, filter: "brightness(0)" }}
         >
           <PaperDecor paper={paper} />
@@ -45,7 +45,7 @@ export function PaperThumb({ paper, silhouette = false, width = THUMB_W }: { pap
       <span
         inert
         aria-hidden="true"
-        className="absolute left-0 top-0 block origin-top-left overflow-hidden [&_*]:[animation-play-state:paused]"
+        className="absolute left-0 top-0 block origin-top-left overflow-hidden [&_*]:[animation-play-state:paused]!"
         style={{ ...look.background, width: FULL_W, height: FULL_H, transform: `scale(${scale})` } as CSSProperties}
       >
         <PaperDecor paper={paper} />
