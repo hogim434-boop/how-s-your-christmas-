@@ -14,7 +14,7 @@
 // 실제로 어디에 저장하는지는 모릅니다 → 나중에 진짜 서버로 바꿔도 이 파일은 그대로 둘 수 있습니다.
 
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
-import { Check, Lock, RotateCcw, Send } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Lock, RotateCcw, Send } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import { draftFor, type LetterDraft } from "@/lib/letters/drafts";
@@ -50,6 +50,10 @@ interface LetterFormProps {
   premium?: { owned: boolean; buying: boolean; justUnlocked?: boolean; comingSoon?: boolean; onBuy: (content: string, paper: PaperKey) => void };
 }
 
+/** 편지지 줄의 카드 사이 간격(px, gap-2)과 왼쪽 여백(px, px-1) */
+const ROW_GAP = 8;
+const ROW_PAD = 4;
+
 /** 글 한 줄의 높이(px). 편지지의 줄 간격과 글줄을 똑같이 맞추는 데 씁니다 */
 const LINE_HEIGHT = 32;
 /** 보내기 연출 길이(ms). 아래 봉투에 건 움직임 클래스의 1300ms와 같아야 합니다 */
@@ -70,6 +74,40 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     const row = paperRow.current;
     const chosen = row?.querySelector<HTMLElement>('[aria-checked="true"]');
     if (row && chosen) row.scrollLeft = Math.max(0, chosen.offsetLeft - row.clientWidth / 2 + chosen.clientWidth / 2);
+  }, []);
+  // 편지지 줄의 카드 폭: 줄 폭에 맞춰, 오른쪽 끝 카드가 늘 반쯤 걸쳐 보이게 정합니다 (12.10 A안: "옆에 더 있다"는 신호)
+  const [thumbW, setThumbW] = useState(THUMB_W);
+  // 줄을 끝까지 넘겼는지. 아직이면 오른쪽 끝을 흐리게 하고 › 를 보여 줍니다 (12.10 B안)
+  const [rowAtEnd, setRowAtEnd] = useState(false);
+  // 줄이 맨 앞인지. 조금이라도 넘겼으면 왼쪽에도 ‹ 를 보여 줍니다 (12.10)
+  const [rowAtStart, setRowAtStart] = useState(true);
+  const checkRowEnd = () => {
+    const row = paperRow.current;
+    if (!row) return;
+    setRowAtEnd(row.scrollLeft + row.clientWidth >= row.scrollWidth - 2);
+    setRowAtStart(row.scrollLeft <= 2);
+  };
+  /** 편지지 줄을 한 칸(지금 다 보이는 카드 수만큼) 넘깁니다. direction: 1 = 오른쪽(다음), -1 = 왼쪽(이전) */
+  const pageRow = (direction: 1 | -1) => {
+    const row = paperRow.current;
+    if (!row) return;
+    const step = thumbW + ROW_GAP;
+    const fullCards = Math.max(1, Math.floor((row.clientWidth - ROW_PAD) / step));
+    row.scrollBy({ left: direction * fullCards * step, behavior: "smooth" });
+  };
+  useEffect(() => {
+    const row = paperRow.current;
+    if (!row) return;
+    // 💡 ResizeObserver: 줄의 폭이 바뀔 때(화면 회전 등)마다 알려 주는 브라우저 도구입니다
+    const observer = new ResizeObserver(() => {
+      // 왼쪽 여백(4px)을 뺀 폭에 "카드 n장 + 반 장"이 딱 들어가게 카드 폭을 계산합니다
+      const width = row.clientWidth - ROW_PAD;
+      const n = Math.max(1, Math.round((width - THUMB_W / 2) / (THUMB_W + ROW_GAP)));
+      setThumbW((width - n * ROW_GAP) / (n + 0.5));
+      checkRowEnd();
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
   }, []);
   const choosePaper = (key: PaperKey) => setPaper(key);
 
@@ -143,13 +181,13 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         }}
         // 💡 snap-start: 옆으로 넘길 때 카드가 반쯤 잘린 채 멈추지 않고 카드 단위로 딱 맞춰 섭니다
         className={`relative flex shrink-0 ${hidden ? "cursor-default" : "cursor-pointer active:scale-95"} snap-start flex-col items-center rounded-[10px] outline-none transition focus-visible:ring-2`}
-        style={{ width: THUMB_W }}
+        style={{ width: thumbW }}
       >
         <span
           className="relative block overflow-hidden rounded-[10px]"
           style={{
-            width: THUMB_W,
-            height: THUMB_H,
+            width: thumbW,
+            height: (thumbW * THUMB_H) / THUMB_W,
             boxShadow: selected
               ? `0 0 0 2px #ffffff, 0 0 0 4px ${UI_COLORS.navy}`
               : isPremium
@@ -157,7 +195,7 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
                 : "0 0 0 1px rgba(0,0,0,0.12)",
           }}
         >
-          <PaperThumb paper={key} silhouette={hidden} />
+          <PaperThumb paper={key} silhouette={hidden} width={thumbW} />
           {selected && (
             <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex size-6 items-center justify-center rounded-full shadow" style={{ backgroundColor: UI_COLORS.navy }}>
@@ -258,16 +296,46 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
       </div>
 
       {/* ── 편지지 고르기 ── 큰 견본 카드를 가로 한 줄로: 무료 5종 → 유료 20종 (옆으로 넘김) */}
-      <div
-        ref={paperRow}
-        role="radiogroup"
-        aria-label={t.letterPaper}
-        // -mx-1·px-1: 선택 테두리가 잘리지 않게 여유를 줍니다 / 스크롤 막대는 숨깁니다
-        className="relative -mx-1 flex shrink-0 snap-x gap-2 overflow-x-auto px-1 pb-1 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {PAPER_KEYS.map(paperCard)}
-        {/* 유료 20종은 금색 테두리·자물쇠로 구분합니다 (따로 「限定」 표시는 두지 않음, 12.9 피드백) */}
-        {premium && PREMIUM_PAPER_KEYS.map(paperCard)}
+      {/* -mx-1: 선택 테두리가 잘리지 않게 여유를 줍니다 */}
+      <div className="relative -mx-1 shrink-0">
+        <div
+          ref={paperRow}
+          role="radiogroup"
+          aria-label={t.letterPaper}
+          onScroll={checkRowEnd}
+          // px-1: 테두리 여유 / scroll-px-1: 넘긴 뒤 카드가 멈추는 자리도 같은 여유만큼 띄웁니다 / 스크롤 막대는 숨깁니다
+          className="flex snap-x scroll-px-1 gap-2 overflow-x-auto px-1 pb-1 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {PAPER_KEYS.map(paperCard)}
+          {/* 유료 20종은 금색 테두리·자물쇠로 구분합니다 (따로 「限定」 표시는 두지 않음, 12.9 피드백) */}
+          {premium && PREMIUM_PAPER_KEYS.map(paperCard)}
+        </div>
+        {/* 넘긴 뒤에는 왼쪽 끝도 흐리게 + ‹ : 누르면 이전 칸으로 돌아갑니다. 맨 앞에 오면 사라집니다 */}
+        {!rowAtStart && (
+          <button
+            type="button"
+            aria-label={t.paperRowPrev}
+            onClick={() => pageRow(-1)}
+            className="absolute inset-y-0 left-0 flex w-7 items-center justify-start transition active:opacity-60"
+            style={{ background: "linear-gradient(to left, rgba(255,255,255,0), rgba(255,255,255,0.92) 60%)" }}
+          >
+            <ChevronLeft className="size-4" strokeWidth={2.6} style={{ color: UI_COLORS.navy }} aria-hidden="true" />
+          </button>
+        )}
+        {/* 오른쪽 끝을 흰색으로 흐리게 + › : 끝까지 넘기면 사라집니다
+            누르면 다음 칸으로 넘어갑니다 (12.10): 반쯤 걸친 카드가 맨 앞으로 오도록, 다 보이던 카드 수만큼 넘깁니다 */}
+        {!rowAtEnd && (
+          <button
+            type="button"
+            aria-label={t.paperRowNext}
+            onClick={() => pageRow(1)}
+            // 💡 type="button": 편지 쓰기 칸(form) 안이라, 이걸 안 쓰면 누를 때 편지가 보내져 버립니다
+            className="absolute inset-y-0 right-0 flex w-7 items-center justify-end transition active:opacity-60"
+            style={{ background: "linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.92) 60%)" }}
+          >
+            <ChevronRight className="size-4" strokeWidth={2.6} style={{ color: UI_COLORS.navy }} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* 안내 한 줄: 평소에는 "크리스마스까지 못 읽어요", 글이 너무 길면 경고 */}

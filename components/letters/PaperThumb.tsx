@@ -18,13 +18,17 @@ const FULL_H = 436;
 export const THUMB_W = 44;
 export const THUMB_H = 56;
 
-export function PaperThumb({ paper, silhouette = false }: { paper: PaperKey; silhouette?: boolean }) {
+/**
+ * width: 카드 폭(px). 편지지 줄의 폭에 맞춰 바뀝니다 (12.10: 오른쪽 끝 카드가 반쯤 걸치도록). 높이는 같은 비율로 따라갑니다
+ */
+export function PaperThumb({ paper, silhouette = false, width = THUMB_W }: { paper: PaperKey; silhouette?: boolean; width?: number }) {
   const look = PAPER_LOOK[paper];
-  const scale = THUMB_W / FULL_W;
+  const scale = width / FULL_W;
+  const height = (width * THUMB_H) / THUMB_W;
   if (silhouette) {
     // 실루엣: 종이 색·무늬는 빼고, 장식 그림만 까맣게(brightness 0) 칠해 옅게 보여 줍니다 → 모양만 살짝 보입니다
     return (
-      <span className="pointer-events-none relative block overflow-hidden bg-[#ece7de]" style={{ width: THUMB_W, height: THUMB_H }}>
+      <span className="pointer-events-none relative block overflow-hidden bg-[#ece7de]" style={{ width, height }}>
         <span
           inert
           aria-hidden="true"
@@ -37,7 +41,7 @@ export function PaperThumb({ paper, silhouette = false }: { paper: PaperKey; sil
     );
   }
   return (
-    <span className="pointer-events-none relative block overflow-hidden" style={{ width: THUMB_W, height: THUMB_H }}>
+    <span className="pointer-events-none relative block overflow-hidden" style={{ width, height }}>
       <span
         inert
         aria-hidden="true"
