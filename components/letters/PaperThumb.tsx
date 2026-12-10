@@ -18,9 +18,24 @@ const FULL_H = 436;
 export const THUMB_W = 44;
 export const THUMB_H = 56;
 
-export function PaperThumb({ paper }: { paper: PaperKey }) {
+export function PaperThumb({ paper, silhouette = false }: { paper: PaperKey; silhouette?: boolean }) {
   const look = PAPER_LOOK[paper];
   const scale = THUMB_W / FULL_W;
+  if (silhouette) {
+    // 실루엣: 종이 색·무늬는 빼고, 장식 그림만 까맣게(brightness 0) 칠해 옅게 보여 줍니다 → 모양만 살짝 보입니다
+    return (
+      <span className="pointer-events-none relative block overflow-hidden bg-[#ece7de]" style={{ width: THUMB_W, height: THUMB_H }}>
+        <span
+          inert
+          aria-hidden="true"
+          className="absolute left-0 top-0 block origin-top-left overflow-hidden opacity-25 [&_*]:[animation-play-state:paused]"
+          style={{ width: FULL_W, height: FULL_H, transform: `scale(${scale})`, filter: "brightness(0)" }}
+        >
+          <PaperDecor paper={paper} />
+        </span>
+      </span>
+    );
+  }
   return (
     <span className="pointer-events-none relative block overflow-hidden" style={{ width: THUMB_W, height: THUMB_H }}>
       <span

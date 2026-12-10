@@ -37,6 +37,12 @@ export const PREMIUM_PAPER_KEYS = [
 
 export type PremiumPaperKey = (typeof PREMIUM_PAPER_KEYS)[number];
 
+/**
+ * 안 산 사람에게도 그대로 보여 주는 유료 편지지 3종 (12.10 사용자 요청)
+ * 나머지 17종은 실루엣(그림자)만 보이고 고를 수 없습니다. 사면 20종 모두 보입니다
+ */
+export const PREVIEW_PREMIUM_KEYS: readonly PremiumPaperKey[] = ["musicbox", "snowglobe", "santa"];
+
 /** 모든 편지지 (무료 + 유료) */
 export type PaperKey = FreePaperKey | PremiumPaperKey;
 

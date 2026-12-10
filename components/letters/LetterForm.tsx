@@ -18,7 +18,7 @@ import { Check, Lock, RotateCcw, Send } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import { draftFor, type LetterDraft } from "@/lib/letters/drafts";
-import { isPremiumPaper, PAPER_KEYS, PREMIUM_PAPER_KEYS, type PaperKey } from "@/lib/letters/papers";
+import { isPremiumPaper, PAPER_KEYS, PREMIUM_PAPER_KEYS, PREVIEW_PREMIUM_KEYS, type PaperKey } from "@/lib/letters/papers";
 import { LETTER_MAX_LENGTH, letterLength, validateLetter } from "@/lib/letters/rules";
 import { UI_COLORS } from "@/lib/village/theme";
 import { PaperDecor } from "./PaperDecor";
@@ -121,24 +121,28 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     const selected = key === paper;
     const isPremium = isPremiumPaper(key);
     const locked = isPremium && premium !== undefined && !premium.owned;
+    // 안 산 사람에게는 3종만 보여 주고 나머지는 실루엣만 (12.10). 실루엣 카드는 고를 수 없습니다
+    // (이미 고른 상태로 저장된 글을 불러온 경우엔 그대로 보여 줍니다)
+    const hidden = locked && !selected && !PREVIEW_PREMIUM_KEYS.includes(key as (typeof PREVIEW_PREMIUM_KEYS)[number]);
+    const disabled = sending || hidden;
     return (
       // 💡 <button> 대신 div + role="radio"를 씁니다: 견본 안에 편지지 그림의 버튼(🔔 등)이 들어 있어서,
       //    버튼 안에 버튼을 넣으면 HTML 규칙 위반이 되기 때문입니다. 키보드(Enter·Space)로도 고를 수 있게 합니다
       <div
         key={key}
         role="radio"
-        tabIndex={sending ? -1 : 0}
+        tabIndex={disabled ? -1 : 0}
         aria-checked={selected}
-        aria-disabled={sending}
-        aria-label={`${t.letterPaper}: ${paperNames[key]}`}
-        onClick={() => !sending && choosePaper(key)}
+        aria-disabled={disabled}
+        aria-label={`${t.letterPaper}: ${hidden ? "?" : paperNames[key]}`}
+        onClick={() => !disabled && choosePaper(key)}
         onKeyDown={(e) => {
-          if (sending || (e.key !== "Enter" && e.key !== " ")) return;
+          if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
           e.preventDefault();
           choosePaper(key);
         }}
         // 💡 snap-start: 옆으로 넘길 때 카드가 반쯤 잘린 채 멈추지 않고 카드 단위로 딱 맞춰 섭니다
-        className="relative flex shrink-0 cursor-pointer snap-start flex-col items-center rounded-[10px] outline-none transition focus-visible:ring-2 active:scale-95"
+        className={`relative flex shrink-0 ${hidden ? "cursor-default" : "cursor-pointer active:scale-95"} snap-start flex-col items-center rounded-[10px] outline-none transition focus-visible:ring-2`}
         style={{ width: THUMB_W }}
       >
         <span
@@ -153,7 +157,7 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
                 : "0 0 0 1px rgba(0,0,0,0.12)",
           }}
         >
-          <PaperThumb paper={key} />
+          <PaperThumb paper={key} silhouette={hidden} />
           {selected && (
             <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex size-6 items-center justify-center rounded-full shadow" style={{ backgroundColor: UI_COLORS.navy }}>
