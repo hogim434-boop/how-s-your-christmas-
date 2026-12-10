@@ -1,5 +1,5 @@
 // 꾸미기 캐릭터(2.2등신)를 "한 명 분"으로 만드는 곳입니다. (Task 014)
-// 내 캐릭터(Player.tsx), 다른 주민(RemoteChibis.tsx), 꾸미기 창의 미리보기(CharacterPreview.tsx)가 함께 씁니다.
+// 내 캐릭터(Player.tsx), 다른 주민(RemoteChibis.tsx), /start 옷 입히기 장면(StartDressScene.tsx)이 함께 씁니다.
 //
 // 💡 모델 파일(chibi.glb)에는 여자·남자 머리와 모든 옷 모양이 "조각"으로 들어 있고, 조각마다 꼬리표가 붙어 있습니다.
 //    (scripts/blender/make_chibi.py의 --kit이 만듭니다)

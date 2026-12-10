@@ -3,6 +3,7 @@
 // 캐릭터를 부드럽게 따라다니는 카메라입니다. (OrbitControls는 쓰지 않아서 탭 걷기와 충돌하지 않음)
 // - 평소: 캐릭터 뒤쪽 위에서 약 28도(낮고 넓게)로 내려다봅니다.
 // - treeView가 true면: 트리 전체(뿌리부터 꼭대기까지)가 한 화면에 들어오는 자리로 이동합니다.
+// - dressView가 true면: 꾸미기 중. 캐릭터 정면 가까이로 다가가 캐릭터를 화면 위쪽 절반에 크게 보여 줍니다 (12.10 E2)
 
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -31,6 +32,19 @@ const TREE_VIEW_DISTANCE = 44;
  */
 const FOLLOW_SPEED = 4.5;
 
+/**
+ * 꾸미기 보기 (12.10 E2): 캐릭터 발 기준으로 카메라를 둘 자리와 바라볼 점.
+ * 캐릭터 정면에서 살짝 왼쪽 위(입체감) — 캐릭터는 이 카메라 쪽으로 몸을 돌립니다(Player.tsx).
+ * 바라보는 점을 발보다 아래로 두어, 캐릭터가 화면 위쪽 절반(아래 절반은 고르기 화면)에 서게 합니다.
+ * 💡 /start의 10단계 트리 배경 사진(StartDressScene.tsx)도 이 값으로 찍었습니다. 바꾸면 사진도 다시 찍어야 합니다
+ */
+export const DRESS_CAM = { offset: [-2.1, 1.9, 6.1] as const, look: [0, 0.1, 0] as const };
+/** 꾸미기 보기에서 캐릭터가 서 있는 쪽 방향(라디안): 카메라 쪽 */
+export const DRESS_FACING = Math.atan2(DRESS_CAM.offset[0], DRESS_CAM.offset[2]);
+/** 짧은 화면(아이폰 SE 등)에서는 고르기 화면이 차지하는 비율이 커서, 바라보는 점을 이만큼 더 내려 캐릭터를 위로 올립니다 */
+const DRESS_SHORT_SCREEN = 740;
+const DRESS_SHORT_DROP = 0.55;
+
 /** 장면 안의 캐릭터를 찾을 때 쓰는 이름 (Player.tsx와 같은 값) */
 export const PLAYER_OBJECT_NAME = "player";
 
@@ -48,9 +62,11 @@ export function findPlayer(scene: THREE.Object3D, cache: { current: THREE.Object
 interface FollowCameraProps {
   /** true면 트리 전체 보기 자리로 이동 */
   treeView?: boolean;
+  /** true면 꾸미기 보기 자리로 이동 (트리 전체 보기보다 먼저) */
+  dressView?: boolean;
 }
 
-export function FollowCamera({ treeView = false }: FollowCameraProps) {
+export function FollowCamera({ treeView = false, dressView = false }: FollowCameraProps) {
   // 지금 카메라가 바라보는 점 (부드럽게 움직이는 값)
   const look = useRef(new THREE.Vector3(PLAYER_START.x, 1, PLAYER_START.z));
   const started = useRef(false);
@@ -59,12 +75,16 @@ export function FollowCamera({ treeView = false }: FollowCameraProps) {
   const playerRef = useRef<THREE.Object3D | null>(null);
 
   // 우선순위 -1: 다른 모든 useFrame(캐릭터·이름표·감정표현 효과)보다 먼저 카메라를 옮깁니다
-  useFrame(({ camera, scene }, delta) => {
+  useFrame(({ camera, scene, size }, delta) => {
     const player = findPlayer(scene, playerRef);
     const playerPos = player ? player.position : new THREE.Vector3(PLAYER_START.x, 0, PLAYER_START.z);
 
     // 목표 자리 계산
-    if (treeView) {
+    if (dressView) {
+      const drop = size.height < DRESS_SHORT_SCREEN ? DRESS_SHORT_DROP : 0;
+      goalLook.current.set(playerPos.x + DRESS_CAM.look[0], playerPos.y + DRESS_CAM.look[1] - drop, playerPos.z + DRESS_CAM.look[2]);
+      goalPos.current.set(playerPos.x + DRESS_CAM.offset[0], playerPos.y + DRESS_CAM.offset[1], playerPos.z + DRESS_CAM.offset[2]);
+    } else if (treeView) {
       const pitch = THREE.MathUtils.degToRad(TREE_VIEW_PITCH_DEG);
       goalLook.current.set(0, TREE_HEIGHT * 0.5, 0);
       goalPos.current.set(

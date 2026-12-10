@@ -71,7 +71,9 @@ import { SECONDARY_BUTTON } from "@/components/ui/styles";
 import { answeredCount, parseChoice, partnerAnswerCount, questionOf, type AnswerMap } from "@/lib/couple/questions";
 import { letterPreview } from "@/lib/letters/rules";
 import { saveAnswer } from "@/lib/couple/store";
-import { CharacterEditor } from "@/components/character/CharacterEditor";
+import { DressCarousel } from "@/components/character/DressCarousel";
+import { X } from "lucide-react";
+import { finalizeParts } from "@/lib/character/dressState";
 import { houseSlots, ringRadius, walkRadius } from "@/lib/village/layout";
 import { christmasPhase, daysUntilChristmas, msUntilNextPhase, parseDevDate } from "@/lib/village/dday";
 import { inviteUrl } from "@/lib/village/invite";
@@ -163,7 +165,8 @@ type OverlayState =
   | { kind: "letterbox" }
   // 받은 편지 읽기. firstOpen = 처음 여는 편지인지(봉투 개봉 연출을 보여 줄지). 창을 여는 순간 한 번만 정합니다
   | { kind: "read"; letterId: string; firstOpen: boolean }
-  | { kind: "customize" }
+  // 꾸미기 (12.10 E2): draft = 고르는 중인 모습 (마을 속 내 캐릭터가 바로 이 옷을 입습니다). 창을 닫으면 함께 사라집니다
+  | { kind: "customize"; draft?: CharacterParts }
   | { kind: "nickname" }
   // 마을 이름 바꾸기 (Task 032): 주민이면 누구나
   | { kind: "villageName" }
@@ -312,8 +315,11 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, [options.customize, options.joined]);
   // 장식 바꾸기 창이 열려 있는지 (땅 누르기 처리에서 씁니다. 매번 함수를 새로 만들지 않으려고 ref에 둡니다)
   const ornamentOpen = useRef(false);
+  // 꾸미기 중인지 (꾸미기 중에는 땅을 눌러도 걷지 않습니다)
+  const dressOpen = useRef(false);
   useEffect(() => {
     ornamentOpen.current = overlay?.kind === "ornament";
+    dressOpen.current = overlay?.kind === "customize";
   }, [overlay]);
   // 장식 단계가 올라간 순간: "몇 % 달성, 새 장식은 무엇"을 알려 주는 글자를 띄웁니다 (처음 들어왔을 때·내려갈 때는 띄우지 않음)
   // 💡 화면을 그리는 도중에 이전 값과 비교해 상태를 맞추는 방법입니다 (React가 권하는 방식)
@@ -355,6 +361,8 @@ export default function VillageView({ id, options, village: realVillage, level, 
     (point: { x: number; z: number }) => {
       // 장식 바꾸기 창이 열려 있을 때 땅을 누르면: 걷지 않고 창만 닫습니다 (바꾸던 것은 취소)
       // 💡 이 창은 뒤를 덮지 않아서 마을을 누를 수 있는데, 창을 닫으려다 캐릭터가 걸어가 버리지 않게 합니다
+      // 꾸미기 중(12.10 E2): 고르기 화면 빈 곳을 눌러도 캐릭터가 걸어가 버리지 않게 아무것도 하지 않습니다
+      if (dressOpen.current) return;
       if (ornamentOpen.current) {
         setOrnamentDraft(null);
         setOverlay(null);
@@ -1246,6 +1254,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
   const [characterParts, setCharacterParts] = useState<CharacterParts>(() =>
     clip ? clip.parts : village.isDemo ? loadCharacterParts(id) : (me?.characterParts ?? DEFAULT_PARTS),
   );
+  // 꾸미기 중이면 고르는 중인 모습을 입힙니다 (확인을 누르기 전까지 저장도, 다른 주민에게 보내지도 않음)
+  const dressing = overlay?.kind === "customize";
+  const shownParts = overlay?.kind === "customize" ? (overlay.draft ?? characterParts) : characterParts;
+  const changeDressDraft = useCallback((draft: CharacterParts) => setOverlay({ kind: "customize", draft }), []);
   const handlePartsConfirm = async (parts: CharacterParts) => {
     // 화면은 먼저 바꾸고(기다리지 않게), 저장 결과는 뒤에 알려 줍니다
     setCharacterParts(parts);
@@ -1610,12 +1622,13 @@ export default function VillageView({ id, options, village: realVillage, level, 
           remoteStore={remoteStore}
           emoteStore={emoteStore}
           characterScreen={characterScreen}
-          playerParts={characterParts}
+          playerParts={shownParts}
           remoteParts={remoteParts}
           playerStart={playerStart}
           // 편지 쓰기 큰 창(화면의 93%)이 열려 있는 동안에는 뒤의 3D를 멈춥니다
           paused={overlay?.kind === "write" && locked}
           treeView={isTreeView}
+          dressView={dressing}
           christmas={phase === "christmas"}
           sky={sky}
           onGroundPointerDown={handleGroundPointerDown}
@@ -1624,7 +1637,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       </div>
 
       {/* 이름표 글자 상자들 (3D 위에 겹침). 촬영 모드에서는 클립이 끄라고 하면 숨깁니다 */}
-      {(!clip || clip.nameTags !== false) && (
+      {(!clip || clip.nameTags !== false) && !dressing && (
         <>
           {/* 내 이름표는 편지 진행률 버튼 (촬영 모드·잠금 후에는 보통 이름표) */}
           <NameTagLayer tags={tagsWithProgress} onlineStore={onlineStore} onSelectMine={locked && !clip ? openStoryShareFromTag : undefined} />
@@ -1674,7 +1687,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
       )}
 
       {/* HUD: 화면 전체를 덮지만 pointer-events-none이라 빈 곳을 눌러도 3D(걷기)로 전달됩니다 (촬영 모드에서는 숨김) */}
-      {showHud && (
+      {showHud && !dressing && (
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between">
         <div className="flex flex-col gap-2">
           {/* 촬영 모드의 hideTopBar 클립(사용법 영상 1편)은 위쪽 막대를 빼서, 그 자리에 영상 글자를 얹습니다 */}
@@ -1953,12 +1966,26 @@ export default function VillageView({ id, options, village: realVillage, level, 
           onClose={closeOverlay}
         />
       )}
-      <Overlay open={overlay?.kind === "customize"} onClose={closeOverlay} title={t.customize}>
-        <CharacterEditor
-          initial={characterParts}
-          onConfirm={handlePartsConfirm}
+      {/* 꾸미기 (12.10 E2 회전 캐러셀): 화면을 덮는 창 대신, 카메라가 다가간 마을 위에 고르는 버튼만 얹습니다 */}
+      {overlay?.kind === "customize" && (
+        <DressCarousel
+          parts={shownParts}
+          onChange={changeDressDraft}
+          onConfirm={() => void handlePartsConfirm(finalizeParts(shownParts))}
+          onClose={closeOverlay}
+          topRight={
+            <button
+              type="button"
+              onClick={closeOverlay}
+              aria-label={t.close}
+              className="flex size-11 items-center justify-center rounded-full bg-white/85 shadow-[0_2px_10px_rgba(20,26,54,0.18)] transition active:scale-90"
+              style={{ color: UI_COLORS.navy }}
+            >
+              <X className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          }
         />
-      </Overlay>
+      )}
       <Overlay open={overlay?.kind === "nickname"} onClose={closeOverlay} title={t.nicknameTitle}>
         {/* key: 이름이 바뀌면 입력칸을 새 이름으로 다시 시작합니다 */}
         {me && <NicknameForm key={me.name} currentName={me.name} onConfirm={handleNicknameConfirm} />}

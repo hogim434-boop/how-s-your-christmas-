@@ -85,6 +85,8 @@ interface VillageSceneProps {
   paused: boolean;
   /** true면 카메라가 트리 전체를 보여 주는 자리로 이동 */
   treeView: boolean;
+  /** true면 꾸미기 중 (12.10 E2): 카메라가 내 캐릭터 정면으로 다가가고, 캐릭터는 멈춰 카메라를 봅니다 */
+  dressView?: boolean;
   /** true면 크리스마스 연출 기간(12.25 ~ 12.26)입니다: 글자 폭죽이 뜨고, 100% 마을은 트리 전체 보기에서 산타가 납니다 */
   christmas: boolean;
   /** 하늘: 아침 / 밤 */
@@ -129,6 +131,7 @@ function VillageScene({
   playerStart,
   paused,
   treeView,
+  dressView = false,
   christmas,
   sky,
   couple = false,
@@ -211,7 +214,7 @@ function VillageScene({
         </>
       )}
 
-      {trailer ? trailer.camera : <FollowCamera treeView={treeView} />}
+      {trailer ? trailer.camera : <FollowCamera treeView={treeView} dressView={dressView} />}
       <NameTagProjector tags={nameTags} />
       {storyCaptureRef && (
         <StoryCapture
@@ -288,6 +291,7 @@ function VillageScene({
           start={playerStart}
           emoteStore={emoteStore}
           screen={characterScreen}
+          dressing={dressView}
         />
         {/* 함께 걷기: 같은 마을에 접속해 있는 다른 주민들 (보관함이 비어 있으면 아무것도 그리지 않음) */}
         <RemotePlayers

@@ -5,6 +5,7 @@
 // - 가는 방향으로 부드럽게 몸을 돌리고, 도착하면 멈춥니다.
 // - 걸을 땐 팔다리를 앞뒤로 흔들고, 서 있을 땐 숨 쉬듯 살짝 흔들립니다 (chibiModel.ts의 animateChibi).
 // - 감정표현 버튼을 누르면 그 자리에 멈춰, 보던 방향 그대로 동작합니다. 머리 주변에 효과가 터집니다 (Task 029, lib/village/emotes.ts).
+// - 꾸미기 중(dressing)에는 그 자리에 멈춰 카메라 쪽으로 천천히 몸을 돌립니다 (12.10 E2, FollowCamera의 꾸미기 보기)
 // - 트리·집·우체통·가로등과 마을 경계는 buildObstacles가 만든 동그라미로 막습니다.
 // 💡 "한 장면 동안 얼마나 걷는지" 계산은 lib/village/walker.ts에 있습니다. (Task 025-2)
 //    같은 마을에 접속한 다른 주민(RemotePlayers.tsx)도 같은 계산을 써서, 누구의 화면에서든 똑같이 걷습니다.
@@ -17,7 +18,7 @@ import { buildObstacles, type Point } from "@/lib/village/collision";
 import { PLAYER_START, type HouseSlot } from "@/lib/village/layout";
 import { createWalker, planRoute, stepWalker } from "@/lib/village/walker";
 import { useWalkTarget, type WalkStore } from "@/lib/village/walkStore";
-import { PLAYER_OBJECT_NAME } from "./FollowCamera";
+import { DRESS_FACING, PLAYER_OBJECT_NAME } from "./FollowCamera";
 import type { CharacterParts } from "@/types/domain";
 import { CHIBI_MODEL_URL, animateChibi, createChibi, disposeChibi, setChibiNight } from "./chibiModel";
 import { useNight } from "./nightContext";
@@ -60,9 +61,11 @@ interface PlayerProps {
   emoteStore?: EmoteStore;
   /** 내 캐릭터가 화면 어디에 보이는지 적어 둘 곳 (Task 029-3: 머리 위 감정표현 배지·꽃잎 메뉴). 매 장면 값만 고칩니다 */
   screen?: CharacterScreen;
+  /** true면 꾸미기 중: 멈춰 서서 카메라(꾸미기 보기) 쪽으로 몸을 돌립니다 */
+  dressing?: boolean;
 }
 
-export function Player({ parts, store, slots, houseLevels, boundsRadius, heightAt, start, emoteStore, screen }: PlayerProps) {
+export function Player({ parts, store, slots, houseLevels, boundsRadius, heightAt, start, emoteStore, screen, dressing = false }: PlayerProps) {
   // 걸어갈 목표. 땅을 누를 때마다 id가 바뀝니다. 없으면 제자리
   const target = useWalkTarget(store);
   const night = useNight();
@@ -98,6 +101,17 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
     if (!target) return;
     planRoute(walker.current, target, obstacles, boundsRadius);
   }, [target, obstacles, boundsRadius]);
+
+  // 꾸미기를 시작하면 걷던 길을 멈춥니다 (다른 주민에게도 "여기 멈췄어요"가 전해짐)
+  useEffect(() => {
+    if (!dressing) return;
+    const w = walker.current;
+    if (w.route.length > 0) {
+      w.route = [];
+      walking.current = false;
+      store.stop();
+    }
+  }, [dressing, store]);
 
   // 처음 선 자리를 보관함에 적어 둡니다 (함께 걷기에서 다른 주민에게 내 자리를 알릴 때 씁니다)
   useEffect(() => {
@@ -188,6 +202,16 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
     }
   };
 
+  /** 꾸미기 중: 카메라 쪽(DRESS_FACING)으로 각도의 가장 짧은 길로 천천히 돕니다 */
+  const faceCamera = (g: THREE.Group, delta: number) => {
+    const w = walker.current;
+    let diff = DRESS_FACING - w.rotY;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (Math.abs(diff) < 1e-3) return;
+    w.rotY += diff * Math.min(1, 6 * Math.min(delta, 0.05));
+    g.rotation.y = w.rotY;
+  };
+
   useFrame(({ camera, size }, delta) => {
     const g = group.current;
     if (!g) return;
@@ -201,6 +225,7 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
     // 팔다리 동작 (서 있을 때도 숨 쉬듯 조금 움직이므로 매 장면 부릅니다). 감정표현 중이면 그 자세를 섞습니다
     animateChibi(chibi, delta, walking.current, emote, strideScale.current);
     move(g, delta);
+    if (dressing) faceCamera(g, delta);
     // 감정표현 효과를 머리 위로 옮깁니다. 캐릭터를 옮긴 "뒤"에 해야 한 장면씩 늦게 따라오지 않습니다
     if (emoteStore) {
       EFFECT_POINT.set(g.position.x, g.position.y + EMOTE_EFFECT_HEIGHT, g.position.z);

@@ -3,8 +3,8 @@
 // 로그인 없이 시작하는 마을 만들기 화면입니다. 주소: /start  (12.7 사용자 결정)
 //
 //  ① 누구와?  友達と / 恋人と        (마을 만들기 화면의 카드 두 장)
-//  ② 옷 입히기                        (마을 안에서 쓰던 캐릭터 꾸미기 창 그대로)
-//  ③ 로그인                           (꾸민 캐릭터를 보여 주고, 화면 언어에 맞는 큰 로그인 버튼 하나 + 「他の方法でログイン」)
+//  ② 옷 입히기                        (10단계 트리 앞에 선 내 캐릭터 + 마을 안과 같은 E2 회전 캐러셀, 12.10)
+//  ③ 로그인                           (② 장면 그대로 캐릭터가 손을 흔들고, 화면 언어에 맞는 큰 로그인 버튼 하나 + 「他の方法でログイン」)
 //  → 로그인이 끝나면 /villages/new?k=..&p=.. 가 열려 그 종류·옷으로 마을이 바로 생기고 3D 마을로 들어갑니다
 //
 // 💡 왜 로그인을 맨 뒤로?
@@ -23,13 +23,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { LanguageButton } from "@/components/LanguageButton";
-import { CharacterEditor } from "@/components/character/CharacterEditor";
+import { DressCarousel } from "@/components/character/DressCarousel";
 import { LoginButtons } from "@/components/auth/LoginButtons";
 import { LoginSheet } from "@/components/auth/LoginSheet";
 import { noticeText } from "@/components/auth/LoginScreen";
 import { VillageKindCards } from "@/components/villages/VillageKindCards";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
 import { parseAuthError, type AuthError } from "@/lib/auth/next";
+import { finalizeParts } from "@/lib/character/dressState";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
 import {
   draftFinishPath,
@@ -43,9 +44,8 @@ import {
 } from "@/lib/start/draft";
 import { recordStartStep } from "@/lib/start/funnelLog";
 import { recordInviteGuestStep, recordInviteLanding, visitorKey } from "@/lib/village/inviteLog";
-import { UI_COLORS } from "@/lib/village/theme";
-import { HOME_POSTER_SRC, HOME_VIDEO_SRC, HomeScene } from "./HomeScene";
 import { StartBackdrop } from "./StartBackdrop";
+import { DRESS_BG_SRC, StartDressScene } from "./StartDressScene";
 import type { CharacterParts, VillageKind } from "@/types/domain";
 
 type Step = "kind" | "dress" | "login";
@@ -205,29 +205,85 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
   const onLoginTap = (provider: string) =>
     invite ? recordInviteGuestStep(invite.code, "guest_login_tap") : recordStartStep("login_tap", provider);
 
-  // 옷을 입히는 동안 ③ 단계의 배경(첫 장면 그림 → 영상)을 미리 받아 둡니다 (로그인 화면이 비어 보이지 않게)
+  // ①에서 ② 배경 사진(10단계 트리)을 미리 받아 둡니다 (옷 입히기로 넘어갔을 때 빈 화면이 보이지 않게)
   useEffect(() => {
-    if (step !== "dress") return;
+    if (step !== "kind") return;
     const img = new Image();
-    img.src = HOME_POSTER_SRC;
-    fetch(HOME_VIDEO_SRC).catch(() => {});
+    img.src = DRESS_BG_SRC;
   }, [step]);
 
   // 단계 칸에 붙일 움직임 (key={step}이 바뀌면 칸이 새로 그려져 움직임이 처음부터 나옵니다)
   const stepIn = direction ? STEP_IN[direction] : "";
+
+  // 초대 모드: 어느 마을에 초대받았는지 (첫 화면의 초대 표시와 같은 금빛 알약)
+  const invitePill = invite && (
+    <p
+      className="relative mx-auto max-w-full break-words rounded-full border px-5 py-2 text-center text-sm font-semibold backdrop-blur-md"
+      style={{ backgroundColor: "rgba(20, 26, 54, 0.55)", borderColor: "#f0d9a466", color: "#f0d9a4" }}
+    >
+      {t.invitedTo.replace("{name}", invite.villageName)}
+    </p>
+  );
 
   return (
     <div className="relative flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
       {/* 배경: 아래쪽 불빛 번짐 + 천천히 내리는 눈 (12.8) */}
       <StartBackdrop />
       {/* ③ 단계: 내 집 앞에서 손을 흔드는 내 캐릭터 (단계 칸 밖에 두어야 화면에 딱 붙습니다) */}
-      {step === "login" && <HomeScene parts={parts} houseLabel={t.myHouse} bubble={t.homeSceneBubble} label={t.customize} />}
-      {/* 위 줄: 뒤로 가기 + 언어 고르기. relative: 배경보다 위에 그립니다 */}
+      {/* ②·③ 배경: 10단계 트리 앞에 선 내 캐릭터 (12.10). ③ 로그인에서는 배경이 바뀌지 않고 그 자리에서 손을 흔듭니다
+          💡 두 단계에서 같은 자리에 그려서, 단계가 바뀌어도 장면이 새로 만들어지지 않고 그대로 이어집니다 */}
+      {(step === "dress" || step === "login") && (
+        <StartDressScene parts={parts} label={t.customize} wave={step === "login"} bubble={t.homeSceneBubble} />
+      )}
+      {/* ② 옷 입히기 (12.10 E2): 10단계 트리 앞에 선 내 캐릭터 + 위에 얹은 고르기 화면 (위 줄·초대 표시도 고르기 화면이 그립니다) */}
+      {step === "dress" && (
+        <>
+          <h1 className="sr-only">{t.customize}</h1>
+          <DressCarousel
+            parts={parts}
+            onChange={setParts}
+            onConfirm={() => finishDress(finalizeParts(parts))}
+            topLeft={
+              invite ? (
+                // 초대 모드의 첫 단계: 돌아갈 앞 단계가 없습니다
+                <span aria-hidden="true" className="size-11" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => goBack("kind")}
+                  aria-label={t.startBack}
+                  className="flex size-11 items-center justify-center rounded-full bg-[#141a36]/55 text-white transition active:scale-90"
+                >
+                  <ChevronLeft className="size-6" aria-hidden="true" />
+                </button>
+              )
+            }
+            // 언어 고르기는 ①·③ 단계에만 둡니다 (② 위 줄에 여자/남자와 함께 두면 좁아서 겹침)
+            topRight={<span aria-hidden="true" className="size-11" />}
+            notice={invitePill}
+            footer={
+              // (12.9) 초대 모드: 이미 이 마을 주민인데 로그인이 풀린 브라우저로 링크를 다시 연 사람 → 옷 입히기를 건너뛰고 로그인
+              invite && (
+                <p className="flex items-center justify-center gap-1 text-[12px] text-white/70">
+                  {t.inviteResidentLogin}
+                  <button
+                    type="button"
+                    onClick={() => setShowResidentLogin(true)}
+                    className="min-h-11 px-1 font-semibold text-white/90 underline underline-offset-4 transition hover:text-white"
+                  >
+                    {t.loginLink}
+                  </button>
+                </p>
+              )
+            }
+          />
+        </>
+      )}
+
+      {/* 위 줄: 뒤로 가기 + 언어 고르기. relative: 배경보다 위에 그립니다 (② 옷 입히기는 고르기 화면이 따로 그림) */}
+      {step !== "dress" && (
       <div className="relative flex items-center justify-between">
-        {invite && step === "dress" ? (
-          // 초대 모드의 첫 단계: 돌아갈 앞 단계가 없어서 빈 자리만 둡니다 (언어 버튼이 오른쪽에 그대로 있도록)
-          <span aria-hidden="true" className="size-11" />
-        ) : step === "kind" ? (
+        {step === "kind" ? (
           <Link href="/" aria-label={t.startBack} className="-ml-2 flex size-11 items-center justify-center rounded-full text-white/80 transition hover:text-white active:scale-90">
             <ChevronLeft className="size-6" aria-hidden="true" />
           </Link>
@@ -236,23 +292,18 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
             type="button"
             onClick={() => goBack(step === "login" ? "dress" : "kind")}
             aria-label={t.startBack}
-            className="-ml-2 flex size-11 items-center justify-center rounded-full text-white/80 transition hover:text-white active:scale-90"
+            // ② 옷 입히기와 같은 어두운 동그라미 버튼 (밝은 트리 사진 위에서도 잘 보이게, 12.10 사용자 요청)
+            className="flex size-11 items-center justify-center rounded-full bg-[#141a36]/55 text-white transition active:scale-90"
           >
             <ChevronLeft className="size-6" aria-hidden="true" />
           </button>
         )}
         <LanguageButton tone="dark" />
       </div>
-
-      {/* 초대 모드: 어느 마을에 초대받았는지 (첫 화면의 초대 표시와 같은 금빛 알약) */}
-      {invite && (
-        <p
-          className="relative mx-auto max-w-full break-words rounded-full border px-5 py-2 text-center text-sm font-semibold backdrop-blur-md"
-          style={{ backgroundColor: "rgba(20, 26, 54, 0.55)", borderColor: "#f0d9a466", color: "#f0d9a4" }}
-        >
-          {t.invitedTo.replace("{name}", invite.villageName)}
-        </p>
       )}
+
+      {/* 초대 모드: 어느 마을에 초대받았는지 (② 옷 입히기에서는 고르기 화면 위쪽에 보임) */}
+      {step !== "dress" && invitePill}
 
       {/* 로그인 실패·취소 뒤 돌아왔을 때의 안내 (12.9). 로그인 단계에서만 */}
       {step === "login" && authError && (
@@ -273,29 +324,6 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
         </div>
       )}
 
-      {step === "dress" && (
-        // 마을 안 꾸미기 창과 같은 흰 패널 위에 그대로 올립니다
-        <div key="dress" className={`relative flex flex-col gap-3 rounded-[28px] bg-white px-5 pb-5 pt-4 ${stepIn}`} style={{ color: UI_COLORS.navy }}>
-          <h1 className="text-[17px] font-bold tracking-tight">{t.customize}</h1>
-          <CharacterEditor initial={parts} onConfirm={finishDress} />
-        </div>
-      )}
-
-      {/* (12.9) 초대 모드: 이미 이 마을 주민인데 로그인이 풀린 브라우저(인스타 앱 안·오래 안 들어온 아이폰 등)로 링크를 다시 연 사람.
-          옷 입히기를 건너뛰고 바로 로그인 → 초대 화면이 "이미 주민"을 알아보고 그 마을로 보냅니다 (lib/auth/next.ts resolveAfterLogin)
-          💡 처음 온 사람이 잘못 눌러도 예전 방식(닉네임 정하고 입주 → 꾸미기 창)으로 들어갈 수 있습니다 */}
-      {invite && step === "dress" && (
-        <p className="relative -mt-2 flex items-center justify-center gap-1 text-[12px] text-white/60">
-          {t.inviteResidentLogin}
-          <button
-            type="button"
-            onClick={() => setShowResidentLogin(true)}
-            className="min-h-11 px-1 font-semibold text-white/90 underline underline-offset-4 transition hover:text-white"
-          >
-            {t.loginLink}
-          </button>
-        </p>
-      )}
       {invite && (
         <LoginSheet
           open={showResidentLogin}
