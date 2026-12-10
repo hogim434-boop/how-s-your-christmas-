@@ -46,6 +46,45 @@ const RISE = "motion-safe:animate-[title-rise_900ms_cubic-bezier(0.2,0.8,0.2,1)_
 /** 등장을 ms(밀리초)만큼 늦춥니다. 위에서부터 차례로 나타나게 하려고 요소마다 다른 값을 줍니다 */
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
+/** 눈송이가 떨어지기 시작하는 자리(버튼 너비 %)와 시작 시각(초): 4초에 한 바퀴, 1초 남짓마다 하나씩 */
+const SNOWFLAKES = [
+  { left: 22, delay: 0 },
+  { left: 58, delay: 1.4 },
+  { left: 81, delay: 2.6 },
+  { left: 40, delay: 3.3 },
+];
+
+/** 「村を作る」 버튼 위에 쌓인 눈 + 가끔 떨어지는 눈송이 (12.10 B안).
+ *  눈 모양은 그림(SVG) 한 장이라 가볍고, "동작 줄이기"를 켠 사람에게는 눈송이가 떨어지지 않습니다(motion-safe) */
+function ButtonSnow() {
+  return (
+    <>
+      {/* 쌓인 눈: 버튼 윗변을 따라 덮이고 몇 군데 아래로 살짝 흘러내린 모양 */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 314 22"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-x-1.5 -top-[9px] h-[22px] w-[calc(100%-12px)]"
+        style={{ filter: "drop-shadow(0 2px 2px rgba(40, 10, 20, 0.35))" }}
+      >
+        <path
+          d="M24 10 C40 0 274 0 290 10 C300 14 304 18 296 18 C290 18 288 14 282 15 C276 16 278 22 270 22 C262 22 264 15 256 15 L190 15 C184 15 184 20 178 20 C172 20 172 15 166 15 L100 15 C94 15 94 21 87 21 C80 21 81 15 74 15 L40 15 C34 15 32 19 24 18 C14 17 14 14 24 10 Z"
+          fill="#fbfdff"
+        />
+      </svg>
+      {/* 눈 끝에서 톡 떨어지는 눈송이 */}
+      {SNOWFLAKES.map((flake) => (
+        <span
+          key={flake.left}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2 size-[5px] rounded-full bg-white opacity-0 motion-safe:animate-[cta-snowflake_4s_linear_infinite]"
+          style={{ left: `${flake.left}%`, animationDelay: `${flake.delay}s` }}
+        />
+      ))}
+    </>
+  );
+}
+
 interface LoginScreenProps {
   /** 초대 링크의 코드 (초대로 온 것이 아니면 없음) */
   inviteCode?: string;
@@ -235,21 +274,26 @@ export function LoginScreen({ inviteCode, inviteVillageName, next, error, notice
             {/* 큰 버튼 하나. 로그인 없이 마을 만들기를 시작합니다 (누구와 → 옷 입히기 → 로그인, app/start)
                 12.8 버튼 D안 「크리스마스 레드」: 짙은 와인색 단색 + 크림색 글자 (금빛 그러데이션·번짐은 촌스러워서 뺌).
                 💡 조사: 속이 꽉 찬 단색 버튼이 테두리·유리 버튼보다 잘 눌리고(CXL), 남색 밤 영상의 반대색인 빨강이 눈에 띕니다 */}
-            <Link
-              href="/start"
-              onClick={() => recordStartStep("start_tap")}
-              className={`${rise} flex h-[58px] items-center justify-center rounded-full text-[17px] font-bold tracking-[0.06em] transition hover:brightness-110 active:scale-[0.98]`}
-              style={{
-                ...delay(520),
-                backgroundColor: "#9e1f2c",
-                color: "#fff4e4",
-                border: "1px solid rgba(255, 214, 170, 0.35)",
-                // 위쪽 얇은 빛(입체감) + 아래 그림자(영상 위에 떠 보이게)
-                boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 28px rgba(60, 6, 12, 0.5)",
-              }}
-            >
-              {t.startCta}
-            </Link>
+            {/* 12.10 B안 「눈 쌓인 버튼」: 버튼 위에 눈이 소복이 쌓이고 가끔 눈송이가 떨어집니다.
+                "눌러!" 하고 재촉하는 표시(손가락·테두리 물결) 대신 버튼 자체를 크리스마스 장식처럼 보이게 해서 눈이 가게 합니다.
+                떠오르기 움직임(rise)은 눈과 버튼이 함께 올라오도록 바깥 상자에 겁니다 */}
+            <div className={`${rise} relative`} style={delay(520)}>
+              <Link
+                href="/start"
+                onClick={() => recordStartStep("start_tap")}
+                className="flex h-[58px] items-center justify-center rounded-full text-[17px] font-bold tracking-[0.06em] transition hover:brightness-110 active:scale-[0.98]"
+                style={{
+                  backgroundColor: "#9e1f2c",
+                  color: "#fff4e4",
+                  border: "1px solid rgba(255, 214, 170, 0.35)",
+                  // 위쪽 얇은 빛(입체감) + 아래 그림자(영상 위에 떠 보이게)
+                  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 28px rgba(60, 6, 12, 0.5)",
+                }}
+              >
+                {t.startCta}
+              </Link>
+              <ButtonSnow />
+            </div>
             {/* 크리스마스까지 남은 날 (편지가 열리는 진짜 마감): 버튼 아래 작은 금빛 글자. 12.25 당일부터는 숨깁니다 */}
             {/* 💡 계산 전에도 같은 높이(h-4)의 빈 줄을 두어, 날짜가 나중에 나타나며 큰 버튼을 위로 밀지 않게 합니다
                 (화면은 아래쪽에 붙어 있어서, 아래에 줄이 생기면 버튼이 올라갑니다. 누르려는 순간 버튼이 움직이면 안 됩니다) */}

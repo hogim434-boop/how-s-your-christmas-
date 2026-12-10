@@ -752,3 +752,20 @@
     transform: translate3d(var(--drift, 12px), 108vh, 0);
   }
 }
+/* 첫 화면 「村を作る」 버튼 위 쌓인 눈에서 떨어지는 눈송이 (LoginScreen.tsx ButtonSnow, 12.10) */
+@keyframes cta-snowflake {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  10% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, 70px);
+  }
+}
