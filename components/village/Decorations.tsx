@@ -12,11 +12,12 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Kit } from "./Kit";
+import { BatchedKit, KitBatch } from "./KitBatch";
 import { SantaDoll } from "./SantaDoll";
 import { GallopingReindeer, type Gallop } from "./GallopingReindeer";
 import { upgradedMaterial } from "./upgradedOrnaments";
 import { PopIn, RevealContext, RevealSparkles, blinkScale, emitSparkle, useInstancedReveal, useReveal, type Reveal } from "./reveal";
-import { BulbString, stringPoint } from "./BulbString";
+import { BulbStrings, stringPoint } from "./BulbString";
 import { NIGHT_GLOW, useNight } from "./nightContext";
 import { VfxFireworks, type FireworkShell } from "./VfxFireworks";
 import { softDot } from "./particles";
@@ -88,18 +89,14 @@ function StringLights() {
       <mesh geometry={wire}>
         <meshStandardMaterial color={LAMP_STRING.wireColor} roughness={0.9} />
       </mesh>
-      {pairs.map((p, i) => (
-        // 새로 생길 때는 줄마다 차례로, 전구도 하나씩 켜집니다
-        <BulbString
-          key={i}
-          from={p.from}
-          to={p.to}
-          sag={LAMP_STRING.sag}
-          count={LAMP_STRING.count}
-          size={LAMP_STRING.size}
-          reveal={{ stage: 1, delay: i * 0.22 }}
-        />
-      ))}
+      {/* 모든 줄의 전구를 한 번에 그립니다 (12.10: 줄마다 1번 → 전체 1번). 새로 생길 때는 줄마다 차례로, 전구도 하나씩 켜집니다 */}
+      <BulbStrings
+        strings={pairs}
+        sag={LAMP_STRING.sag}
+        count={LAMP_STRING.count}
+        size={LAMP_STRING.size}
+        reveal={{ stage: 1, gap: 0.22 }}
+      />
     </group>
   );
 }
@@ -113,10 +110,10 @@ function AmbientProps() {
   return (
     <group>
       <PopIn stage={1} delay={0.3} sparkleY={0.9} position={[Math.sin(snowman.a) * snowman.r, 0, Math.cos(snowman.a) * snowman.r]}>
-        <Kit pack="kaykit" name="snowman_A" scale={1.1} rotation={[0, Math.PI / 3, 0]} />
+        <BatchedKit name="snowman_A" scale={1.1} rotation={[0, Math.PI / 3, 0]} />
       </PopIn>
       <PopIn stage={1} delay={0.5} sparkleY={0.4} position={[Math.sin(pile.a) * pile.r, 0, Math.cos(pile.a) * pile.r]}>
-        <Kit pack="kaykit" name="snowball_pile" scale={1.2} />
+        <BatchedKit name="snowball_pile" scale={1.2} />
       </PopIn>
     </group>
   );
@@ -126,9 +123,9 @@ function AmbientProps() {
 function SledLoad() {
   return (
     <group position={[0, 0.3, -0.62]}>
-      <Kit pack="kaykit" name="present_D_green" scale={0.8} position={[0, 0, -0.1]} />
-      <Kit pack="kaykit" name="present_A_red" scale={0.7} position={[0.1, 0.8, -0.1]} rotation={[0, 0.5, 0]} />
-      <Kit pack="kaykit" name="present_sphere_B_green" scale={0.6} position={[-0.22, 0, 0.42]} />
+      <BatchedKit name="present_D_green" scale={0.8} position={[0, 0, -0.1]} />
+      <BatchedKit name="present_A_red" scale={0.7} position={[0.1, 0.8, -0.1]} rotation={[0, 0.5, 0]} />
+      <BatchedKit name="present_sphere_B_green" scale={0.6} position={[-0.22, 0, 0.42]} />
     </group>
   );
 }
@@ -1026,7 +1023,7 @@ function Gifts({ level }: { level: number }) {
       {placed.map((g, i) => (
         // i번째 선물은 (i + 1)단계에 생깁니다
         <PopIn key={i} stage={i + 1} delay={0.15} sparkleY={0.5} position={[g.x, g.y, g.z]} rotation={[0, g.rot, 0]}>
-          <Kit pack="kaykit" name={g.model} scale={GIFT_SCALE} />
+          <BatchedKit name={g.model} scale={GIFT_SCALE} />
         </PopIn>
       ))}
     </group>
@@ -1156,7 +1153,8 @@ function PresentTrain() {
     });
   });
   return (
-    <group>
+    // 기차 칸은 움직이므로 그림자를 만들지 않는 묶음에 따로 담습니다 (칸 3개 = 그리기 1번 + 기관차 앞 불빛 1번, 12.10)
+    <KitBatch noShadowCast>
       <PopIn stage={5} sparkle={0}>
         <TrainTrack />
       </PopIn>
@@ -1171,11 +1169,11 @@ function PresentTrain() {
         >
           {/* 칸마다 앞에서부터 차례로 톡 나타납니다 */}
           <PopIn stage={5} delay={0.3 + i * 0.2} sparkleY={0.6}>
-            <Kit pack="kaykit" name={car.name} scale={TRAIN.scale} />
+            <BatchedKit name={car.name} scale={TRAIN.scale} />
           </PopIn>
         </group>
       ))}
-    </group>
+    </KitBatch>
   );
 }
 
@@ -1229,7 +1227,8 @@ export function Decorations({ level, ornaments, onOrnamentPick, santaFlying = fa
 
   return (
     <RevealContext.Provider value={reveal}>
-    <group>
+    {/* 광장 KayKit 소품(선물·눈사람·눈덩이·썰매 짐)을 한 번에 그리는 묶음 (12.10: 소품마다 1번 → 전체 1번, KitBatch.tsx) */}
+    <KitBatch>
       <RevealSparkles />
       {keys.has("string_lights") && <StringLights />}
       <AmbientProps />
@@ -1240,7 +1239,7 @@ export function Decorations({ level, ornaments, onOrnamentPick, santaFlying = fa
       {keys.has("tree_lights_upgrade") && !hideTreeDecor && <TreeTwinkleLights sparse={sparseTreeLights} />}
       {keys.has("star") && <StarAndFireworks dimFireworks={christmas} shells={fireworkShells} hideStar={hideStar} />}
       <Gifts level={level} />
-    </group>
+    </KitBatch>
     </RevealContext.Provider>
   );
 }

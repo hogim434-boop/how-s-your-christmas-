@@ -8,6 +8,7 @@ import { InstancedKit, placement } from "./InstancedKit";
 import { useNight } from "./nightContext";
 import { LAMP_SCALE, lampPositions } from "@/lib/village/layout";
 import * as THREE from "three";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 const POSITIONS = lampPositions();
 /** 가로등 자리들. 같은 모델이라 한 번에 그립니다 (InstancedKit) */
@@ -21,9 +22,13 @@ const GLASS = { y: 3.34, size: 0.4 };
 const GLOW_COLOR = new THREE.Color("#ffc77a").multiplyScalar(4);
 
 /** 사진 촬영(촬영 모드)에서만: 구도를 가리는 가로등을 숨깁니다 (window.__photoHideLamps). 평소에는 비어 있습니다 */
+const NO_HIDDEN: readonly number[] = [];
 function hiddenLamps(): readonly number[] {
-  return (typeof window !== "undefined" && window.__photoHideLamps) || [];
+  return (typeof window !== "undefined" && window.__photoHideLamps) || NO_HIDDEN;
 }
+
+/** 등불 유리 상자 모양 (모든 가로등이 같이 씁니다) */
+const GLASS_GEOMETRY = new THREE.BoxGeometry(GLASS.size, GLASS.size * 0.85, GLASS.size);
 
 export function Lamps() {
   const night = useNight();
@@ -32,13 +37,37 @@ export function Lamps() {
   return (
     <group>
       <InstancedKit pack="kaykit" name="lantern" matrices={matrices} />
-      {night &&
-        POSITIONS.map((p, i) => hidden.includes(i) ? null : (
-          <mesh key={i} position={[p.x, GLASS.y * LAMP_SCALE, p.z]} scale={LAMP_SCALE}>
-            <boxGeometry args={[GLASS.size, GLASS.size * 0.85, GLASS.size]} />
-            <meshBasicMaterial color={GLOW_COLOR} toneMapped={false} />
-          </mesh>
-        ))}
+      {night && <LampGlass hidden={hidden} />}
     </group>
+  );
+}
+
+/**
+ * 밤에 등불 유리 안에서 빛나는 상자들을 한 번에 그립니다 (InstancedMesh, 그리기 명령 1번).
+ * ⚡ 12.10 성능: 예전에는 가로등마다 상자를 따로 그려서 화면에 보이는 가로등 수만큼 그리기 명령이 나갔습니다.
+ *    자리·크기·색은 예전과 똑같습니다.
+ */
+function LampGlass({ hidden }: { hidden: readonly number[] }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const spots = useMemo(
+    () =>
+      POSITIONS.flatMap((p, i) =>
+        hidden.includes(i) ? [] : [placement([p.x, GLASS.y * LAMP_SCALE, p.z], 0, LAMP_SCALE)],
+      ),
+    [hidden],
+  );
+  useLayoutEffect(() => {
+    const m = mesh.current;
+    if (!m) return;
+    spots.forEach((matrix, i) => m.setMatrixAt(i, matrix));
+    m.instanceMatrix.needsUpdate = true;
+    // 전체를 감싸는 범위를 다시 계산해야 화면 밖으로 잘못 판단되어 사라지지 않습니다
+    m.computeBoundingSphere();
+  }, [spots]);
+  if (spots.length === 0) return null;
+  return (
+    <instancedMesh key={spots.length} ref={mesh} args={[GLASS_GEOMETRY, undefined, spots.length]}>
+      <meshBasicMaterial color={GLOW_COLOR} toneMapped={false} />
+    </instancedMesh>
   );
 }
