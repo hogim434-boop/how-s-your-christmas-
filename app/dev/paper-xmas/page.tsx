@@ -14,7 +14,7 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 const SAMPLE = "メリークリスマス！\n今年もたくさん遊んでくれてありがとう。\n来年も一緒にいろんな所に行こうね。";
 const LIST: { key: XmasKey; label: string }[] = [
   { key: "santa", label: "① サンタの夜空" },
-  { key: "musicbox", label: "② オルゴールツリー（🔔を押す）" },
+  { key: "musicbox", label: "② オルゴールツリー（押す）" },
   { key: "snowglobe", label: "③ スノードーム（押す・振る）" },
   { key: "fireplace", label: "④ 暖炉の夜" },
   { key: "wreath", label: "⑤ 金箔リース" },

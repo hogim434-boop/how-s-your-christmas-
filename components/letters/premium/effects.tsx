@@ -592,13 +592,10 @@ export const PP_KEYFRAMES = `
 }
 `;
 
-/** 편지지 안의 "눌러 보세요" 안내 글자 (편지지를 쓰는·읽는 사람의 화면 언어로) */
-const TAP_HINTS = {
-  shake: { ja: "ふってみて", ko: "흔들어 보세요", en: "Shake me" },
-  open: { ja: "あけてみて", ko: "열어 보세요", en: "Open me" },
-  ring: { ja: "ならしてみて", ko: "울려 보세요", en: "Ring me" },
-} as const;
+/** 편지지 안의 "눌러 보세요" 안내 글자 (편지지를 쓰는·읽는 사람의 화면 언어로)
+ *  12.10: 흔들기·열기·울리기·듣기로 나뉘어 있던 문구를 모두 "눌러 보세요" 하나로 통일 */
+const TAP_HINT = { ja: "押してみて", ko: "눌러 보세요", en: "Tap me" } as const;
 
-export function useTapHint(kind: keyof typeof TAP_HINTS) {
-  return TAP_HINTS[kind][useContext(LocaleContext)];
+export function useTapHint() {
+  return TAP_HINT[useContext(LocaleContext)];
 }

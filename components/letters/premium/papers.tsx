@@ -245,6 +245,7 @@ const TREE_BULBS: [number, number, string, "a" | "b"][] = [
 ];
 
 function MusicBoxDecor() {
+  const hint = useTapHint();
   const boxRef = useRef<HTMLSpanElement>(null);
   const [playing, setPlaying] = useState(false);
   const audio = useRef<{ ctx: AudioContext; timers: number[] } | null>(null);
@@ -354,16 +355,16 @@ function MusicBoxDecor() {
           <path d="M60 190 H280" stroke="#e8d8bc" strokeWidth="3" strokeLinecap="round" />
         </svg>
       </span>
-      {/* 🔔 오르골 버튼 */}
+      {/* 트리 그림 전체가 오르골 스위치 (12.9: 따로 떠 있던 흰 동그라미 🔔 버튼 대신, 다른 편지지처럼 그림을 눌러서 울림) */}
       <button
         type="button"
         onClick={play}
         aria-label={playing ? "オルゴールを止める" : "オルゴールを鳴らす"}
-        className="absolute right-3 top-3 z-10 flex size-11 items-center justify-center rounded-full bg-white/90 text-lg shadow-md"
-        style={{ animation: playing ? "pp-ring 0.5s ease-in-out infinite" : "xm-hint 2.4s ease-in-out infinite" }}
-      >
-        {playing ? "♪" : "🔔"}
-      </button>
+        className="absolute inset-x-0 top-0 z-10 h-[200px]"
+      />
+      <p aria-hidden="true" className={`${LAYER} inset-x-0 top-[198px] text-center text-[11px] tracking-[0.15em]`} style={{ color: "#b0904a" }}>
+        {playing ? "♪ ♫ ♪" : hint}
+      </p>
       <Glitter count={12} color="#e8b94a" />
     </>
   );
@@ -380,7 +381,7 @@ const GLOBE_FLAKES = Array.from({ length: 26 }, (_, i) => ({
 }));
 
 function SnowGlobeDecor() {
-  const hint = useTapHint("shake");
+  const hint = useTapHint();
   const [storm, setStorm] = useState(0);
   const lastShake = useRef(0);
 
@@ -603,12 +604,6 @@ const XMAS_KEYFRAMES = `
   100% { transform: translate3d(360px, -20px, 0) rotate(-6deg); }
 }
 .xm-idle { animation: pp-blink 1.6s ease-in-out infinite; }
-@keyframes xm-hint {
-  0%, 80%, 100% { transform: rotate(0deg); }
-  85% { transform: rotate(-14deg); }
-  90% { transform: rotate(14deg); }
-  95% { transform: rotate(-8deg); }
-}
 @keyframes xg-fall {
   0% { transform: translate3d(0, -30px, 0); opacity: 0; }
   10% { opacity: 1; }

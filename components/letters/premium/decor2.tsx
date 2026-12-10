@@ -188,29 +188,17 @@ function Confetti({ burst, x, y }: { burst: number; x: string; y: string }) {
   );
 }
 
-/** 종소리 (소리 합성): 맑은 금속음 몇 겹 */
-function ringBell(ctxRef: { current: AudioContext | null }) {
-  const ctx = ctxRef.current ?? new AudioContext();
-  ctxRef.current = ctx;
-  const t = ctx.currentTime + 0.02;
-  [
-    [1318.5, 0.18],
-    [1318.5 * 2.76, 0.05],
-    [1318.5 * 5.4, 0.02],
-    [987.8, 0.12],
-  ].forEach(([freq, peak], i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    const start = t + (i === 3 ? 0.18 : 0);
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(peak, start + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.8);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 1.9);
-  });
+/** 종소리 (12.10: 직접 합성하던 소리 대신 실제로 녹음한 벨 소리 파일로 교체)
+ *  출처: BigSoundBank "Bell #4" (Joseph SARDIN, CC0) https://bigsoundbank.com/bell-4-s2116.html
+ *  원본 5.5초 중 소리가 나는 앞 3.2초만 잘라 쓰고, 끝은 부드럽게 줄였습니다. */
+const BELL_SRC = "/letters/sounds/bell.mp3";
+
+function ringBell(audioRef: { current: HTMLAudioElement | null }) {
+  const audio = audioRef.current ?? new Audio(BELL_SRC);
+  audioRef.current = audio;
+  audio.currentTime = 0; // 울리는 중에 또 누르면 처음부터 다시
+  // 소리를 막아 둔 브라우저에서는 조용히 넘어갑니다 (그림은 그대로 흔들림)
+  void audio.play().catch(() => {});
 }
 
 // ── 6 진저브레드 ──
@@ -460,7 +448,7 @@ function ReindeerDecor() {
 
 // ── 10 선물 (누르면 뚜껑이 열리며 색종이) ──
 function PresentsDecor() {
-  const hint = useTapHint("open");
+  const hint = useTapHint();
   const [burst, setBurst] = useState(0);
   return (
     <>
@@ -617,15 +605,15 @@ function Bell({ x, flip, ringKey }: { x: number; flip?: boolean; ringKey: number
 }
 
 function BellsDecor() {
-  const hint = useTapHint("ring");
+  const hint = useTapHint();
   const [ring, setRing] = useState(0);
-  const ctx = useRef<AudioContext | null>(null);
+  const bellAudio = useRef<HTMLAudioElement | null>(null);
   return (
     <>
       <TapArea
         label="ベルを鳴らす"
         onTap={() => {
-          ringBell(ctx);
+          ringBell(bellAudio);
           setRing((n) => n + 1);
         }}
       >
