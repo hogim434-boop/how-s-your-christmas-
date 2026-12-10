@@ -13,7 +13,7 @@
 // 이 부품은 "보내기를 누르면 onSubmit(글, 편지지)을 부른다"까지만 합니다.
 // 실제로 어디에 저장하는지는 모릅니다 → 나중에 진짜 서버로 바꿔도 이 파일은 그대로 둘 수 있습니다.
 
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { Check, ChevronLeft, ChevronRight, Lock, RotateCcw, Send } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
@@ -58,9 +58,48 @@ const ROW_PAD = 4;
 const LINE_HEIGHT = 32;
 /** 보내기 연출 길이(ms). 아래 봉투에 건 움직임 클래스의 1300ms와 같아야 합니다 */
 const SEND_ANIMATION_MS = 1300;
+/** 편지지 안에서 그림 여백을 뺀 "글 자리"에 늘 있어야 하는 높이(px): 받는 사람 줄 + 간격 + 아래 글자 수·보내는 사람 줄 + 테두리 */
+const PAPER_CHROME = 64;
+/** 글 칸이 적어도 이만큼(3줄)은 보이도록 합니다 (12.11: 아이폰에서 유료 편지지 글 칸이 0이 되던 문제) */
+const MIN_TEXT_HEIGHT = LINE_HEIGHT * 3;
+/** 그림을 이것보다 더 작게는 줄이지 않습니다 (너무 작으면 그림을 알아볼 수 없어서) */
+const MIN_DECOR_SCALE = 0.5;
+
+/** "214px 28px 30px" 같은 여백 글을 위·오른쪽·아래·왼쪽 숫자 4개로 나눕니다 (CSS 여백 쓰는 법과 같은 규칙) */
+function parsePadding(padding: string): [number, number, number, number] {
+  const v = padding.trim().split(/\s+/).map((x) => parseFloat(x) || 0);
+  const [top, right = top, bottom = top, left = right] = v;
+  return [top, right, bottom, left];
+}
+
+/**
+ * 편지지 상자의 높이를 잽니다. 상자 크기가 바뀌면(키보드가 올라올 때 등) 다시 잽니다.
+ * 💡 ResizeObserver: 크기가 바뀔 때마다 알려 주는 브라우저 기능입니다
+ * 💡 콜백 ref: 상자가 화면에 붙는 순간 재기 시작하고, 떨어지면(return 함수) 멈춥니다
+ */
+function useBoxHeight() {
+  const [height, setHeight] = useState(0);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, height };
+}
+
+/** 그림 여백 때문에 글 칸이 3줄보다 작아지면, 그림을 줄일 비율(0.5~1)을 돌려줍니다 */
+function decorScaleFor(boxHeight: number, padTop: number, padBottom: number) {
+  // 아직 높이를 못 쟀거나(0) 여백이 없으면 줄이지 않습니다
+  if (boxHeight === 0 || padTop + padBottom === 0) return 1;
+  const room = boxHeight - PAPER_CHROME - MIN_TEXT_HEIGHT; // 그림 여백에 쓸 수 있는 높이
+  return Math.min(1, Math.max(MIN_DECOR_SCALE, room / (padTop + padBottom)));
+}
 
 export function LetterForm({ toName, fromName, initial, draft, mode, closed, onDraftChange, onSubmit, premium }: LetterFormProps) {
   const t = useMessages();
+  // 편지지 상자 높이 (화면이 작을 때 그림을 줄이는 데 씁니다). 훅은 아래 "편지 끝" 화면으로 빠지기 전에 불러야 합니다
+  const { ref: paperBox, height: paperBoxHeight } = useBoxHeight();
   // 지금 편지지에 적힌 글과 고른 편지지. 임시 저장된 글이 있으면 그것으로 시작합니다
   const [content, setContent] = useState(draft?.content ?? initial.content);
   const [paper, setPaper] = useState<PaperKey>(draft?.paper ?? initial.paper);
@@ -152,6 +191,16 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
   const look = paperHidden
     ? { ...PAPER_LOOK.plain, background: { backgroundColor: "#ece7de" }, padding: PAPER_LOOK[paper].padding }
     : PAPER_LOOK[paper];
+  // 화면이 작으면(아이폰 Safari 등) 그림과 위·아래 여백을 같은 비율로 줄여 글 칸을 지킵니다
+  const [padTop, padRight, padBottom, padLeft] = parsePadding(look.padding);
+  const decorScale = decorScaleFor(paperBoxHeight, padTop, padBottom);
+  const paperPadding = `${padTop * decorScale}px ${padRight}px ${padBottom * decorScale}px ${padLeft}px`;
+  // 장식 그림 층: 상자보다 1/비율만큼 크게 만든 뒤 비율만큼 줄이면, 꽉 차는 테두리는 그대로 꽉 차고
+  // 크기가 정해진 그림(트리·달 등)만 작아집니다. 비율이 1이면 아무것도 바꾸지 않습니다
+  const decorLayer: CSSProperties =
+    decorScale < 1
+      ? { width: `${100 / decorScale}%`, height: `${100 / decorScale}%`, transform: `scale(${decorScale})`, transformOrigin: "0 0" }
+      : { width: "100%", height: "100%" };
   const length = letterLength(content);
   const check = validateLetter(content);
   // 고치기 모드에서 글도 편지지도 그대로면 다시 보낼 필요가 없습니다
@@ -272,7 +321,8 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
           (sending ? "animate-[letter-fold_450ms_ease-in_forwards]" : "")
         }
         // 바탕 무늬 + 편지지마다 다른 여백·글자 색. --ph는 아래 입력칸의 안내 글자(placeholder) 색으로 쓰입니다
-        style={{ ...look.background, padding: look.padding, color: look.ink, "--ph": look.placeholder } as CSSProperties}
+        ref={paperBox}
+        style={{ ...look.background, padding: paperPadding, color: look.ink, "--ph": look.placeholder } as CSSProperties}
       >
         {/* 테두리·나뭇가지·뜨개 띠 같은 장식 그림 (PaperDecor.tsx) */}
         {paperHidden ? (
@@ -285,10 +335,15 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
             className="pointer-events-none absolute inset-0 opacity-25 [&_*]:[animation-play-state:paused]!"
             style={{ filter: "brightness(0)" }}
           >
-            <PaperDecor paper={paper} />
+            <span className="absolute left-0 top-0" style={decorLayer}>
+              <PaperDecor paper={paper} />
+            </span>
           </span>
         ) : (
-          <PaperDecor paper={paper} />
+          // 💡 이 층은 눌림을 막지 않습니다: 그림 속 누르는 자리(오르골 등)가 계속 눌려야 하기 때문입니다
+          <span className="absolute left-0 top-0" style={decorLayer}>
+            <PaperDecor paper={paper} />
+          </span>
         )}
         {/* 방금 결제하고 돌아왔을 때 한 번만: 금가루가 가운데에서 퍼집니다 */}
         {premium?.justUnlocked && <UnlockBurst />}
