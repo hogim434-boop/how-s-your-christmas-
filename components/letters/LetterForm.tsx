@@ -110,8 +110,6 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     return () => observer.disconnect();
   }, []);
   const choosePaper = (key: PaperKey) => setPaper(key);
-  // 창을 열 때 이미 골라져 있던 편지지 (저장된 글을 불러온 경우 등): 실루엣으로 가리지 않고 그대로 보여 줍니다
-  const [startPaper] = useState<PaperKey>(draft?.paper ?? initial.paper);
 
   // 💡 useEffectEvent: "효과(useEffect) 안에서 부르는 함수"를 만드는 React 도구입니다.
   //    항상 가장 최신 값(글, 편지지, 부모가 준 함수)을 쓰면서도, 그 값들이 바뀔 때마다 효과가 다시 돌지는 않습니다.
@@ -140,13 +138,13 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
 
   /**
    * 안 산 사람에게 실루엣으로만 보여 주는 유료 편지지인지 (12.10)
-   * 공개된 3종(PREVIEW_PREMIUM_KEYS)과 창을 열 때 이미 골라져 있던 편지지는 그대로 보여 줍니다
+   * 공개된 3종(PREVIEW_PREMIUM_KEYS)만 그대로 보여 줍니다
+   * (12.10: 예전엔 "창을 열 때 골라져 있던 편지지"도 보여 줬지만, 고른 채 새로고침하거나 닫았다 다시 열면 숨긴 편지지가 다 보여서 뺐습니다)
    */
   const isHidden = (key: PaperKey) =>
     isPremiumPaper(key) &&
     premium !== undefined &&
     !premium.owned &&
-    key !== startPaper &&
     !PREVIEW_PREMIUM_KEYS.includes(key as (typeof PREVIEW_PREMIUM_KEYS)[number]);
   // 지금 고른 편지지가 실루엣 편지지면, 위의 큰 편지지도 실루엣(회색 종이 + 장식 그림자)으로 보여 줍니다
   const paperHidden = isHidden(paper);
