@@ -73,6 +73,33 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    // 유료 편지지 20종 판매 시작 소식 (12.10 밤 판매 시작, 12.10 사용자 확정 문구)
+    id: "2026-12-10",
+    date: "2026-12-10",
+    category: "update",
+    text: {
+      ja: {
+        // 일본어는 화면에서 말마디 줄바꿈 자리가 자동으로 들어갑니다(insertJaBreaks).
+        // 본문 세 줄은 작은 폰(가로 360px)에서도 한 줄씩 들어가는 길이로 맞췄습니다 (12.10 사용자 요청: 줄바꿈이 거슬리지 않게)
+        title: "クリスマスの便箋が20種類増えました",
+        body: "クリスマス限定のエフェクト便箋が登場！\n解放すると、全ての便箋が使えます。\n大切な人に、限定便箋で送ってみよう！",
+      },
+      ko: {
+        //  : 줄이 바뀌지 않는 띄어쓰기. "볼 / 수", "보내 / 봐요"처럼 붙어야 할 말이 갈라지지 않게 묶어 둡니다
+        title: "크리스마스 편지지가 20종 늘었습니다",
+        body: "크리스마스 한정 이펙트 편지지가 추가되었습니다!\n잠금을 해제하면 모든 편지지를 사용할 수 있게 됩니다.\n지금 바로 소중한 사람들에게 한정 편지지로 편지를 보내 봐요!",
+      },
+      en: {
+        // 마지막 단어 하나만 다음 줄에 혼자 남지 않게, 끝의 두 단어를  로 묶습니다
+        title: "20 new Christmas stationery designs",
+        body: "Limited-edition Christmas stationery with special effects is here!\nUnlock them all to use every design.\nSend a letter on limited stationery to someone special today!",
+      },
+    },
+    // 바로 보이는 3종(오르골 트리·스노우볼·산타의 밤하늘) + 실루엣 5장. 숨긴 17종은 실루엣으로만 보여 줍니다 (앱 화면과 같게)
+    // 사진 속 편지지는 /dev/paper-xmas 견본을 찍은 것이고, 글자가 없어서 세 언어 모두 같은 사진을 씁니다
+    images: [{ src: "/news/2026-12-10-papers.jpg", width: 960, height: 540 }],
+  },
+  {
     id: "2026-12-05",
     date: "2026-12-05",
     category: "update",

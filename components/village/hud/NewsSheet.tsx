@@ -285,8 +285,9 @@ function NewsDetail({
         {/* 제목 아래 짧은 금색 줄 */}
         <span aria-hidden="true" className="h-[3px] w-8 rounded-full bg-[#f6d27a]" />
 
+        {/* 본문: 문단 사이 4px, 줄 간격 1.65배 (12.10 사용자 요청: 줄 사이가 너무 넓어서 1.85배·10px에서 줄임) */}
         {paragraphs.length > 0 && (
-          <div className="flex flex-col gap-2.5 text-[15px] leading-[1.85]" style={{ color: "#4a5068" }}>
+          <div className="flex flex-col gap-1 text-[15px] leading-[1.65]" style={{ color: "#4a5068" }}>
             {paragraphs.map((line, i) => (
               <p key={i}>{fix(line)}</p>
             ))}
