@@ -98,8 +98,8 @@ interface LoginScreenProps {
   notice?: Notice;
 }
 
-/** 안내 종류 → 보여 줄 문구 */
-function noticeText(t: Messages, error?: AuthError, notice?: Notice): string | null {
+/** 안내 종류 → 보여 줄 문구 (옷 입히기 → 로그인 흐름의 로그인 단계에서도 씁니다, 12.9) */
+export function noticeText(t: Messages, error?: AuthError, notice?: Notice): string | null {
   if (error === "cancelled") return t.loginCancelled;
   if (error === "state_mismatch") return t.loginStateMismatch;
   if (error === "config") return t.loginConfigError;

@@ -26,8 +26,10 @@ import { LanguageButton } from "@/components/LanguageButton";
 import { CharacterEditor } from "@/components/character/CharacterEditor";
 import { LoginButtons } from "@/components/auth/LoginButtons";
 import { LoginSheet } from "@/components/auth/LoginSheet";
+import { noticeText } from "@/components/auth/LoginScreen";
 import { VillageKindCards } from "@/components/villages/VillageKindCards";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
+import { parseAuthError, type AuthError } from "@/lib/auth/next";
 import { DEFAULT_PARTS } from "@/lib/character/parts";
 import {
   draftFinishPath,
@@ -86,6 +88,8 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
   const [direction, setDirection] = useState<keyof typeof STEP_IN | null>(null);
   // 방금 고른 종류: 다음 단계로 넘어가기 전 잠깐 그 카드를 빛나게 합니다
   const [picked, setPicked] = useState<VillageKind | null>(null);
+  // 로그인 실패·취소 뒤 돌아왔을 때의 안내 (?auth=, 12.9). 그때는 로그인 단계로 바로 열립니다
+  const [authError, setAuthError] = useState<AuthError | undefined>(undefined);
   // (12.9) 초대 모드: 이미 이 마을에 사는 사람이 옷 입히기를 건너뛰고 로그인하는 창
   const [showResidentLogin, setShowResidentLogin] = useState(false);
   // 💡 useCallback: 로그인 창이 "닫기 함수가 바뀌었다"며 뒤로 가기 기록을 다시 만들지 않게 같은 함수를 유지합니다
@@ -97,17 +101,20 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
   useEffect(() => {
     if (!invite || inviteLanded.current) return;
     inviteLanded.current = true;
+    // 로그인을 취소하고 돌아온 것이면 입구 방문을 두 번 세지 않습니다 (12.9)
+    if (new URLSearchParams(window.location.search).has("auth")) return;
     recordInviteLanding(invite.code);
   }, [invite]);
 
   // 주소에 고른 값이 있으면(③에서 링크를 복사해 다른 브라우저로 연 경우) ③부터 이어서 보여 줍니다
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setAuthError(parseAuthError(params.get("auth")));
     if (invite) {
       // 초대 모드는 옷(p)만 주소에 적어 둡니다
       const savedParts = parsePartsParam(params.get("p"));
       if (!savedParts) return;
-      /* eslint-disable react-hooks/set-state-in-effect */
       setParts(savedParts);
       setStep("login");
       /* eslint-enable react-hooks/set-state-in-effect */
@@ -116,7 +123,7 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
     const saved = parseDraft((name) => params.get(name));
     if (!saved) return;
     // 💡 주소(바깥 시스템)에서 읽은 값으로 화면을 맞추는 한 번뿐인 동기화라 효과 안에서 바꿉니다
-    //    (경고 끄기는 위 초대 모드 칸에 한 번만: 이 규칙은 효과 하나에 한 번만 알립니다)
+    //    (경고 끄기는 이 효과 맨 위에 한 번만: 이 규칙은 효과 하나에 한 번만 알립니다)
     setKind(saved.kind);
     setParts(saved.parts);
     setNonce(saved.nonce);
@@ -244,6 +251,13 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
           style={{ backgroundColor: "rgba(20, 26, 54, 0.55)", borderColor: "#f0d9a466", color: "#f0d9a4" }}
         >
           {t.invitedTo.replace("{name}", invite.villageName)}
+        </p>
+      )}
+
+      {/* 로그인 실패·취소 뒤 돌아왔을 때의 안내 (12.9). 로그인 단계에서만 */}
+      {step === "login" && authError && (
+        <p role="alert" className="relative mx-auto max-w-full rounded-full bg-[#141a36]/60 px-4 py-1.5 text-center text-[13px] text-white/90 backdrop-blur-md">
+          {noticeText(t, authError)}
         </p>
       )}
 
