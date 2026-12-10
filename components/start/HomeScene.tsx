@@ -96,14 +96,30 @@ function footY(camera: THREE.PerspectiveCamera, at: THREE.Vector3, height: numbe
   return (-p.y * 0.5 + 0.5) * height;
 }
 
-/** NEAR→FAR 길에서, 발이 로그인 버튼 자리 위에 오는 가장 가까운 자리를 고릅니다 */
-function pickStand(camera: THREE.PerspectiveCamera, height: number) {
+/**
+ * 어느 화면에서나 같은 자리에 서게 하는 기준 화면 크기 (12.9 사용자 결정 「가」)
+ * 💡 예전엔 화면 높이마다 가장 가까운 자리를 따로 골라서, 폰마다 서는 자리가 달라 보였습니다 (긴 화면 = 마루 앞 끝, 짧은 화면 = 문 앞)
+ *    이제는 짧은 화면(아이폰 SE를 X 앱 안에서 연 크기)에서 고른 자리, 곧 문 앞 마루 위에 모두 섭니다
+ */
+const REF_SCREEN = { width: 375, height: 600 };
+
+/** 발이 버튼 자리 위에 오는 가장 가까운 칸 번호 (0 = NEAR … 10 = FAR) */
+function nearestFreeStep(camera: THREE.PerspectiveCamera, height: number, from: number) {
   const limit = height - BUTTON_ROOM;
-  for (let i = 0; i <= 10; i++) {
-    const at = standOn(STAND_NEAR.clone().lerp(STAND_FAR, i / 10));
-    if (footY(camera, at, height) <= limit) return at;
+  for (let i = from; i <= 10; i++) {
+    if (footY(camera, standOn(STAND_NEAR.clone().lerp(STAND_FAR, i / 10)), height) <= limit) return i;
   }
-  return standOn(STAND_FAR.clone());
+  return 10;
+}
+
+/** 기준 화면에서 고른 칸 번호 (한 번만 계산) */
+let refStep: number | null = null;
+
+/** 캐릭터가 설 자리: 기준 화면의 자리. 그보다 더 짧은 화면이면 버튼에 가리지 않게 더 뒤로 */
+function pickStand(camera: THREE.PerspectiveCamera, height: number) {
+  refStep ??= nearestFreeStep(makeShotCamera(REF_SCREEN.width, REF_SCREEN.height), REF_SCREEN.height, 0);
+  const step = nearestFreeStep(camera, height, refStep);
+  return standOn(STAND_NEAR.clone().lerp(STAND_FAR, step / 10));
 }
 
 /** 3D 화면 속 내용: 영상과 같은 카메라 + 화면 크기에 맞는 자리에 선 캐릭터 */
