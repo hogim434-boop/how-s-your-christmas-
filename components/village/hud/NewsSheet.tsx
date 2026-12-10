@@ -288,8 +288,18 @@ function NewsDetail({
         {/* 본문: 문단 사이 4px, 줄 간격 1.65배 (12.10 사용자 요청: 줄 사이가 너무 넓어서 1.85배·10px에서 줄임) */}
         {paragraphs.length > 0 && (
           <div className="flex flex-col gap-1 text-[15px] leading-[1.65]" style={{ color: "#4a5068" }}>
+            {/*
+              일본어 본문은 말마디 단위로 끊지 않고, 보통 일본어 글처럼 글자 단위로 줄을 바꿔 오른쪽 끝까지 채웁니다
+              (12.11 사용자 요청: 줄이 오른쪽 끝까지 안 차서 어색함). 。、가 줄 맨 앞에 오지 않는 규칙(禁則)은 line-break: strict가 지킵니다.
+              제목·버튼처럼 짧은 글은 지금처럼 말마디 단위 그대로입니다
+            */}
             {paragraphs.map((line, i) => (
-              <p key={i}>{fix(line)}</p>
+              <p
+                key={i}
+                className={locale === "ja" ? "[line-break:strict] [text-wrap:wrap] [word-break:normal]" : undefined}
+              >
+                {line}
+              </p>
             ))}
           </div>
         )}
