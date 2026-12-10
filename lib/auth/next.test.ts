@@ -142,3 +142,26 @@ describe("devToolsEnabled", () => {
     for (const flag of ["0", "true", "", " 1"]) expect(devToolsEnabled("production", flag)).toBe(false);
   });
 });
+
+describe("loginUrl: 옷 입히기 → 로그인 흐름에서 실패·취소했을 때 (12.9)", () => {
+  const draftNext = "/villages/new?k=f&p=girl.wavy&v=abcd1234&n=n1234567";
+
+  it("처음 온 사람은 /start 로그인 단계로 (고른 값 그대로 + ?auth=)", () => {
+    expect(loginUrl({ next: draftNext, error: "cancelled" })).toBe("/start?k=f&p=girl.wavy&v=abcd1234&n=n1234567&auth=cancelled");
+  });
+
+  it("초대받은 사람은 /invite/코드 로그인 단계로 (옷 그대로 + ?auth=)", () => {
+    expect(loginUrl({ next: "/invite/ab12cd/join?p=girl.wavy", invite: "ab12cd", error: "failed" })).toBe(
+      "/invite/ab12cd?p=girl.wavy&auth=failed",
+    );
+  });
+
+  it("실패가 아니면 예전 로그인 화면 주소 그대로", () => {
+    expect(loginUrl({ invite: "ab12cd" })).toBe("/?invite=ab12cd");
+  });
+
+  it("옷 값이 없는 주소·다른 주소면 예전 로그인 화면으로", () => {
+    expect(loginUrl({ next: "/invite/ab12cd/join", invite: "ab12cd", error: "cancelled" })).toBe("/?next=%2Finvite%2Fab12cd%2Fjoin&invite=ab12cd&error=cancelled");
+    expect(loginUrl({ next: "/village/abc", error: "cancelled" })).toBe("/?next=%2Fvillage%2Fabc&error=cancelled");
+  });
+});

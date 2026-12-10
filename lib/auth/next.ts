@@ -85,10 +85,36 @@ export function isProtectedPath(pathname: string): boolean {
   return villageIdFromPath(pathname) !== null;
 }
 
+/**
+ * 로그인이 실패·취소됐을 때 돌아갈 "새 로그인 단계" 주소 (12.9)
+ * 옷 입히기 → 로그인 흐름에서 온 사람은 예전 첫 화면이 아니라 방금 보던 로그인 단계(꾸민 캐릭터 그대로)로 돌려보냅니다
+ *  - 처음 온 사람: 돌아갈 주소가 /villages/new?k=..&p=..&v=..&n=..  → /start?같은 값&auth=에러
+ *  - 초대받은 사람: 돌아갈 주소가 /invite/코드/join?p=..           → /invite/코드?p=..&auth=에러
+ * 그 밖의 경우는 null (예전 로그인 화면을 씁니다)
+ * 💡 ?error= 는 초대 화면이 "없는 초대·정원 초과" 안내에 이미 쓰고 있어서, 로그인 안내는 ?auth= 로 나눴습니다
+ */
+export function retryLoginPath(next: string | null, error: AuthError): string | null {
+  if (!next) return null;
+  const url = new URL(next, "http://localhost");
+  const query = url.searchParams;
+  if (url.pathname === "/villages/new" && query.get("k") && query.get("p") && query.get("n")) {
+    query.set("auth", error);
+    return `/start?${query.toString()}`;
+  }
+  const join = url.pathname.match(/^\/invite\/([^/]+)\/join$/);
+  const code = join ? safeInviteCode(decodeURIComponent(join[1])) : null;
+  const parts = query.get("p");
+  if (code && parts) return `/invite/${encodeURIComponent(code)}?${new URLSearchParams({ p: parts, auth: error }).toString()}`;
+  return null;
+}
+
 /** 로그인 화면 주소를 만듭니다. 돌아갈 주소·초대 코드·안내를 ? 뒤에 붙입니다 */
 export function loginUrl(options: { next?: string | null; invite?: string | null; error?: AuthError; notice?: Notice } = {}): string {
   const params = new URLSearchParams();
   const next = safeNextPath(options.next);
+  // 옷 입히기 → 로그인 흐름에서 실패·취소했으면 그 로그인 단계로 돌려보냅니다 (12.9)
+  const retry = options.error ? retryLoginPath(next, options.error) : null;
+  if (retry) return retry;
   const invite = safeInviteCode(options.invite);
   if (next) params.set("next", next);
   if (invite) params.set("invite", invite);
