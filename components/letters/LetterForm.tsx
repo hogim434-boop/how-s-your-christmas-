@@ -110,6 +110,8 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     return () => observer.disconnect();
   }, []);
   const choosePaper = (key: PaperKey) => setPaper(key);
+  // 창을 열 때 이미 골라져 있던 편지지 (저장된 글을 불러온 경우 등): 실루엣으로 가리지 않고 그대로 보여 줍니다
+  const [startPaper] = useState<PaperKey>(draft?.paper ?? initial.paper);
 
   // 💡 useEffectEvent: "효과(useEffect) 안에서 부르는 함수"를 만드는 React 도구입니다.
   //    항상 가장 최신 값(글, 편지지, 부모가 준 함수)을 쓰면서도, 그 값들이 바뀔 때마다 효과가 다시 돌지는 않습니다.
@@ -136,7 +138,22 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     );
   }
 
-  const look = PAPER_LOOK[paper];
+  /**
+   * 안 산 사람에게 실루엣으로만 보여 주는 유료 편지지인지 (12.10)
+   * 공개된 3종(PREVIEW_PREMIUM_KEYS)과 창을 열 때 이미 골라져 있던 편지지는 그대로 보여 줍니다
+   */
+  const isHidden = (key: PaperKey) =>
+    isPremiumPaper(key) &&
+    premium !== undefined &&
+    !premium.owned &&
+    key !== startPaper &&
+    !PREVIEW_PREMIUM_KEYS.includes(key as (typeof PREVIEW_PREMIUM_KEYS)[number]);
+  // 지금 고른 편지지가 실루엣 편지지면, 위의 큰 편지지도 실루엣(회색 종이 + 장식 그림자)으로 보여 줍니다
+  const paperHidden = isHidden(paper);
+  // 실루엣일 때 글자 색은 무늬 없는 기본 편지지(plain) 색을 빌려 쓰고, 여백만 원래 편지지 것을 씁니다 (장식을 피해 글이 들어가도록)
+  const look = paperHidden
+    ? { ...PAPER_LOOK.plain, background: { backgroundColor: "#ece7de" }, padding: PAPER_LOOK[paper].padding }
+    : PAPER_LOOK[paper];
   const length = letterLength(content);
   const check = validateLetter(content);
   // 고치기 모드에서 글도 편지지도 그대로면 다시 보낼 필요가 없습니다
@@ -159,10 +176,10 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
     const selected = key === paper;
     const isPremium = isPremiumPaper(key);
     const locked = isPremium && premium !== undefined && !premium.owned;
-    // 안 산 사람에게는 3종만 보여 주고 나머지는 실루엣만 (12.10). 실루엣 카드는 고를 수 없습니다
-    // (이미 고른 상태로 저장된 글을 불러온 경우엔 그대로 보여 줍니다)
-    const hidden = locked && !selected && !PREVIEW_PREMIUM_KEYS.includes(key as (typeof PREVIEW_PREMIUM_KEYS)[number]);
-    const disabled = sending || hidden;
+    // 안 산 사람에게는 3종만 보여 주고 나머지는 실루엣만 (12.10)
+    // 실루엣 카드도 고를 수 있습니다: 고르면 위의 큰 편지지에 실루엣이 뜨고, 아래 버튼도 그대로 누를 수 있습니다 (12.10 피드백)
+    const hidden = isHidden(key);
+    const disabled = sending;
     return (
       // 💡 <button> 대신 div + role="radio"를 씁니다: 견본 안에 편지지 그림의 버튼(🔔 등)이 들어 있어서,
       //    버튼 안에 버튼을 넣으면 HTML 규칙 위반이 되기 때문입니다. 키보드(Enter·Space)로도 고를 수 있게 합니다
@@ -180,7 +197,7 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
           choosePaper(key);
         }}
         // 💡 snap-start: 옆으로 넘길 때 카드가 반쯤 잘린 채 멈추지 않고 카드 단위로 딱 맞춰 섭니다
-        className={`relative flex shrink-0 ${hidden ? "cursor-default" : "cursor-pointer active:scale-95"} snap-start flex-col items-center rounded-[10px] outline-none transition focus-visible:ring-2`}
+        className={`relative flex shrink-0 cursor-pointer snap-start active:scale-95 flex-col items-center rounded-[10px] outline-none transition focus-visible:ring-2`}
         style={{ width: thumbW }}
       >
         <span
@@ -260,7 +277,15 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
         style={{ ...look.background, padding: look.padding, color: look.ink, "--ph": look.placeholder } as CSSProperties}
       >
         {/* 테두리·나뭇가지·뜨개 띠 같은 장식 그림 (PaperDecor.tsx) */}
-        <PaperDecor paper={paper} />
+        {paperHidden ? (
+          // 실루엣: 장식 그림을 까맣게(brightness 0) 칠해 옅게만 보여 줍니다 (견본 카드의 실루엣과 같은 방식)
+          // 💡 inert: 그림 안의 누르는 자리(종 울리기 등)가 눌리지 않게 막습니다 → 실루엣으로는 이펙트를 미리 볼 수 없습니다
+          <span inert aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-25" style={{ filter: "brightness(0)" }}>
+            <PaperDecor paper={paper} />
+          </span>
+        ) : (
+          <PaperDecor paper={paper} />
+        )}
         {/* 방금 결제하고 돌아왔을 때 한 번만: 금가루가 가운데에서 퍼집니다 */}
         {premium?.justUnlocked && <UnlockBurst />}
 
