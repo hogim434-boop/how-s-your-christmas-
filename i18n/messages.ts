@@ -210,6 +210,14 @@ export type Messages = {
   paperPrice: string;
   /** 결제 준비 중일 때 결제 버튼 자리에 보이는 문구 */
   paperComingSoon: string;
+  /** 홍보 협업 쿠폰 코드 (12.11): 입력 열기·입력칸·적용 버튼·오류 */
+  promoEnter: string;
+  promoPlaceholder: string;
+  promoApply: string;
+  promoInvalid: string;
+  promoExpired: string;
+  promoSoldOut: string;
+  promoFailed: string;
   /** 편지지 줄 오른쪽 › 버튼 (화면 읽기 도구용 이름) */
   paperRowNext: string;
   paperRowPrev: string;
@@ -723,6 +731,13 @@ const messages = {
     paperUnlockButton: "{price}で全て解放",
     paperPrice: "150円",
     paperComingSoon: "Coming soon",
+    promoEnter: "コードを入力",
+    promoPlaceholder: "コード",
+    promoApply: "適用",
+    promoInvalid: "無効なコードです",
+    promoExpired: "期限切れのコードです",
+    promoSoldOut: "定員に達しました",
+    promoFailed: "もう一度お試しください",
     paperRowNext: "次の便箋",
     paperRowPrev: "前の便箋",
     paperUnlocked: "限定便箋が使えるようになりました",
@@ -1199,6 +1214,13 @@ const messages = {
     paperUnlockButton: "{price}에 전체 잠금 해제",
     paperPrice: "1,500원",
     paperComingSoon: "Coming soon",
+    promoEnter: "코드 입력",
+    promoPlaceholder: "코드",
+    promoApply: "적용",
+    promoInvalid: "없는 코드예요",
+    promoExpired: "기한이 지난 코드예요",
+    promoSoldOut: "선착순이 마감됐어요",
+    promoFailed: "다시 시도해 주세요",
     paperRowNext: "다음 편지지",
     paperRowPrev: "이전 편지지",
     paperUnlocked: "한정 편지지를 쓸 수 있게 됐어요",

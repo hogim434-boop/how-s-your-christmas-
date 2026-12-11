@@ -48,3 +48,18 @@ export async function confirmPaperPurchase(sessionId: string): Promise<boolean> 
     return false;
   }
 }
+
+/** 홍보 협업 쿠폰 코드를 쓴 결과 (12.11, DB 함수 redeem_promo_code와 같은 이름 + 통신 실패 failed) */
+export type PromoResult = "ok" | "invalid" | "expired" | "sold_out" | "already_owned" | "login_required" | "failed";
+
+const PROMO_RESULTS: readonly PromoResult[] = ["ok", "invalid", "expired", "sold_out", "already_owned", "login_required"];
+
+/**
+ * 쿠폰 코드를 넣어 편지지 세트를 엽니다.
+ * 확인·인원 계산·기록은 모두 데이터베이스 함수가 맡습니다 (화면에서는 부탁만 → 조작해도 뚫리지 않음)
+ */
+export async function redeemPromoCode(code: string): Promise<PromoResult> {
+  const { data, error } = await createClient().rpc("redeem_promo_code", { p_code: code });
+  if (error) return "failed";
+  return PROMO_RESULTS.includes(data as PromoResult) ? (data as PromoResult) : "failed";
+}

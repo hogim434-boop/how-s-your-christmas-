@@ -104,7 +104,7 @@ import type { LetterError } from "@/lib/letters/errors";
 import { computeDecorLevel, progressPercent, requiredCount } from "@/lib/decor/progress";
 import { loadDraft, saveDraft, type LetterDraft } from "@/lib/letters/drafts";
 import type { PaperKey } from "@/lib/letters/papers";
-import { confirmPaperPurchase, hasPaperPack, startPaperCheckout } from "@/lib/letters/purchases";
+import { confirmPaperPurchase, hasPaperPack, redeemPromoCode, startPaperCheckout, type PromoResult } from "@/lib/letters/purchases";
 import { DEFAULT_PAPER } from "@/lib/letters/papers";
 import { DEFAULT_PARTS, loadCharacterParts, partsFromSeed, saveCharacterParts } from "@/lib/character/parts";
 import { PET_KEYS, isPetKey } from "@/lib/character/pets";
@@ -1400,6 +1400,17 @@ export default function VillageView({ id, options, village: realVillage, level, 
       showToast(t.paperBuyFailed);
     }
   };
+  // 홍보 협업 쿠폰 코드 (12.11): 맞으면 결제했을 때처럼 바로 열고 금가루를 한 번 반짝입니다 (화면 이동 없음 → 쓰던 글 그대로)
+  const handlePromoRedeem = async (code: string): Promise<PromoResult> => {
+    const result = await redeemPromoCode(code);
+    if (result === "ok" || result === "already_owned") {
+      setPaperOwned(true);
+      showToast(t.paperUnlocked);
+      setPaperJustUnlocked(true);
+      setTimeout(() => setPaperJustUnlocked(false), 2500);
+    }
+    return result;
+  };
   const handleDraftChange = (draft: LetterDraft | null) => {
     if (writeTarget) saveDraft(id, writeTarget.id, draft);
   };
@@ -1882,9 +1893,22 @@ export default function VillageView({ id, options, village: realVillage, level, 
               !isRealVillage
                 ? undefined
                 : paperSales
-                  ? { owned: paperOwned, buying: paperBuying, justUnlocked: paperJustUnlocked, onBuy: (c, p) => void handlePaperBuy(c, p) }
-                  : // 결제 키가 아직 없으면(Stripe 승인 전) 유료 편지지는 구경만: 「Coming soon」
-                    { owned: false, buying: false, comingSoon: true, onBuy: () => {} }
+                  ? {
+                      owned: paperOwned,
+                      buying: paperBuying,
+                      justUnlocked: paperJustUnlocked,
+                      onBuy: (c, p) => void handlePaperBuy(c, p),
+                      onRedeem: handlePromoRedeem,
+                    }
+                  : // 결제 키가 아직 없으면(Stripe 승인 전) 유료 편지지는 구경만: 「Coming soon」 (쿠폰 코드로는 열 수 있음)
+                    {
+                      owned: paperOwned,
+                      buying: false,
+                      justUnlocked: paperJustUnlocked,
+                      comingSoon: true,
+                      onBuy: () => {},
+                      onRedeem: handlePromoRedeem,
+                    }
             }
           />
         )}

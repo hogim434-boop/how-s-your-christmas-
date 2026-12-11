@@ -14,10 +14,11 @@
 // 실제로 어디에 저장하는지는 모릅니다 → 나중에 진짜 서버로 바꿔도 이 파일은 그대로 둘 수 있습니다.
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
-import { Check, ChevronLeft, ChevronRight, Lock, RotateCcw, Send } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Lock, RotateCcw, Send, X } from "lucide-react";
 import { PRIMARY_BUTTON } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/LocaleContext";
 import { draftFor, type LetterDraft } from "@/lib/letters/drafts";
+import type { PromoResult } from "@/lib/letters/purchases";
 import { isPremiumPaper, PAPER_KEYS, PREMIUM_PAPER_KEYS, PREVIEW_PREMIUM_KEYS, type PaperKey } from "@/lib/letters/papers";
 import { LETTER_MAX_LENGTH, letterLength, validateLetter } from "@/lib/letters/rules";
 import { UI_COLORS } from "@/lib/village/theme";
@@ -47,7 +48,15 @@ interface LetterFormProps {
    * - onBuy: 쓰던 글·고른 편지지를 넘겨줍니다 (결제 뒤 돌아와서 이어 쓰도록 부모가 임시 저장합니다)
    */
   /** comingSoon: 결제 준비 중(Stripe 승인 전) → 편지지는 구경만, 결제 버튼 대신 「Coming soon」 */
-  premium?: { owned: boolean; buying: boolean; justUnlocked?: boolean; comingSoon?: boolean; onBuy: (content: string, paper: PaperKey) => void };
+  /** onRedeem: 홍보 협업 쿠폰 코드 넣기 (12.11). 성공하면 부모가 owned를 true로 바꿉니다 */
+  premium?: {
+    owned: boolean;
+    buying: boolean;
+    justUnlocked?: boolean;
+    comingSoon?: boolean;
+    onBuy: (content: string, paper: PaperKey) => void;
+    onRedeem?: (code: string) => Promise<PromoResult>;
+  };
 }
 
 /** 편지지 줄의 카드 사이 간격(px, gap-2)과 왼쪽 여백(px, px-1) */
@@ -107,6 +116,11 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
   const [restored, setRestored] = useState(draft !== null);
   // 보내기 연출이 진행 중인지
   const [sending, setSending] = useState(false);
+  // 쿠폰 코드 입력 (12.11): 입력칸이 열렸는지·넣은 코드·오류 문장·확인 중인지
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
   // 편지지 고르기 줄: 창이 열릴 때 고른 카드가 화면 밖(오른쪽)에 있으면 보이는 곳까지 넘겨 둡니다
   const paperRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -208,6 +222,29 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
   const canSend = check === "ok" && !unchanged && !sending;
   // 안 산 유료 편지지를 고른 상태: 보내기 대신 결제 버튼을 보여 줍니다
   const needsUnlock = premium !== undefined && !premium.owned && isPremiumPaper(paper);
+
+  // ── 쿠폰 코드 (12.11) ──
+  // 안내 줄 오른쪽 「コードを入力」을 누르면, 결제 버튼 자리가 같은 높이의 입력칸으로 바뀝니다 (편지지 높이 그대로)
+  const canRedeem = needsUnlock && premium.onRedeem !== undefined;
+  const promoErrors: Partial<Record<PromoResult, string>> = {
+    invalid: t.promoInvalid,
+    expired: t.promoExpired,
+    sold_out: t.promoSoldOut,
+  };
+  const submitCode = async () => {
+    if (!premium?.onRedeem || !code.trim() || redeeming) return;
+    setRedeeming(true);
+    setCodeError(null);
+    const result = await premium.onRedeem(code);
+    setRedeeming(false);
+    // 성공하면 부모가 owned를 바꿔 보내기 버튼으로 돌아갑니다. 실패는 안내 줄에 한 문장
+    if (result === "ok" || result === "already_owned") {
+      setCodeOpen(false);
+      setCode("");
+    } else {
+      setCodeError(promoErrors[result] ?? t.promoFailed);
+    }
+  };
 
   const paperNames: Record<PaperKey, string> = {
     tree: t.paperTree,
@@ -430,15 +467,76 @@ export function LetterForm({ toName, fromName, initial, draft, mode, closed, onD
       >
         {check === "tooLong" ? (
           <span className="font-semibold">{t.letterTooLong.replace("{max}", String(LETTER_MAX_LENGTH))}</span>
+        ) : canRedeem && codeOpen && codeError ? (
+          <span className="font-semibold" style={{ color: UI_COLORS.accent }}>
+            {codeError}
+          </span>
         ) : (
           <>
             <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-            {t.letterLockNote}
+            <span className="min-w-0 truncate">{t.letterLockNote}</span>
           </>
+        )}
+        {canRedeem && !codeOpen && (
+          <button
+            type="button"
+            onClick={() => setCodeOpen(true)}
+            className="ml-auto shrink-0 font-semibold underline underline-offset-2"
+            style={{ color: UI_COLORS.muted }}
+          >
+            {t.promoEnter}
+          </button>
         )}
       </p>
 
-      {needsUnlock && premium.comingSoon ? (
+      {canRedeem && codeOpen ? (
+        // 쿠폰 코드 입력: 결제 버튼과 같은 높이 (편지 전체가 form이라 Enter는 직접 받아 보내기를 막습니다)
+        <div className="flex h-13 shrink-0 items-center gap-2">
+          <input
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setCodeError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void submitCode();
+              }
+            }}
+            placeholder={t.promoPlaceholder}
+            aria-label={t.promoEnter}
+            maxLength={32}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            className="h-full min-w-0 flex-1 rounded-2xl border border-[#d9dbe5] bg-white px-4 text-[15px] font-semibold tracking-wider uppercase outline-none focus:border-[#232b52]"
+          />
+          <button
+            type="button"
+            disabled={redeeming || !code.trim()}
+            onClick={() => void submitCode()}
+            className="flex h-full shrink-0 items-center justify-center rounded-2xl px-5 text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-50"
+            style={{ background: "linear-gradient(135deg, #f2c75c, #d99a2b)", color: "#4a2f05" }}
+          >
+            {t.promoApply}
+          </button>
+          <button
+            type="button"
+            aria-label={t.close}
+            onClick={() => {
+              setCodeOpen(false);
+              setCodeError(null);
+            }}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full"
+            style={{ color: UI_COLORS.muted }}
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : needsUnlock && premium.comingSoon ? (
         // 결제 준비 중: 결제 버튼과 같은 자리·모양이지만 누를 수 없습니다 (편지지 미리 보기만 가능)
         <button
           type="button"
