@@ -4,7 +4,10 @@
 //
 // 영상·사진은 public/press/ 에 있습니다
 //  - trailer.mp4: 학생회 스토리 트레일러의 "자막 없는 판" (학교 이름 말풍선이 없어서 어느 언어에도 씀). 소리 없음
-//  - village-1~4.jpg: 마을 풍경 사진 (x-photos-v3)
+//  - scene-1~6.jpg: 마을 풍경 사진 (4:5, 1080×1350). 화면 글자가 없어서 모든 언어에 씀 (12.11)
+//  - screen-ko-1~4.jpg / screen-ja-1~4.jpg: 꾸미기·편지 쓰기·트리 장식·펫 고르기 화면 (9:16, 1080×1920).
+//    원본: ~/Documents/HowsYourChristmas_자료/8_홍보_소스_트렌드계정용 (일본어판은 그 안의 日本語版 폴더) (12.11)
+//  💡 사진을 누르면 원본 크기로 열려서, 매체가 그대로 저장해 쓸 수 있습니다
 //
 // Next.js 16: searchParams는 Promise라서 await로 꺼내고, cacheComponents 모드라 그 부분만 <Suspense>로 감쌉니다.
 
@@ -25,6 +28,8 @@ type PressText = {
   lead: string;
   features: readonly (readonly [string, string])[];
   gallery: string;
+  /** 화면 사진 묶음 제목 */
+  screens: string;
   cta: string;
   contactTitle: string;
   contactBody: string;
@@ -42,6 +47,7 @@ const TEXT: Record<Locale, PressText> = {
       ["설치 없이 무료", "카카오·LINE·Google로 바로 시작해요."],
     ],
     gallery: "마을 둘러보기",
+    screens: "화면 미리보기",
     cta: "지금 마을 만들기",
     contactTitle: "문의",
     contactBody: "취재·제휴 문의",
@@ -57,6 +63,7 @@ const TEXT: Record<Locale, PressText> = {
       ["インストール不要・無料", "LINE・Googleですぐに始められます。"],
     ],
     gallery: "村の様子",
+    screens: "画面イメージ",
     cta: "今すぐ村を作る",
     contactTitle: "お問い合わせ",
     contactBody: "取材・提携のご相談",
@@ -72,13 +79,20 @@ const TEXT: Record<Locale, PressText> = {
       ["Free, no install", "Start right away with LINE, Kakao or Google."],
     ],
     gallery: "Inside the village",
+    screens: "Screens",
     cta: "Create your village",
     contactTitle: "Contact",
     contactBody: "Press and partnerships",
   },
 };
 
-const PHOTOS = [1, 2, 3, 4].map((n) => `/press/village-${n}.jpg`);
+/** 마을 풍경 사진 (모든 언어 공통) */
+const PHOTOS = [1, 2, 3, 4, 5, 6].map((n) => `/press/scene-${n}.jpg`);
+/** 화면 사진: 화면 글자가 그 언어로 된 판. 영어판은 아직 없어서 화면 사진 묶음을 보여 주지 않습니다 */
+const SCREENS: Partial<Record<Locale, string[]>> = {
+  ko: [1, 2, 3, 4].map((n) => `/press/screen-ko-${n}.jpg`),
+  ja: [1, 2, 3, 4].map((n) => `/press/screen-ja-${n}.jpg`),
+};
 
 export async function generateMetadata({ searchParams }: PageProps<"/press">): Promise<Metadata> {
   const locale = localeFromQuery((await searchParams).lang) ?? DEFAULT_LOCALE;
@@ -90,9 +104,20 @@ export async function generateMetadata({ searchParams }: PageProps<"/press">): P
   };
 }
 
+/** 사진 한 장: 원래 비율 그대로 보여 주고, 누르면 원본 크기로 새 탭에서 엽니다 */
+function PressPhoto({ src, aspect }: { src: string; aspect: string }) {
+  return (
+    <a href={src} target="_blank" rel="noopener" className="block overflow-hidden rounded-2xl border border-white/10">
+      {/* eslint-disable-next-line @next/next/no-img-element -- 매체가 원본 그대로 저장할 수 있도록 이미지 최적화를 거치지 않습니다 */}
+      <img src={src} alt="" loading="lazy" className={`${aspect} w-full object-cover transition hover:scale-[1.02]`} />
+    </a>
+  );
+}
+
 function PressBody({ locale }: { locale: Locale }) {
   const t = TEXT[locale];
   const startHref = `/?lang=${locale}`;
+  const screens = SCREENS[locale];
   return (
     <main
       lang={locale}
@@ -152,13 +177,24 @@ function PressBody({ locale }: { locale: Locale }) {
         {/* 사진 */}
         <section>
           <h2 className="text-center text-lg font-bold">{t.gallery}</h2>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
             {PHOTOS.map((src) => (
-              // eslint-disable-next-line @next/next/no-img-element -- 이미 웹용 크기로 줄여 둔 사진이라 그대로 씁니다
-              <img key={src} src={src} alt="" loading="lazy" className="aspect-video w-full rounded-2xl object-cover" />
+              <PressPhoto key={src} src={src} aspect="aspect-[4/5]" />
             ))}
           </div>
         </section>
+
+        {/* 화면 사진 (그 언어 판이 있을 때만) */}
+        {screens && (
+          <section>
+            <h2 className="text-center text-lg font-bold">{t.screens}</h2>
+            <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+              {screens.map((src) => (
+                <PressPhoto key={src} src={src} aspect="aspect-[9/16]" />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 문의 */}
         <section className="flex flex-col items-center text-center">
