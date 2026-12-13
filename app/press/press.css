@@ -1,0 +1,436 @@
+/* 소개 페이지(/press) 모양. 이브 밤에서 시작해 25일 아침으로 끝나는 한 장의 긴 이야기입니다 (12.13)
+ * 💡 왜 press.module.css가 아닌가요? next.config.ts가 모든 CSS를 Tailwind로 거치게 해서 CSS Modules가 작동하지 않습니다.
+ *    대신 다른 화면과 이름이 겹치지 않게 모두 press- 로 시작합니다. */
+
+.press-page {
+  --night: #00082a;
+  --deep: #0a1233;
+  --gold: #f6d27a;
+  --ink: #1a1f3d;
+  --snow: #eaf3fc;
+  --night-soft: #cdd5ef;
+  --ink-soft: #454d74;
+  --pad: clamp(20px, 5.5vw, 88px);
+  --radius: 18px;
+  background: var(--snow);
+  color: #fff;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+.press-page:lang(ko) {
+  word-break: keep-all;
+}
+.press-page ::selection {
+  background: var(--gold);
+  color: var(--ink);
+}
+.press-page a:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+}
+.press-day a:focus-visible {
+  outline-color: var(--ink);
+}
+.press-wrap {
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+/* 화면을 가득 채우는 마을 사진 */
+.press-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── 첫 화면 ── */
+.press-hero {
+  position: relative;
+  min-height: max(100svh, 600px);
+  overflow: hidden;
+  background: var(--night);
+  display: flex;
+  align-items: center;
+}
+.press-hero .press-scene {
+  object-position: 62% 60%;
+  animation: press-lights-on 1.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* 아래쪽을 다음 장면의 밤 색으로 이어 줍니다 */
+.press-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 24%;
+  background: linear-gradient(transparent, var(--deep));
+}
+.press-hero-text {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding-bottom: 30svh;
+}
+.press-logo {
+  line-height: 1;
+}
+.press-logo-small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: #e3e8fa;
+}
+.press-logo-big {
+  display: block;
+  margin: 0.08em 0 0 -0.03em;
+  font-size: clamp(4.25rem, 9vw, 8.5rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: #fffaf0;
+}
+.press-tagline {
+  margin-top: 1.5rem;
+  max-width: 17em;
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.press-lead {
+  margin-top: 0.6rem;
+  max-width: 27em;
+  color: #e3e8fa;
+}
+.press-button {
+  display: inline-block;
+  margin-top: 2rem;
+  padding: 1.2rem 2.2rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
+}
+.press-button:hover {
+  background: #ffe29a;
+}
+.press-button:active {
+  transform: scale(0.98);
+}
+
+/* 마을에 불이 켜지듯 밝아지며 시작 */
+@keyframes press-lights-on {
+  from {
+    filter: brightness(0.35);
+    transform: scale(1.05);
+  }
+}
+
+/* ── 이브 밤: 두 장면을 어긋나게 놓습니다 ── */
+.press-eve {
+  background: linear-gradient(var(--deep) 70%, var(--night));
+}
+.press-pair {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: clamp(28px, 7vw, 112px);
+  padding-block: clamp(72px, 9vw, 136px) clamp(96px, 12vw, 184px);
+}
+.press-pair figure:last-child {
+  margin-top: clamp(96px, 17vw, 260px);
+}
+.press-pair figcaption {
+  margin-top: 1.75rem;
+}
+.press-heading {
+  font-weight: 700;
+  font-size: clamp(1.75rem, 3.1vw, 2.75rem);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.press-pair .press-heading + p {
+  margin-top: 0.75rem;
+  color: var(--night-soft);
+}
+.press-photo {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.press-photo img,
+.press-film video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.press-photo img {
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.press-photo:hover img {
+  transform: scale(1.025);
+}
+.press-portrait {
+  aspect-ratio: 4 / 5;
+}
+.press-phone {
+  aspect-ratio: 9 / 16;
+}
+
+/* ── 밤 → 아침 (움직임은 DawnScene.tsx가 계산해 변수로 넘깁니다) ── */
+.press-dawn {
+  --dawn: 0;
+  --eve-text: 1;
+  --morning-text: 0;
+  position: relative;
+  height: 280svh;
+}
+.press-dawn-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--night);
+}
+.press-dawn-stage .press-scene {
+  object-position: 50% 45%;
+}
+.press-morning {
+  opacity: var(--dawn);
+}
+/* 해 뜰 무렵의 분홍빛: 한가운데(0.5)에서 가장 진하고 양 끝에서는 사라집니다 */
+.press-sunrise {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(150 140 214 / 0.55), rgb(255 186 160 / 0.8) 44%, transparent 64%);
+  opacity: calc(4 * var(--dawn) * (1 - var(--dawn)) * 0.75);
+}
+/* 위쪽은 앞 장면의 밤 색에서 이어집니다 */
+.press-dawn-stage::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 22%;
+  background: linear-gradient(var(--night), transparent);
+  opacity: calc(1 - var(--dawn));
+}
+/* 아래쪽 눈밭이 다음 장면의 배경색으로 이어집니다 */
+.press-dawn-stage::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 16%;
+  background: linear-gradient(transparent, var(--snow));
+  opacity: var(--dawn);
+}
+.press-dawn-text {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  max-width: 1320px;
+  margin-inline: auto;
+}
+.press-morning-text,
+.press-eve-text {
+  position: absolute;
+  top: clamp(64px, 15svh, 170px);
+  left: var(--pad);
+  max-width: 7.2em;
+  font-weight: 700;
+  font-size: clamp(2.2rem, 4.5vw, 4.25rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.press-eve-text {
+  max-width: 15em;
+  font-size: clamp(1.4rem, 2.05vw, 2rem);
+  line-height: 1.4;
+  opacity: var(--eve-text);
+}
+.press-eve-text span {
+  display: block;
+}
+.press-morning-text {
+  color: var(--ink);
+  opacity: var(--morning-text);
+}
+
+/* ── 25일 아침 ── */
+.press-day {
+  background: var(--snow);
+  color: var(--ink);
+}
+.press-gallery {
+  padding-top: clamp(64px, 8vw, 120px);
+}
+/* 영상(9:16)과 사진 2×2(4:5)의 높이가 딱 맞는 가로 비율입니다 */
+.press-contact {
+  --gap: clamp(8px, 1vw, 14px);
+  display: grid;
+  grid-template-columns: 5625fr 8000fr;
+  gap: var(--gap);
+  margin-top: 2rem;
+}
+.press-film {
+  overflow: hidden;
+  border-radius: var(--radius);
+  aspect-ratio: 9 / 16;
+}
+.press-four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+  align-content: space-between;
+}
+.press-screens {
+  padding-top: clamp(88px, 11vw, 168px);
+}
+.press-screen-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(12px, 2vw, 28px);
+  margin-top: 2rem;
+}
+.press-end {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 64px;
+  padding-block: clamp(104px, 13vw, 200px) clamp(64px, 7vw, 104px);
+}
+.press-end-title {
+  font-weight: 700;
+  font-size: clamp(2.4rem, 5.6vw, 5rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.press-end-title + p {
+  margin-top: 0.75rem;
+  color: var(--ink-soft);
+}
+.press-day .press-button {
+  background: var(--ink);
+  color: #fff;
+}
+.press-day .press-button:hover {
+  background: #2c3463;
+}
+.press-contact-info {
+  font-style: normal;
+}
+.press-contact-info h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.press-contact-info p {
+  color: var(--ink-soft);
+}
+.press-contact-info a {
+  display: block;
+  width: fit-content;
+  padding-block: 0.4rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.press-contact-info a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ── 세로 화면(휴대폰): 글자를 밤하늘 쪽으로 올립니다 ── */
+@media (max-aspect-ratio: 1/1) {
+  .press-hero {
+    align-items: flex-start;
+  }
+  .press-hero .press-scene {
+    object-position: 50% 100%;
+  }
+  .press-hero-text {
+    padding-top: clamp(44px, 8svh, 110px);
+    padding-bottom: 0;
+  }
+  .press-hero::after {
+    height: 14%;
+  }
+  .press-dawn-stage .press-scene {
+    object-position: 50% 100%;
+  }
+}
+@media (max-width: 760px) {
+  .press-page {
+    --radius: 14px;
+  }
+  .press-logo-small {
+    font-size: 0.75rem;
+  }
+  .press-logo-big {
+    font-size: clamp(3.9rem, 20.5vw, 6rem);
+  }
+  .press-tagline {
+    margin-top: 1.1rem;
+  }
+  .press-button {
+    margin-top: 1.4rem;
+  }
+  .press-pair {
+    grid-template-columns: 1fr;
+    gap: 72px;
+  }
+  .press-pair figure:last-child {
+    margin: 0 0 0 18%;
+  }
+  .press-pair figcaption {
+    margin-top: 1.25rem;
+  }
+  .press-morning-text,
+  .press-eve-text {
+    top: 7svh;
+  }
+  .press-contact {
+    grid-template-columns: 1fr;
+  }
+  .press-screen-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .press-end {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 동작 줄이기: 고정·전환 없이 아침 장면만 */
+@media (prefers-reduced-motion: reduce) {
+  .press-hero .press-scene {
+    animation: none;
+  }
+  .press-photo img,
+  .press-button {
+    transition: none;
+  }
+  .press-dawn {
+    height: 100svh;
+  }
+  .press-morning,
+  .press-morning-text,
+  .press-dawn-stage::after {
+    opacity: 1;
+  }
+  .press-sunrise,
+  .press-dawn-stage::before {
+    display: none;
+  }
+  .press-eve-text {
+    opacity: 0;
+  }
+}

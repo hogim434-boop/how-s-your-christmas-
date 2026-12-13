@@ -7,15 +7,21 @@
 //  - scene-1~6.jpg: 마을 풍경 사진 (4:5, 1080×1350). 화면 글자가 없어서 모든 언어에 씀 (12.11)
 //  - screen-ko-1~4.jpg / screen-ja-1~4.jpg: 꾸미기·편지 쓰기·트리 장식·펫 고르기 화면 (9:16, 1080×1920).
 //    원본: ~/Documents/HowsYourChristmas_자료/8_홍보_소스_트렌드계정용 (일본어판은 그 안의 日本語版 폴더) (12.11)
+//  - hero·eve·morning-wide/tall.webp: 화면을 가득 채우는 장면 (가로 2560×1440 / 세로 1080×2200) (12.13)
+//    eve와 morning은 같은 카메라 자리에서 찍어 딱 겹칩니다 → 스크롤하면 밤이 아침으로 바뀜 (DawnScene.tsx)
+//    카메라 자리 [위치]→[바라보는 점]: hero-wide [4,8,33]→[-9,7.5,0], hero-tall [0,10,54]→[0,20,0],
+//    eve·morning-wide [0,9,34]→[0,7.5,0], eve·morning-tall [0,9,38]→[0,13.5,0] (/village/demo?n=20&level=10&ghosts=12&guest=mix)
 //  💡 사진을 누르면 원본 크기로 열려서, 매체가 그대로 저장해 쓸 수 있습니다
 //
 // Next.js 16: searchParams는 Promise라서 await로 꺼내고, cacheComponents 모드라 그 부분만 <Suspense>로 감쌉니다.
 
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display } from "next/font/google";
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/messages";
 import { localeFromQuery } from "@/i18n/shareMetadata";
+import { DawnScene } from "./DawnScene";
+import "./press.css";
 
 const logoFont = DM_Serif_Display({ weight: "400", style: "italic", subsets: ["latin"], display: "swap" });
 
@@ -94,6 +100,9 @@ const SCREENS: Partial<Record<Locale, string[]>> = {
   ja: [1, 2, 3, 4].map((n) => `/press/screen-ja-${n}.jpg`),
 };
 
+// 휴대폰 브라우저 위쪽 막대를 첫 화면의 밤하늘 색으로
+export const viewport: Viewport = { themeColor: "#00082a" };
+
 export async function generateMetadata({ searchParams }: PageProps<"/press">): Promise<Metadata> {
   const locale = localeFromQuery((await searchParams).lang) ?? DEFAULT_LOCALE;
   const t = TEXT[locale];
@@ -104,12 +113,12 @@ export async function generateMetadata({ searchParams }: PageProps<"/press">): P
   };
 }
 
-/** 사진 한 장: 원래 비율 그대로 보여 주고, 누르면 원본 크기로 새 탭에서 엽니다 */
-function PressPhoto({ src, aspect }: { src: string; aspect: string }) {
+/** 사진 한 장: 누르면 원본 크기로 새 탭에서 엽니다. shape는 사진 비율(4:5 또는 9:16) */
+function PressPhoto({ src, alt, shape }: { src: string; alt: string; shape: "portrait" | "phone" }) {
   return (
-    <a href={src} target="_blank" rel="noopener" className="block overflow-hidden rounded-2xl border border-white/10">
+    <a href={src} target="_blank" rel="noopener" className={`press-photo press-${shape}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- 매체가 원본 그대로 저장할 수 있도록 이미지 최적화를 거치지 않습니다 */}
-      <img src={src} alt="" loading="lazy" className={`${aspect} w-full object-cover transition hover:scale-[1.02]`} />
+      <img src={src} alt={alt} loading="lazy" />
     </a>
   );
 }
@@ -118,94 +127,96 @@ function PressBody({ locale }: { locale: Locale }) {
   const t = TEXT[locale];
   const startHref = `/?lang=${locale}`;
   const screens = SCREENS[locale];
+  // 기능 4개를 이야기 순서대로 나눠 씁니다 (TEXT의 순서: 25일 개봉, 커플 질문지, 마을 꾸미기, 무료)
+  const [openOn25, couple, decorate, free] = t.features;
   return (
-    <main
-      lang={locale}
-      className="min-h-dvh text-white"
-      style={{ background: "radial-gradient(120% 80% at 50% 0%, #1f2a5c 0%, #121a3d 55%, #0b1129 100%)" }}
-    >
-      <div className="mx-auto flex max-w-5xl flex-col gap-16 px-6 pb-20 pt-14 sm:pt-20">
-        {/* 위: 로고 + 한 줄 소개 + 영상 */}
-        <section className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex flex-col items-center text-center md:items-start md:text-left">
-            <span aria-hidden="true" className="text-lg leading-none text-[#f6d27a]">
-              ✦
-            </span>
-            <h1 className="mt-3 flex flex-col items-center md:items-start">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.42em] text-white/80">How&rsquo;s your</span>
-              <span
-                className={`${logoFont.className} mt-1 block text-[3.25rem] leading-none sm:text-7xl`}
-                style={{ color: "#fffaf0", textShadow: "0 2px 24px rgba(255, 214, 140, 0.45)" }}
-              >
-                Christmas
-              </span>
-            </h1>
-            <p className="mt-6 text-lg font-semibold sm:text-xl">{t.tagline}</p>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/75 sm:text-base">{t.lead}</p>
-            <a
-              href={startHref}
-              className="mt-8 rounded-full bg-[#f6d27a] px-7 py-3 text-sm font-bold text-[#1a1f3d] shadow-[0_8px_24px_rgba(246,210,122,0.3)] transition hover:brightness-105 active:scale-[0.98]"
-            >
-              {t.cta}
-            </a>
-          </div>
-          {/* 세로 영상: 소리 없음, 자동 반복 (휴대폰에서도 바로 재생되도록 muted + playsInline) */}
-          <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[28px] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
-            <video
-              src="/press/trailer.mp4"
-              poster="/press/poster.jpg"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="block aspect-[9/16] w-full object-cover"
-            />
-          </div>
-        </section>
+    <main lang={locale} className="press-page">
+      {/* 1. 이브 밤: 화면을 가득 채운 마을 */}
+      <section className="press-hero">
+        <picture>
+          <source media="(max-aspect-ratio: 1/1)" srcSet="/press/hero-tall.webp" />
+          <img src="/press/hero-wide.webp" alt="" fetchPriority="high" className="press-scene" />
+        </picture>
+        <div className="press-wrap press-hero-text">
+          <h1 className="press-logo">
+            <span className="press-logo-small">How&rsquo;s your</span>{" "}
+            <span className={`${logoFont.className} press-logo-big`}>Christmas</span>
+          </h1>
+          <p className="press-tagline">{t.tagline}</p>
+          <p className="press-lead">{t.lead}</p>
+          <a href={startHref} className="press-button">
+            {t.cta}
+          </a>
+        </div>
+      </section>
 
-        {/* 기능 */}
-        <section className="grid gap-4 sm:grid-cols-2">
-          {t.features.map(([title, body]) => (
-            <div key={title} className="rounded-2xl border border-white/10 bg-white/[0.06] p-5">
-              <h2 className="text-base font-bold text-[#f6d27a]">{title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-white/75">{body}</p>
+      {/* 2. 크리스마스를 기다리는 동안 */}
+      <section className="press-eve">
+        <div className="press-wrap press-pair">
+          <figure>
+            <PressPhoto src={PHOTOS[2]} alt={decorate[0]} shape="portrait" />
+            <figcaption>
+              <h2 className="press-heading">{decorate[0]}</h2>
+              <p>{decorate[1]}</p>
+            </figcaption>
+          </figure>
+          <figure>
+            <PressPhoto src={PHOTOS[3]} alt={couple[0]} shape="portrait" />
+            <figcaption>
+              <h2 className="press-heading">{couple[0]}</h2>
+              <p>{couple[1]}</p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      {/* 3. 스크롤하면 밤이 25일 아침으로 */}
+      <DawnScene title={openOn25[0]} body={openOn25[1]} />
+
+      {/* 4. 25일 아침 */}
+      <div className="press-day">
+        <section className="press-wrap press-gallery">
+          <h2 className="press-heading">{t.gallery}</h2>
+          <div className="press-contact">
+            {/* 세로 영상: 소리 없음, 자동 반복 (휴대폰에서도 바로 재생되도록 muted + playsInline) */}
+            <div className="press-film">
+              <video src="/press/trailer.mp4" poster="/press/poster.jpg" aria-label={t.gallery} autoPlay muted loop playsInline preload="metadata" />
             </div>
-          ))}
-        </section>
-
-        {/* 사진 */}
-        <section>
-          <h2 className="text-center text-lg font-bold">{t.gallery}</h2>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
-            {PHOTOS.map((src) => (
-              <PressPhoto key={src} src={src} aspect="aspect-[4/5]" />
-            ))}
+            <div className="press-four">
+              {[PHOTOS[0], PHOTOS[1], PHOTOS[4], PHOTOS[5]].map((src, i) => (
+                <PressPhoto key={src} src={src} alt={`${t.gallery} ${i + 1}`} shape="portrait" />
+              ))}
+            </div>
           </div>
         </section>
 
         {/* 화면 사진 (그 언어 판이 있을 때만) */}
         {screens && (
-          <section>
-            <h2 className="text-center text-lg font-bold">{t.screens}</h2>
-            <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-              {screens.map((src) => (
-                <PressPhoto key={src} src={src} aspect="aspect-[9/16]" />
+          <section className="press-wrap press-screens">
+            <h2 className="press-heading">{t.screens}</h2>
+            <div className="press-screen-row">
+              {screens.map((src, i) => (
+                <PressPhoto key={src} src={src} alt={`${t.screens} ${i + 1}`} shape="phone" />
               ))}
             </div>
           </section>
         )}
 
-        {/* 문의 */}
-        <section className="flex flex-col items-center text-center">
-          <h2 className="text-lg font-bold">{t.contactTitle}</h2>
-          <p className="mt-2 text-sm text-white/75">{t.contactBody}</p>
-          <a href={`mailto:${CONTACT_EMAIL}`} className="mt-3 text-base font-semibold text-[#f6d27a] underline underline-offset-4">
-            {CONTACT_EMAIL}
-          </a>
-          <a href={startHref} className="mt-8 text-sm text-white/60 underline underline-offset-4">
-            howsyourchristmas.com
-          </a>
+        {/* 시작하기 + 문의 */}
+        <section className="press-wrap press-end">
+          <div>
+            <h2 className="press-end-title">{free[0]}</h2>
+            <p>{free[1]}</p>
+            <a href={startHref} className="press-button">
+              {t.cta}
+            </a>
+          </div>
+          <address className="press-contact-info">
+            <h2>{t.contactTitle}</h2>
+            <p>{t.contactBody}</p>
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            <a href={startHref}>howsyourchristmas.com</a>
+          </address>
         </section>
       </div>
     </main>
