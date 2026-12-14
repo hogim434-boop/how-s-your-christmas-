@@ -3,6 +3,7 @@
 // 돌아오면 꾸미기 창이 다시 열리고(customize=1), 결제 확인은 편지지와 같은 /api/papers/confirm 을 씁니다.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { parseLocale } from "@/i18n/messages";
 import { createCheckout, PET_PACK } from "@/lib/payments/stripe";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { returnPath?: unknown; locale?: unknown } | null;
   const returnPath = typeof body?.returnPath === "string" ? body.returnPath : "";
   if (!RETURN_PATH.test(returnPath)) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
-  const locale = body?.locale === "ko" || body?.locale === "en" ? body.locale : "ja";
+  const locale = parseLocale(body?.locale) ?? "ja";
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();

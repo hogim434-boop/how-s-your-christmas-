@@ -77,25 +77,29 @@ const LEGEND_TEXT: Record<Locale, { village: string; partner: string; outside: s
   ja: { village: "村から", partner: "恋人から", outside: "村の外から" },
   ko: { village: "마을 편지", partner: "연인 편지", outside: "마을 밖" },
   en: { village: "Village", partner: "Partner", outside: "Outside" },
+  zh: { village: "小镇", partner: "另一半", outside: "小镇以外" },
+  "zh-TW": { village: "小鎮", partner: "另一半", outside: "小鎮以外" },
 };
 
 /** 카카오톡 버튼 이름 (5칸 줄에 들어가게 짧게) */
-const KAKAO_LABEL: Record<Locale, string> = { ja: "カカオ", ko: "카카오톡", en: "Kakao" };
+const KAKAO_LABEL: Record<Locale, string> = { ja: "カカオ", ko: "카카오톡", en: "Kakao", zh: "Kakao", "zh-TW": "Kakao" };
 /** 카카오톡 공식 노랑 (초대 창의 카카오 버튼과 같은 색) */
 const KAKAO_STYLE: CSSProperties = { backgroundColor: "#FEE500", color: "#191600" };
 
 /** 막대 아래 단계마다 필요한 통수 */
-const UNIT_TEXT: Record<Locale, string> = { ja: "{n}通", ko: "{n}통", en: "{n}" };
+const UNIT_TEXT: Record<Locale, string> = { ja: "{n}通", ko: "{n}통", en: "{n}", zh: "{n}封", "zh-TW": "{n}封" };
 
 /** 스토리 공유를 마치고 돌아왔을 때 띄우는 알림 (링크는 이미 복사돼 있음) */
 const PASTE_HINT: Record<Locale, string> = {
   ja: "ストーリーの「リンク」スタンプに貼り付けてください",
   ko: "스토리 화면에서 스티커 → 링크에 붙여 넣어 주세요",
   en: "Paste it into the Link sticker on your Story",
+  zh: "请粘贴到快拍的「链接」贴纸里",
+  "zh-TW": "請貼到限時動態的「連結」貼圖裡",
 };
 
 /** 집 카드의 "Lv.0 ・ ふつうの家" 사이 점 (일본어는 가운뎃점 ・) */
-const LEVEL_SEPARATOR: Record<Locale, string> = { ja: " ・ ", ko: " · ", en: " · " };
+const LEVEL_SEPARATOR: Record<Locale, string> = { ja: " ・ ", ko: " · ", en: " · ", zh: " · ", "zh-TW": " · " };
 
 /** LINE 공식 초록 (초대 창의 LINE 버튼과 같은 색) */
 const LINE_GREEN = "#06C755";

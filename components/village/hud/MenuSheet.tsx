@@ -18,7 +18,8 @@ import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { INSTAGRAM_URL } from "@/lib/links";
 import { CONTACT_PATH, TERMS_PATH } from "@/lib/legal";
 import { legalUi } from "@/i18n/legal";
-import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
+import { LanguageRow } from "@/components/LanguageRow";
+import type { Locale } from "@/i18n/messages";
 import { SKY_MODES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
 import type { NewsCategory, NewsItem } from "@/lib/news/updates";
 import { NewsBanner } from "./NewsBanner";
@@ -187,21 +188,13 @@ export function MenuSheet({
             />
           </div>
           <span className="mx-4 h-px bg-[#e2e4ec]" aria-hidden="true" />
-          {/* 언어는 세 개(12.4 영어 추가)라 이름 옆에 놓으면 "Lang…"처럼 잘려서, 이름 아래 줄에 꽉 채워 놓습니다 */}
+          {/* 언어는 네 개(12.4 영어, 12.14 중국어 추가)라 이름 옆에 놓으면 "Lang…"처럼 잘려서, 이름 아래 줄에 꽉 채워 놓습니다 */}
           <div className="flex flex-col gap-2.5 px-4 py-3">
             <div className="flex items-center gap-3">
               <Languages className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.language}</span>
             </div>
-            <SegmentedControl
-              compact
-              fill
-              ariaLabel={labels.language}
-              value={locale}
-              onChange={onLocaleChange}
-              // 각 언어 이름은 그 언어의 글꼴로 보이게 lang을 붙입니다
-              options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: l }))}
-            />
+            <LanguageRow ariaLabel={labels.language} locale={locale} onChange={onLocaleChange} />
           </div>
           {onOpenVillageName && (
             <>

@@ -5,11 +5,11 @@
 // 준비 = 위조 방지용 무작위 글자(state)를 만들어 쿠키에 잠깐 맡겨 두는 일.
 // 로그인이 끝나 /auth/kakao/callback 으로 돌아올 때 같은 글자가 와야 "우리가 시작한 로그인"으로 인정합니다.
 
-import { randomBytes } from "node:crypto";
 import type { NextResponse } from "next/server";
 import { appOrigin } from "@/lib/auth/finish";
 import { KAKAO_CALLBACK_PATH, KAKAO_STATE_COOKIE } from "@/lib/auth/kakaoUrls";
-import { LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "@/lib/auth/lineState";
+import { LINE_STATE_MAX_AGE, encodeLineState } from "@/lib/auth/lineState";
+import { newLoginState } from "@/lib/auth/loginState";
 
 export type KakaoStart = {
   /** 위조 방지용 무작위 글자 */
@@ -21,11 +21,9 @@ export type KakaoStart = {
 };
 
 export function prepareKakaoStart(request: Request, target: { next: string | null; invite: string | null }): KakaoStart {
-  // randomBytes: 예측할 수 없는 무작위 값 (Math.random은 예측될 수 있어 보안용으로 쓰지 않습니다)
   // state 뒤에 초대 코드를 붙여 둡니다: 로그인 도중 브라우저가 바뀌어도 초대 코드를 잃지 않게 (lib/auth/lineState.ts)
-  const state = stateWithInvite(randomBytes(24).toString("base64url"), target.invite);
-  // nonce: 카카오에서는 쓰지 않지만, LINE과 같은 쿠키 모양을 쓰기 위해 채워 둡니다
-  const nonce = randomBytes(24).toString("base64url");
+  // (12.14) state에 서버 서명을 넣어, 쿠키가 없는 탭으로 돌아와도 확인할 수 있게 합니다 (lib/auth/signedState.ts)
+  const { state, nonce } = newLoginState("kakao", target.invite, target.next);
   const origin = appOrigin(request);
   return {
     state,

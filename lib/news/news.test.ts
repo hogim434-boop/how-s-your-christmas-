@@ -7,7 +7,7 @@ const item = (id: string, category: NewsCategory = "update"): NewsItem => ({
   id,
   date: id.slice(0, 10),
   category,
-  text: { ja: { title: id }, ko: { title: id }, en: { title: id } },
+  text: { ja: { title: id }, ko: { title: id }, en: { title: id }, zh: { title: id }, "zh-TW": { title: id } },
   images: [{ src: "/news/test.jpg", width: 16, height: 9 }],
 });
 

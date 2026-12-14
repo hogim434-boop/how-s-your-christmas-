@@ -148,6 +148,19 @@
     word-break: auto-phrase;
   }
   /*
+   * 중국어 간체 (12.14)
+   * 일본어 둥근 글꼴(--font-ja)에는 간체자(这·们·圣 등)가 없어서, 그대로 두면 한 문장 안에 두 글꼴이 섞여 보입니다.
+   * 그래서 중국어 화면은 기기에 들어 있는 중국어 글꼴(아이폰 PingFang SC, 윈도우 Microsoft YaHei, 안드로이드 Noto Sans SC)로 통일합니다.
+   * 줄바꿈은 브라우저 기본값(글자 단위 + 문장부호 금칙)이 중국어에 맞으므로 따로 정하지 않습니다.
+   */
+  html:lang(zh) {
+    font-family: var(--font-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+  }
+  /* 중국어 번체 (12.14): 같은 이유로, 기기에 들어 있는 번체 글꼴로 통일합니다 (위 간체 규칙을 덮어씀) */
+  html:lang(zh-Hant) {
+    font-family: var(--font-sans), "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
+  }
+  /*
    * 아이폰 사파리처럼 auto-phrase를 모르는 브라우저 (12.3)
    * 일본어 문구에는 말마디 경계마다 보이지 않는 줄바꿈 자리(\200B)가 들어 있습니다(i18n/jaLineBreak.ts).
    * keep-all로 두면 그 자리에서만 줄이 바뀌어 "グルー/プ"처럼 낱말 중간이 잘리지 않습니다.

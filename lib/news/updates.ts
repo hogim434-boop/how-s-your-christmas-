@@ -10,7 +10,7 @@
 //       ⚠️ id는 "새 소식인지"를 가리는 데 쓰입니다. 한 번 올린 소식의 id는 바꾸지 마세요
 //    3) category(종류)를 하나 고릅니다: "update"(アップデート) · "event"(イベント) · "fix"(不具合 수정)
 //       お知らせ 창의 탭과 색 라벨이 이 값으로 나뉩니다
-//    4) 일본어(ja)·한국어(ko)·영어(en) 세 가지를 모두 적습니다. body(설명)는 없어도 되고, \n으로 문단을 나눕니다
+//    4) 일본어(ja)·한국어(ko)·영어(en)·중국어 간체(zh)·번체(zh-TW)를 모두 적습니다. body(설명)는 없어도 되고, \n으로 문단을 나눕니다
 //       💡 한국어 제목에 "할 수"·"볼 수"처럼 떨어지면 어색한 말이 있으면 사이를 \u00a0(줄 안 바뀌는 띄어쓰기)로 씁니다
 //    5) 사진은 꼭 1장 이상 넣습니다 (상세 화면 맨 위를 채움). 아래 "사진 넣는 법"
 //    6) 기능 소개라면 guide에 "어느 메뉴 줄인지"를 적으면, 상세 화면 아래에 메뉴 그림으로 위치를 보여 줍니다
@@ -96,6 +96,14 @@ export const NEWS: NewsItem[] = [
         title: "You can now add a\u00a0pet!",
         body: "Pick a pet in the Wardrobe and it will follow you around the\u00a0village. The puppy is ready to join you\u00a0now.\nMore pets like kittens and bunnies, plus pet accessories, are coming\u00a0soon. Stay\u00a0tuned!",
       },
+      zh: {
+        title: "宠物功能上线啦！",
+        body: "在换装里选一只宠物，它就会陪你在小镇里散步。首位伙伴是小狗！\n后续还会陆续上线小猫、小兔等新宠物和宠物配饰，敬请期待！",
+      },
+      "zh-TW": {
+        title: "寵物功能上線囉！",
+        body: "在換裝裡選一隻寵物，牠就會陪你在小鎮裡散步。第一位夥伴是小狗！\n之後還會陸續推出小貓、小兔等新寵物和寵物配件，敬請期待！",
+      },
     },
     // 아침 마을, 트리 앞에서 캐릭터 왼쪽에 강아지가 선 실제 화면 (꾸미기 화면을 넓게 찍어 자름, 12.11 시안 A 아침 버전). 글자가 없어 세 언어 같은 사진
     images: [{ src: "/news/2026-12-11-pets.jpg", width: 960, height: 540 }],
@@ -122,6 +130,14 @@ export const NEWS: NewsItem[] = [
         title: "20 new Christmas stationery designs",
         body: "Limited-edition Christmas stationery with special effects is here!\nUnlock them all to use every design.\nSend a letter on limited stationery to someone special today!",
       },
+      zh: {
+        title: "新增20款圣诞信纸",
+        body: "带特效的圣诞限定信纸登场！\n解锁后即可使用全部信纸。\n用限定信纸给重要的人写封信吧！",
+      },
+      "zh-TW": {
+        title: "新增20款聖誕信紙",
+        body: "帶有特效的聖誕限定信紙登場！\n解鎖後就能使用所有信紙。\n用限定信紙寫封信給重要的人吧！",
+      },
     },
     // 바로 보이는 3종(오르골 트리·스노우볼·산타의 밤하늘) + 실루엣 5장. 숨긴 17종은 실루엣으로만 보여 줍니다 (앱 화면과 같게)
     // 사진 속 편지지는 /dev/paper-xmas 견본을 찍은 것이고, 글자가 없어서 세 언어 모두 같은 사진을 씁니다
@@ -146,6 +162,14 @@ export const NEWS: NewsItem[] = [
       en: {
         title: "You can now upgrade your house",
         body: "Your house gets fancier with every letter you receive.\nShare your link so friends outside your village can write to you too.",
+      },
+      zh: {
+        title: "小屋升级功能上线",
+        body: "每收到一封信，你的家就会升级。\n把链接分享出去，小镇以外的朋友也能给你写信。",
+      },
+      "zh-TW": {
+        title: "小屋升級功能上線",
+        body: "每收到一封信，你的家就會升級。\n把連結分享出去，小鎮以外的朋友也能寫信給你。",
       },
     },
     // 집은 2단계(イルミネーションが輝く家)까지만 보여 줍니다 (뒤 단계는 스포하지 않기, 12.5 사용자 요청). 저녁 하늘

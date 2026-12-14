@@ -2,6 +2,7 @@
 // 화면은 받은 주소로 이동하고, 결제가 끝나면 Stripe가 마을(returnPath)로 돌려보냅니다.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { parseLocale } from "@/i18n/messages";
 import { createCheckout, PAPER_PACK } from "@/lib/payments/stripe";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (!RETURN_PATH.test(returnPath)) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   // 돌아온 뒤 다시 열 편지 쓰기 창(받는 사람 번호)
   const write = typeof body?.write === "string" && /^[A-Za-z0-9-]{1,64}$/.test(body.write) ? body.write : "";
-  const locale = body?.locale === "ko" || body?.locale === "en" ? body.locale : "ja";
+  const locale = parseLocale(body?.locale) ?? "ja";
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();

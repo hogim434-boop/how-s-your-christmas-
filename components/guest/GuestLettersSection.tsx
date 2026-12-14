@@ -41,10 +41,12 @@ const OUTSIDE_TITLE: Record<Locale, string> = {
   ja: "村の外から届いた手紙",
   ko: "마을 밖에서 온 편지",
   en: "Letters from outside the village",
+  zh: "来自小镇以外的信",
+  "zh-TW": "來自小鎮以外的信",
 };
 
 /** "Lv.0 ・ ふつうの家" 사이 점 (일본어는 가운뎃점 ・) */
-const LEVEL_SEPARATOR: Record<Locale, string> = { ja: " ・ ", ko: " · ", en: " · " };
+const LEVEL_SEPARATOR: Record<Locale, string> = { ja: " ・ ", ko: " · ", en: " · ", zh: " · ", "zh-TW": " · " };
 
 /** 편지 한 줄 모양: 마을 안 편지 줄(LetterboxPanel)과 같은 흰 카드 + 옅은 테두리 / 앞의 둥근 네모 아이콘 칸 */
 const ROW = "rounded-2xl border border-[#e6e8f0] bg-white";

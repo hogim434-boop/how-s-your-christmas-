@@ -84,6 +84,8 @@ const VILLAGE_TITLE: Record<Locale, { village: string; partner: string }> = {
   ja: { village: "村のみんなから届いた手紙", partner: "恋人から届いた手紙" },
   ko: { village: "마을 사람들에게서 온 편지", partner: "연인에게서 온 편지" },
   en: { village: "Letters from your village", partner: "Letters from your partner" },
+  zh: { village: "小镇居民寄来的信", partner: "另一半寄来的信" },
+  "zh-TW": { village: "小鎮居民寄來的信", partner: "另一半寄來的信" },
 };
 
 export function LetterboxPanel({ received, sent, locked, daysLeft, onRead, onEdit, onDelete, guestSection, couple }: LetterboxPanelProps) {

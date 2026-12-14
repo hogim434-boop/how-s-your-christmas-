@@ -5,12 +5,12 @@
 //  1) 위조 방지용 무작위 글자 두 개(state, nonce)를 만들어 쿠키에 잠깐 맡겨 두고
 //  2) 구글 로그인 화면으로 보냅니다. 로그인이 끝나면 구글이 /auth/google/callback 으로 돌려보냅니다.
 
-import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { appOrigin, redirectTo } from "@/lib/auth/finish";
 import { googleClient } from "@/lib/auth/google";
 import { GOOGLE_CALLBACK_PATH, GOOGLE_STATE_COOKIE, buildGoogleAuthorizeUrl } from "@/lib/auth/googleUrls";
-import { LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "@/lib/auth/lineState";
+import { LINE_STATE_MAX_AGE, encodeLineState } from "@/lib/auth/lineState";
+import { newLoginState } from "@/lib/auth/loginState";
 import { loginUrl, safeInviteCode, safeNextPath } from "@/lib/auth/next";
 
 export async function GET(request: NextRequest) {
@@ -21,10 +21,9 @@ export async function GET(request: NextRequest) {
   const client = googleClient();
   if (!client) return redirectTo(request, loginUrl({ next, invite, error: "config" }));
 
-  // randomBytes: 예측할 수 없는 무작위 값 (Math.random은 예측될 수 있어 보안용으로 쓰지 않습니다)
   // state 뒤에 초대 코드를 붙여 둡니다: 로그인 도중 브라우저가 바뀌어도 초대 코드를 잃지 않게 (lib/auth/lineState.ts)
-  const state = stateWithInvite(randomBytes(24).toString("base64url"), invite);
-  const nonce = randomBytes(24).toString("base64url");
+  // (12.14) state에 서버 서명을 넣어, 쿠키가 없는 탭으로 돌아와도 확인할 수 있게 합니다 (lib/auth/signedState.ts)
+  const { state, nonce } = newLoginState("google", invite, next);
   const origin = appOrigin(request);
 
   const response = NextResponse.redirect(

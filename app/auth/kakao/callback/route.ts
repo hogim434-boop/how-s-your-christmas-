@@ -8,28 +8,23 @@
 //  ④ Supabase 계정 찾기·만들기 + 로그인 상태(쿠키) 만들기  (lib/auth/lineSession.ts)
 //  ⑤ 알맞은 화면으로 보내기
 
-import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { appOrigin, destinationAfterLogin, redirectTo } from "@/lib/auth/finish";
 import { exchangeKakaoCode, fetchKakaoUser, kakaoApp } from "@/lib/auth/kakaoApi";
 import { KAKAO_CALLBACK_PATH, KAKAO_STATE_COOKIE } from "@/lib/auth/kakaoUrls";
 import { signInKakaoUser } from "@/lib/auth/lineSession";
-import { decodeLineState, inviteFromState } from "@/lib/auth/lineState";
+import { inviteFromState } from "@/lib/auth/lineState";
+import { checkLoginState } from "@/lib/auth/loginState";
 import { loginUrl, type AuthError } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/server";
 
-/** 두 글자가 같은지 비교합니다. 걸리는 시간으로 값을 짐작할 수 없게 하는 비교 방법을 씁니다 */
-function sameText(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const saved = decodeLineState(request.cookies.get(KAKAO_STATE_COOKIE)?.value);
-  // 쿠키가 없으면(로그인 도중 다른 브라우저로 넘어온 경우) 돌아온 state에 실어 둔 초대 코드라도 씁니다 (12.4)
-  const from = { next: saved?.next ?? null, invite: saved?.invite ?? inviteFromState(params.get("state")) };
+  // state 확인: 쿠키가 있으면 쿠키와 비교, 없으면(로그인 도중 탭·브라우저가 바뀜) 서버 서명으로 확인 (12.14, lib/auth/loginState.ts)
+  const state = params.get("state");
+  const saved = checkLoginState("kakao", request.cookies.get(KAKAO_STATE_COOKIE)?.value, state);
+  // 확인에 실패해도, 돌아온 state에 실어 둔 초대 코드로 초대 화면에는 돌려보냅니다 (12.4)
+  const from = { next: saved?.next ?? null, invite: saved?.invite ?? inviteFromState(state) };
 
   // 어떤 결과든 맡겨 둔 쿠키는 지웁니다 (한 번만 쓰는 값)
   const done = (path: string) => {
@@ -44,8 +39,9 @@ export async function GET(request: NextRequest) {
   if (oauthError) return fail(oauthError === "access_denied" ? "cancelled" : "failed");
 
   // ① state 확인
-  const state = params.get("state");
-  if (!saved || !state || !sameText(state, saved.state)) return fail("state_mismatch");
+  if (!saved) return fail("state_mismatch");
+  // 쿠키 없이 서명으로 통과한 로그인이 얼마나 되는지 서버 기록에서 볼 수 있게 남깁니다 (12.14)
+  if (saved.cookieless) console.info("[auth/kakao/callback] 쿠키 없이 서명으로 state 확인");
 
   const code = params.get("code");
   if (!code) return fail("failed");
