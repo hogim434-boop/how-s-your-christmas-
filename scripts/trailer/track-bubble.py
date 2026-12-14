@@ -61,13 +61,19 @@ def track(frames, start_index: int, box):
     return boxes
 
 
+# --public: 학교 이름 없는 말풍선(bubble_public)을 옮깁니다. 자리는 이미 추적해 둔 bubble_track.json을 그대로 씁니다 (12.6)
+import sys as _sys
+# --mid: 대덕중판 말풍선(bubble_mid)을 옮깁니다 (12.9)
+SRC_ID = "bubble_public" if "--public" in _sys.argv else "bubble_mid" if "--mid" in _sys.argv else "bubble"
+
+
 def main_4k():
     """4K판: 1080p에서 추적해 둔 자리(bubble_track.json)를 2배 해서 4K 말풍선 그림을 옮깁니다 (장면이 같아서 자리도 같음)"""
     track_ = json.loads((ROOT / "captions/bubble_track.json").read_text())
-    pngs = sorted((ROOT / "captions4k/bubble").glob("*.png"))
+    pngs = sorted((ROOT / f"captions4k/{SRC_ID}").glob("*.png"))
     if len(pngs) != len(track_):
         raise SystemExit(f"4K 말풍선 {len(pngs)}장 ≠ 추적 {len(track_)}장. 1080p 추적을 먼저 다시 해 주세요")
-    out_dir = ROOT / "captions4k/bubble_tracked"
+    out_dir = ROOT / f"captions4k/{SRC_ID}_tracked"
     out_dir.mkdir(parents=True, exist_ok=True)
     for i, png in enumerate(pngs):
         img = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)

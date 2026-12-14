@@ -15,6 +15,11 @@
   ... --music ~/Downloads/곡.mp3                     # 배경음악 넣기 (곡의 "쿵" 순간을 대왕별에 자동으로 맞춤)
   ... --music ~/Downloads/곡.mp3 --music-start 12.5  # 곡의 12.5초부터 쓰기 (직접 정하기)
   ... --no-captions                                  # 자막 없이
+  ... --no-bubble                                    # 학교 이름 말풍선만 빼기 (유튜브 등 누구나 보는 곳용, 12.6)
+  ... --public-bubble                                # 말풍선을 학교 이름 없이 "메리 크리스마스! 💌"로 (12.6)
+  ... --mid                                          # 말풍선을 "대덕중 여러분들"판으로 (모교 중학교용, 12.9)
+  ... --intro                                        # 첫 장면에 제목 "우리들의 3D 마을" (12.6)
+  ... --60only                                       # 60fps 한 개만 (30fps·Premiere 파일은 안 만듦)
 
 결과 (~/Movies/hyc-reels/school-story/)
   school-story_15s_60fps.mp4   60fps 원본 그대로 (가장 매끄러움)
@@ -62,6 +67,23 @@ CAPTIONS = [
     # 마을 전경
     {"id": "open", "start": 9.75},
 ]
+# --no-bubble: 학교 이름이 들어간 말풍선만 빼고 나머지 자막은 그대로 둡니다
+NO_BUBBLE = "--no-bubble" in sys.argv
+if NO_BUBBLE:
+    CAPTIONS = [c for c in CAPTIONS if c["id"] != "bubble_tracked"]
+# --intro: 첫 장면(하늘에서 마을로 내려오는 동안)에 제목을 얹습니다
+INTRO = "--intro" in sys.argv
+if INTRO:
+    CAPTIONS = [{"id": "intro", "start": 0.15}] + CAPTIONS
+# --public-bubble: 같은 자리·시각에 학교 이름 없는 말풍선(bubble_public_tracked)을 얹습니다
+PUBLIC_BUBBLE = "--public-bubble" in sys.argv
+if PUBLIC_BUBBLE:
+    CAPTIONS = [dict(c, id="bubble_public_tracked") if c["id"] == "bubble_tracked" else c for c in CAPTIONS]
+
+# --mid: 말풍선을 "대덕중 여러분들"판(bubble_mid_tracked)으로 바꿉니다 (12.9)
+MID = "--mid" in sys.argv
+if MID:
+    CAPTIONS = [dict(c, id="bubble_mid_tracked") if c["id"] == "bubble_tracked" else c for c in CAPTIONS]
 
 # 배경음악: 곡에서 "쿵" 하고 커지는 순간을 대왕별이 뜨는 순간(STAR_AT)에 맞춥니다
 MUSIC_FADE_IN, MUSIC_FADE_OUT_START = 0.3, 13.5
@@ -408,7 +430,7 @@ def main():
         music = (path, start)
         print(f"음악: {path.name}의 {start:.2f}초부터 씁니다")
     # 파일 이름: 자막·음악이 들어갔는지 표시 (예: school-story_15s_자막음악_30fps.mp4)
-    label = ("_자막" if captions else "") + (f"음악{tag_from(music)}" if music else "")
+    label = ("_자막" if captions else "") + ("_말풍선없음" if NO_BUBBLE else "") + ("_공개용" if PUBLIC_BUBBLE else "") + ("_대덕중" if MID else "") + ("_인트로" if INTRO else "") + (f"음악{tag_from(music)}" if music else "")
     name = f"school-story_15s{label}"
 
     if preview:
@@ -417,8 +439,9 @@ def main():
     else:
         out = ROOT / f"{name}{tag}_60fps.mp4"
         build_video(files, fps, size, out, blur=False, captions=captions, music=music)
-        build_video(files, fps, size, ROOT / f"{name}{tag}_30fps.mp4", blur=True, captions=captions, music=music)
-        premiere_xml(files, fps, size, ROOT / f"school-story{tag}.xml")
+        if "--60only" not in sys.argv:
+            build_video(files, fps, size, ROOT / f"{name}{tag}_30fps.mp4", blur=True, captions=captions, music=music)
+            premiere_xml(files, fps, size, ROOT / f"school-story{tag}.xml")
     contact_sheet(out, ROOT / f"장면모음{tag}.jpg")
     print("완성:", out)
 
