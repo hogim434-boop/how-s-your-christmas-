@@ -11,7 +11,8 @@
 //
 // 쓰는 법: NODE_PATH=~/Movies/hyc-reels/tools/node_modules node scripts/trailer/render-captions.cjs
 //   → ~/Movies/hyc-reels/school-story/captions/<id>/0000.png ...
-//   SET=howto1 을 앞에 붙이면 사용법 영상 1편 글자 → ~/Movies/hyc-reels/howto-1/captions/
+//   ONLY=bubble_public 처럼 앞에 붙이면 그 카드만 다시 찍습니다 (쉼표로 여러 개)
+//   SET=howto1 / SET=howto2 를 앞에 붙이면 사용법 영상 1편·2편 글자 → ~/Movies/hyc-reels/howto-1(2)/captions/
 
 const path = require("path");
 const fs = require("fs");
@@ -29,6 +30,13 @@ const FPS = 60;
  */
 const CARDS = [
   { id: "bubble", kind: "bubble", seconds: 2.35, text: "대덕고 여러분들<br>메리 크리스마스! 💌" },
+  // 모교 중학교판 (12.9): 글자만 "대덕중"으로. school-story.py --mid 로 씁니다
+  { id: "bubble_mid", kind: "bubble", seconds: 2.35, text: "대덕중 여러분들<br>메리 크리스마스! 💌" },
+  // 누구나 보는 곳(유튜브 등)용: 학교 이름 없이 인사만 (12.6). school-story.py --public-bubble 로 씁니다
+  { id: "bubble_public", kind: "bubble", seconds: 2.35, text: "메리 크리스마스! 💌" },
+  // 첫 장면(하늘에서 마을로 내려오는 동안) 제목. school-story.py --intro 로 씁니다 (12.6)
+  //  gold = 금빛으로 칠할 낱말
+  { id: "intro", kind: "title", seconds: 2.0, text: "우리들의 3D 마을", gold: "3D", y: 0.18 },
   // 한 문장을 장면(박자)에 맞춰 두 번에 나눠 보여 줍니다
   //  1줄: 편지가 날아가는 방향(왼→오)으로 금빛 별똥별이 지나가며 글자가 써지듯 드러남
   //  2줄: 흰빛 전환 직후, 트리에 장식이 달리듯 한 글자씩 금빛으로 톡톡 켜진 뒤 흰색으로, 주변에 반짝이
@@ -39,7 +47,7 @@ const CARDS = [
  * 사용법 영상 1편 「村を作って友達を招待」 (SET=howto1, 일본어). docs/marketing/howto-series.md
  *  - kicker: 단계 번호 / big: 짧은 한마디. 한 장면에 한 줄만
  *  - y: 카드 가운데 높이 (없으면 CARD_Y). 앱 화면(창·버튼)을 가리지 않는 빈자리에 둡니다
- *  ⚠ 길이(seconds)를 바꾸면 scripts/trailer/howto-1.py의 CAPTIONS도 함께 맞춰 주세요
+ *  ⚠ 길이(seconds)를 바꾸면 scripts/trailer/howto.py의 1편 글자 시각도 함께 맞춰 주세요
  */
 const HOWTO1_CARDS = [
   { id: "step1", kind: "card", seconds: 2.5, kicker: "STEP 1", big: "村を作って", y: 0.1 },
@@ -47,10 +55,37 @@ const HOWTO1_CARDS = [
   { id: "step3", kind: "card", seconds: 2.6, kicker: "STEP 3", big: "LINEで友達を招待", y: 0.12 },
   { id: "done", kind: "card", seconds: 3.0, big: "皆の家が並んでいく", y: 0.2 },
 ];
+/** 사용법 영상 2편 「手紙でツリーが育つ」 (SET=howto2, 일본어). ⚠ 길이를 바꾸면 scripts/trailer/howto.py의 2편 글자 시각도 함께 */
+const HOWTO2_CARDS = [
+  { id: "step1", kind: "card", seconds: 1.35, kicker: "STEP 1", big: "友達のポストに手紙を", y: 0.09 },
+  { id: "step2", kind: "card", seconds: 2.4, kicker: "STEP 2", big: "手紙でツリーが育つ" },
+  { id: "step3", kind: "card", seconds: 3.4, kicker: "STEP 3", big: "飾りは好きなデザインに", y: 0.1 },
+  { id: "open", kind: "card", seconds: 1.9, kicker: "12月25日に", big: "手紙が一斉に開く" },
+];
+/**
+ * 뽀로로 느낌 쇼츠 2화 「트리를 꾸며라!」 (SET=ep2, 한국어, 12.8). 말풍선은 캐릭터 대사, 진행률(%) 글자는 넣지 않음 (사용자 요청)
+ * ⚠ seconds를 바꾸면 scripts/trailer/ep2.py의 BUBBLES·TITLE 길이도 함께 맞춰 주세요
+ * size = 말풍선 글자 크기(px, 360 기준). 쇼츠에서 한눈에 읽히게 기본(14)보다 크게
+ */
+const EP2_CARDS = [
+  // 💡 12.8 사용자 요청: 제목 없음 · 말풍선에 이모티콘 없음 · "트리가 자란다/키운다"는 쓰지 않음(→ 꾸미다·화려해지다) · 깔끔한 말풍선(clean)
+  // 큰 느낌표: 머리 위에서 "팍" 튀어나왔다 사라짐 (첫 장면 임팩트, C안)
+  { id: "bang", kind: "bang", seconds: 0.45 },
+  { id: "b_empty", kind: "bubble", clean: true, seconds: 1.3, size: 17, text: "잠깐,<br>크리스마스 트리가 왜 이래?!" },
+  { id: "b_how", kind: "bubble", clean: true, seconds: 1.4, size: 17, text: "친구한테 편지 쓰면<br>트리가 화려해진대!" },
+  { id: "b_me", kind: "bubble", clean: true, seconds: 1.4, size: 17, text: "나도 보낼래!" },
+  { id: "b_you", kind: "bubble", clean: true, seconds: 1.4, size: 17, text: "너한테 쓴 거야" },
+  { id: "b_us", kind: "bubble", clean: true, seconds: 1.4, size: 17, text: "우리 둘만의 편지" },
+  { id: "b_last", kind: "bubble", clean: true, seconds: 0.95, size: 17, text: "이게 마지막 한 통!" },
+  { id: "b_done", kind: "bubble", clean: true, seconds: 1.0, size: 19, text: "해냈다!!" },
+  { id: "b_open", kind: "bubble", clean: true, seconds: 1.15, size: 17, text: "편지는 25일에<br>열어 보자!" },
+];
 const SETS = {
   school: { cards: CARDS, dir: "school-story" },
+  ep2: { cards: EP2_CARDS, dir: "ep2" },
   // ja: 일본어 글꼴(Zen Maru Gothic)을 먼저 씁니다. 나중에 두면 한자만 한국어 글꼴로 그려져 글자 모양이 섞여요
   howto1: { cards: HOWTO1_CARDS, dir: "howto-1", ja: true },
+  howto2: { cards: HOWTO2_CARDS, dir: "howto-2", ja: true },
 };
 const SET = SETS[process.env.SET || "school"];
 if (!SET) throw new Error(`SET은 ${Object.keys(SETS).join(", ")} 중 하나로 적어 주세요`);
@@ -108,6 +143,47 @@ function html(card) {
     html, body { margin: 0; width: 360px; height: 640px; background: transparent; overflow: hidden; }
     * { font-family: ${SET.ja ? '"Zen Maru Gothic", "NSR"' : '"NSR", "Zen Maru Gothic"'}, "Apple Color Emoji"; font-weight: 700; }`;
 
+  if (card.kind === "bang") {
+    // 느낌표: 꼬리 끝 자리(180, 320) 바로 위에 크게. 0에서 1.35배로 튀었다 1배, 좌우로 살짝 흔들리고, 끝에 작아지며 사라짐
+    return `<!doctype html><html><head><style>${common}
+      @keyframes bang {
+        0%   { opacity: 0; transform: translateX(-50%) scale(0.2) rotate(-14deg); }
+        22%  { opacity: 1; transform: translateX(-50%) scale(1.35) rotate(8deg); }
+        40%  { opacity: 1; transform: translateX(-50%) scale(0.95) rotate(-4deg); }
+        55%  { opacity: 1; transform: translateX(-50%) scale(1.05) rotate(2deg); }
+        80%  { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+        100% { opacity: 0; transform: translateX(-50%) scale(0.6) rotate(0deg); }
+      }
+      .anchor { position: absolute; left: 180px; top: 320px; }
+      .x { position: absolute; bottom: 0; left: 0; transform-origin: 50% 100%; animation: bang ${total}s linear both;
+           font-size: 62px; line-height: 1; color: #ff4d4f; font-weight: 800;
+           -webkit-text-stroke: 3px #ffffff; paint-order: stroke fill;
+           filter: drop-shadow(0 3px 6px rgba(12, 18, 45, 0.35)); }
+    </style></head><body><div class="anchor"><div class="x">!</div></div></body></html>`;
+  }
+
+  if (card.kind === "bubble" && card.clean) {
+    // 깔끔한 말풍선 (2화, 12.8): 순백 바탕 + 남색 글자, 테두리·안쪽 그늘 없이 옅은 그림자 하나, 작은 꼬리.
+    //   나타날 때도 과하게 튀지 않게 살짝만 커졌다 제자리 (0.9 → 1.03 → 1)
+    return `<!doctype html><html><head><style>${common}
+      @keyframes pop {
+        0%               { opacity: 0; transform: translateY(4px) scale(0.9); }
+        ${pct(IN * 0.6)} { opacity: 1; transform: translateY(0) scale(1.03); }
+        ${pct(IN)}       { opacity: 1; transform: scale(1); }
+        ${pct(outAt)}    { opacity: 1; transform: scale(1); }
+        100%             { opacity: 0; transform: scale(0.96); }
+      }
+      .anchor { position: absolute; left: 180px; top: 320px; }
+      .b { position: absolute; bottom: 0; left: 0; transform-origin: 0 100%; animation: pop ${total}s linear both;
+           filter: drop-shadow(0 2px 5px rgba(12, 18, 45, 0.22)); }
+      .box { position: absolute; bottom: 6px; left: 0; transform: translateX(-50%); white-space: nowrap;
+             background: #ffffff; color: #1b2140; font-size: ${card.size ?? 14}px; line-height: 1.32; letter-spacing: -0.2px;
+             text-align: center; padding: 7px 14px 6px; border-radius: 16px; }
+      .tail { position: absolute; bottom: 0; left: -6px; width: 0; height: 0;
+              border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid #ffffff; }
+    </style></head><body><div class="anchor"><div class="b"><div class="tail"></div><div class="box">${card.text}</div></div></div></body></html>`;
+  }
+
   if (card.kind === "bubble") {
     // 말풍선: 꼬리 끝이 화면 한가운데(180, 320)에 오게 놓습니다. 크기가 꼬리 끝을 기준으로 커졌다 작아집니다
     return `<!doctype html><html><head><style>${common}${keyframes}
@@ -115,11 +191,46 @@ function html(card) {
       .b { position: absolute; bottom: 0; left: 0; transform-origin: 0 100%;
            animation: bubble ${total}s linear both; }
       .box { position: absolute; bottom: 9px; left: 0; transform: translateX(-50%); white-space: nowrap;
-             background: #fffaf0; color: #3a2416; font-size: 14px; line-height: 1.35; text-align: center; padding: 7px 13px 6px; border-radius: 14px;
+             background: #fffaf0; color: #3a2416; font-size: ${card.size ?? 14}px; line-height: 1.35; text-align: center; padding: 7px 13px 6px; border-radius: 14px;
              box-shadow: 0 3px 10px rgba(10, 15, 40, 0.35), inset 0 -2px 0 rgba(160, 110, 60, 0.18); }
       .tail { position: absolute; bottom: 1px; left: -6px; width: 12px; height: 12px; background: #fffaf0;
               transform: rotate(45deg); border-radius: 2px; }
     </style></head><body><div class="anchor"><div class="b"><div class="tail"></div><div class="box">${card.text}</div></div></div></body></html>`;
+  }
+
+  if (card.kind === "title") {
+    // 제목: 글자가 흐릿하고 크게 → 또렷하게 한 자씩 내려앉고(카메라가 내려오는 느낌),
+    //       아래 금빛 선이 가운데서 양옆으로 펼쳐지며 별이 한 번 스칩니다.
+    //       끝에는 다음 장면으로 넘어가는 디졸브에 맞춰 살짝 커지며 흐려져 사라집니다.
+    const STEP = 0.055; // 글자 사이 간격(초)
+    const START = 0.05;
+    let k = 0;
+    const word = (w, gold) => [...w].map((ch) => ch === " "
+      ? '<span class="sp">&nbsp;</span>'
+      : `<span class="ch${gold ? " gold" : ""}" style="animation-delay:${(START + k++ * STEP).toFixed(3)}s">${ch}</span>`).join("");
+    const parts = card.gold ? card.text.split(card.gold) : [card.text];
+    const inner = parts.map((p, i) => word(p, false) + (i < parts.length - 1 ? word(card.gold, true) : "")).join("");
+    const lineAt = START + k * STEP; // 글자가 다 내려앉은 뒤 선이 펼쳐짐
+    return `<!doctype html><html><head><style>${common}
+      .t { position: absolute; left: 0; right: 0; top: ${(card.y ?? CARD_Y) * 640}px; margin-top: -26px;
+           display: flex; flex-direction: column; align-items: center; animation: tout ${total}s linear both; }
+      @keyframes tout { 0%, ${pct(total - 0.4)} { opacity: 1; transform: none; filter: blur(0); }
+                        100% { opacity: 0; transform: scale(1.12); filter: blur(7px); } }
+      .row { white-space: nowrap; font-size: 34px; line-height: 1.2; color: #fffaf0;
+             text-shadow: 0 0 14px rgba(11, 16, 48, 0.9), 0 0 30px rgba(11, 16, 48, 0.6), 0 2px 3px rgba(10, 15, 40, 0.85); }
+      .ch { display: inline-block; animation: land 0.55s cubic-bezier(.2,.8,.3,1) both; }
+      @keyframes land { 0% { opacity: 0; transform: translateY(-14px) scale(1.7); filter: blur(8px); }
+                        100% { opacity: 1; transform: none; filter: blur(0); } }
+      .gold { color: #f6d27e; text-shadow: 0 0 10px rgba(255, 200, 100, 0.75), 0 0 24px rgba(255, 190, 80, 0.45), 0 2px 3px rgba(10, 15, 40, 0.85); }
+      .rule { position: relative; margin-top: 9px; width: 150px; height: 2px; border-radius: 1px;
+              background: linear-gradient(90deg, transparent, #f0d9a4 30%, #fff3cf 50%, #f0d9a4 70%, transparent);
+              transform: scaleX(0); animation: grow 0.6s cubic-bezier(.3,.7,.4,1) ${lineAt.toFixed(2)}s both; }
+      @keyframes grow { to { transform: scaleX(1); } }
+      .star { position: absolute; top: -9px; left: 50%; font-size: 15px; color: #fff3cf; opacity: 0;
+              text-shadow: 0 0 8px #ffd27a, 0 0 18px #ffb347; animation: dash 0.75s ease-in-out ${(lineAt + 0.15).toFixed(2)}s both; }
+      @keyframes dash { 0% { left: 50%; opacity: 0; transform: scale(0.3) rotate(0); } 25% { opacity: 1; transform: scale(1.2) rotate(45deg); }
+                        100% { left: 104%; opacity: 0; transform: scale(0.5) rotate(120deg); } }
+    </style></head><body><div class="t"><div class="row">${inner}</div><div class="rule"><span class="star">✦</span></div></div></body></html>`;
   }
 
   if (card.kind === "tagline") {
@@ -205,7 +316,8 @@ function html(card) {
 (async () => {
   const browser = await chromium.launch({ executablePath: findChromium() });
   const tab = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: SCALE });
-  for (const card of SET.cards) {
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+  for (const card of SET.cards.filter((c) => !only || only.includes(c.id))) {
     const dir = path.join(out, card.id);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
@@ -215,7 +327,7 @@ function html(card) {
     await tab.evaluate(() => document.fonts.ready);
     // 너무 넓으면 경고 (화면 가로 88% 안)
     const width = await tab.evaluate(() => {
-      const els = [...document.querySelectorAll(".big, .box, .line")];
+      const els = [...document.querySelectorAll(".big, .box, .line, .row")];
       return Math.max(...els.map((el) => el.getBoundingClientRect().width));
     });
     if (width > 360 * 0.88) console.warn(`⚠ ${card.id}가 너무 넓어요 (${Math.round(width)}px / 360)`);
