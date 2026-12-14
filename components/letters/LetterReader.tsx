@@ -7,6 +7,7 @@
 //  - 이미 열어 본 편지: 연출 없이 바로 내용이 보입니다
 //
 // 연출을 기다리기 싫으면 봉투를 누르면 바로 내용으로 넘어갑니다.
+// 유료 편지지(12.11): 기본 봉투 대신 편지지마다 다른 전용 봉투가 나오고, 왁스 봉인을 눌러야 열립니다 (premium/SealedEnvelope.tsx).
 // "동작 줄이기"를 켠 사람에게는 연출 없이 바로 내용을 보여 줍니다.
 //
 // 💡 움직임의 이름(envelope-pop 등)은 app/globals.css의 "편지 열기 연출"에 있습니다.
@@ -15,15 +16,18 @@
 
 import { useEffect, useState } from "react";
 import { useMessages } from "@/i18n/LocaleContext";
-import type { PaperKey } from "@/lib/letters/papers";
+import { isPremiumPaper, type PaperKey } from "@/lib/letters/papers";
 import { UI_COLORS } from "@/lib/village/theme";
 import { PaperDecor } from "./PaperDecor";
 import { PAPER_LOOK } from "./paperLook";
+import { SealedEnvelope } from "./premium/SealedEnvelope";
 
 /** 편지지의 한 줄 높이(px). 편지 쓰기 창(LetterForm)과 같은 값이라, 쓴 모습 그대로 줄에 맞춰 보입니다 */
 const LINE_HEIGHT = 32;
 /** 봉투 연출이 끝나고 편지지로 넘어가는 시각(ms). 아래 움직임들의 길이·늦춤과 맞춘 값입니다 */
 const ENVELOPE_MS = 1250;
+/** 뚜껑이 세로로 선 시각(ms): 젖혀지기 시작(340ms) + 걸리는 시간(420ms)의 절반쯤 */
+const FLAP_BEHIND_MS = 550;
 
 interface LetterReaderProps {
   /** 보낸 사람 이름 */
@@ -48,13 +52,27 @@ export function LetterReader({ senderName, content, paper, firstOpen }: LetterRe
   // 봉투에서 넘어온 편지지만 "펼쳐지는 움직임"을 줍니다 (이미 열어 본 편지는 가만히 나타남)
   const [unfold] = useState(stage === "envelope");
 
-  // 봉투 연출이 끝나면 저절로 편지지로 넘어갑니다
+  // 뚜껑이 반쯤(세로로 선 순간) 젖혀지면 편지지 뒤로 보냅니다. 그래야 올라오는 편지지가 열린 뚜껑에 가려지지 않습니다 (12.11)
+  const [flapBehind, setFlapBehind] = useState(false);
   useEffect(() => {
     if (stage !== "envelope") return;
+    const timer = window.setTimeout(() => setFlapBehind(true), FLAP_BEHIND_MS);
+    return () => window.clearTimeout(timer);
+  }, [stage]);
+
+  // 봉투 연출이 끝나면 저절로 편지지로 넘어갑니다
+  // (유료 편지지는 저절로 열리지 않고, 받는 사람이 왁스 봉인을 눌러야 열립니다)
+  const premium = isPremiumPaper(paper);
+  useEffect(() => {
+    if (stage !== "envelope" || premium) return;
     const timer = window.setTimeout(() => setStage("paper"), ENVELOPE_MS);
     // 창을 닫거나 봉투를 눌러 먼저 넘어가면 타이머를 지웁니다 (닫힌 뒤에 상태를 바꾸지 않게)
     return () => window.clearTimeout(timer);
-  }, [stage]);
+  }, [stage, premium]);
+
+  if (stage === "envelope" && isPremiumPaper(paper)) {
+    return <SealedEnvelope paper={paper} hint={t.letterSealHint} onOpened={() => setStage("paper")} />;
+  }
 
   if (stage === "envelope") {
     return (
@@ -73,19 +91,23 @@ export function LetterReader({ senderName, content, paper, firstOpen }: LetterRe
           {/* 봉투 속 편지지: 뚜껑이 열린 뒤 위로 올라옵니다 */}
           <span
             className="absolute inset-x-3 bottom-2 top-3 animate-[letter-peek_520ms_cubic-bezier(0.2,0.8,0.2,1)_720ms_both] rounded-lg border border-black/5 shadow-sm"
-            style={look.background}
+            style={{ ...look.background, zIndex: 2 }}
           />
           {/* 봉투 앞주머니: 편지지의 아래쪽을 가립니다 (가운데가 V자로 파인 모양) */}
           <span
             className="absolute inset-0 rounded-2xl bg-white"
-            style={{ clipPath: "polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%)" }}
+            style={{ clipPath: "polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%)", zIndex: 3 }}
           />
           <span
             className="absolute inset-0 rounded-2xl"
-            style={{ backgroundColor: look.swatch, opacity: 0.55, clipPath: "polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%)" }}
+            style={{ backgroundColor: look.swatch, opacity: 0.55, clipPath: "polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%)", zIndex: 3 }}
           />
-          {/* 뚜껑(세모)과 봉인 스티커: 윗변을 축으로 위로 젖혀집니다 */}
-          <span className="absolute inset-x-0 top-0 h-16 origin-top animate-[envelope-flap-open_420ms_ease-in-out_340ms_both]">
+          {/* 뚜껑(세모)과 봉인 스티커: 윗변을 축으로 위로 젖혀집니다.
+              반쯤 젖혀진 순간(FLAP_BEHIND_MS) 편지지 뒤로 보내서, 올라오는 편지지가 열린 뚜껑에 가려지지 않게 합니다 */}
+          <span
+            className="absolute inset-x-0 top-0 h-16 origin-top animate-[envelope-flap-open_420ms_ease-in-out_340ms_both]"
+            style={{ zIndex: flapBehind ? 1 : 4 }}
+          >
             <span className="absolute inset-0 rounded-t-2xl" style={{ backgroundColor: look.swatch, clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
             <span
               className="absolute left-1/2 top-11 size-5 -translate-x-1/2 rounded-full ring-2 ring-white"

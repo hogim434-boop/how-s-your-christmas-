@@ -243,6 +243,8 @@ export type Messages = {
   letterTapToOpen: string;
   /** 봉투가 열리는 동안의 안내 (누르면 연출을 건너뜀) */
   letterOpenHint: string;
+  /** 유료 편지지 봉투의 안내: 왁스 봉인을 눌러야 열립니다 */
+  letterSealHint: string;
   letterboxEmptyReceived: string;
   letterboxEmptySent: string;
   letterEditedMark: string;
@@ -755,6 +757,7 @@ const messages = {
     letterUnread: "未開封",
     letterTapToOpen: "タップして開封",
     letterOpenHint: "タップするとすぐに開きます",
+    letterSealHint: "封蝋を押して開ける",
     letterboxEmptyReceived: "まだ手紙は届いていません",
     letterboxEmptySent: "まだ手紙を送っていません。友達の家のポストに、最初の1通を入れてみませんか？",
     letterEditedMark: "編集済み",
@@ -1238,6 +1241,7 @@ const messages = {
     letterUnread: "안 읽음",
     letterTapToOpen: "눌러서 열어 보세요",
     letterOpenHint: "누르면 바로 열려요",
+    letterSealHint: "봉인을 눌러 열어 보세요",
     letterboxEmptyReceived: "아직 받은 편지가 없어요",
     letterboxEmptySent: "아직 보낸 편지가 없어요. 친구 집 앞 우체통에 첫 편지를 넣어 볼까요?",
     letterEditedMark: "수정됨",

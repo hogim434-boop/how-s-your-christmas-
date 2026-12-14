@@ -172,6 +172,7 @@ export const en = {
   letterUnread: "New",
   letterTapToOpen: "Tap to open",
   letterOpenHint: "Tap to open right away",
+  letterSealHint: "Tap the seal to open",
   letterboxEmptyReceived: "No letters yet",
   letterboxEmptySent: "You haven't sent any letters yet. Why not drop your first one in a friend's mailbox?",
   letterEditedMark: "Edited",
