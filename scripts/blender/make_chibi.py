@@ -420,7 +420,7 @@ def build_head(parent, kind, face_image):
 HAIR_STYLES = {
     "girl": ["twin", "bob", "long", "ponytail", "bun", "sleek", "lob", "curtain", "wavy", "straight", "seethrough",
              "wavy_bun", "wavy_bob", "wavy_long"],
-    "boy": ["part", "bowl", "crop", "center", "zigzag", "spiky", "curly", "spiky_crop", "spiky_part", "spiky_curly"],
+    "boy": ["part", "bowl", "crop", "center", "zigzag", "spiky", "curly", "spiky_crop", "spiky_part", "spiky_curly", "sidepart", "midpart"],
 }
 # 꾸미기에서 고를 수 있는 머리 (12.2 사용자 결정). 맨 앞이 기본 머리이고, lib/character/parts.ts의 HAIR_SHAPES와 같아야 합니다
 APP_HAIRS = {"girl": ["wavy", "wavy_bun", "wavy_bob"], "boy": ["spiky"]}
@@ -444,6 +444,25 @@ SPIKY_BANG = [
     (-25, -0.04), (-23, -0.125), (-14, -0.01), (-12, -0.05), (-8, 0.078), (-3, -0.06), (-1, -0.02),
     (2, -0.066), (7, 0.053), (11, -0.03), (13, -0.005), (17, -0.075), (19, -0.04), (22, -0.105), (25, -0.04),
 ]
+# 12.12 시안: 남자 sidepart(6:4 옆 가르마 머리, 웹 검색으로 정리한 한국 남자 가르마펌 특징을 옮긴 것)
+#  1) 가르마는 가운데에서 손가락 한두 마디 옆(6:4)에 있고, 정수리 앞에서 뒤로 얕은 선이 납니다
+#  2) 넓은 쪽 앞머리는 이마를 비스듬히 덮으며 반대쪽 관자놀이로 쓸려 내려가고, 끝은 둥글게 말립니다(C컬)
+#  3) 좁은 쪽은 들어 올려 넘겨서, 가르마 바로 아래로 이마가 삼각형으로 드러납니다
+#  4) 가르마 옆 뿌리만 살짝 띄운 볼륨 (세게 넣으면 옛날 머리처럼 보인다는 기사 내용대로 약하게)
+#  5) 옆·뒷머리는 spiky처럼 짧게 귀를 돌아 목덜미로. 가는 가닥 없이 한 덩어리입니다
+SIDEPART_COL = -7  # 가르마 자리 (세로줄 번호, - = 화면 왼쪽)
+# 앞머리 끝선의 점들 (세로줄 번호, 머리 중심에서 잰 높이). 점 사이는 매끈한 곡선(캣멀롬)으로 잇습니다
+SIDEPART_BANG = [
+    (-29, -0.045), (-25, -0.04), (-20, 0.02), (-14, 0.1), (-7, 0.15), (-3, 0.115), (3, 0.055),
+    (10, -0.005), (16, -0.048), (20, -0.068), (23, -0.058), (25, -0.042), (29, -0.045),
+]
+# 12.12 시안: 남자 midpart(5:5 가르마, 일체형). 네이버 이미지 검색 사진을 앞·옆·뒤로 나눠 보고 옮긴 것
+#  앞: 정가운데 가르마에서 앞머리가 ㅅ자(커튼)로 갈라지고, 이마는 좁은 V자로 보입니다.
+#      앞머리 끝은 눈썹 바깥 높이까지 내려와 바깥으로 C자로 말리고, 관자놀이·귀는 드러납니다
+#  옆: 윗머리가 크고 둥글게 부풀고 앞머리가 이마 앞으로 살짝 나옵니다. 귀 위는 둥글게 비어 귀가 드러납니다
+#  뒤: 뒤통수가 둥글게 부풀었다가 목덜미까지 머리를 따라 좁아집니다
+#  (12.12 사용자 피드백: 처음에는 사진의 투블럭대로 윗머리 처마 + 짧은 아랫머리 두 겹이었는데, 일체형으로 바꿈.
+#   앞머리도 처음보다 더 내려 눈썹을 살짝 덮게)
 WAVY_END = 0.25  # wavy 뒷머리 끝 높이 (허리께)
 # ---- 시스루 앞머리 (seethrough, 11.30 사용자 참고 그림 "기본컷 스트레이트컷"을 분석해 옮긴 것) ----
 # 참고 그림에서 읽은 것
@@ -568,6 +587,8 @@ def build_hair(parent, kind, material):
         hx, hz = RX * 1.13, RZ * 1.22  # 가로는 머리통에 더 가깝게 (처음 1.19는 얼굴 옆이 붕 떠 보였습니다)
     if style == "curly":  # 뽀글 머리: 머리통보다 한 둘레 크게 부푼 둥근 덩어리
         hx, hz = RX * 1.17, RZ * 1.27
+    if style == "midpart":  # 윗머리 볼륨이 커서 껍데기를 한 둘레 크게
+        hx, hz = RX * 1.1, RZ * 1.21
     if style == "spiky_curly":  # spiky보다 한 둘레만 살짝 부풀립니다 (뽀글 혹이 머리통에 묻히지 않게)
         hx, hz = RX * 1.1, RZ * 1.18
     z_top = HEAD_Z + hz
@@ -680,6 +701,39 @@ def build_hair(parent, kind, material):
                 if variant == "crop":  # 옆은 귀 위에서 끝나 귀가 드러나고, 목덜미도 짧게
                     return HEAD_Z + 0.04 - 0.11 * behind_ear - 0.015 * nape
                 return HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
+            elif style == "midpart":
+                # 앞머리 끝선: 가르마(정면)에서 가장 높고, ㅅ자로 내려와 눈썹 바깥(46도)에서 눈썹을 살짝 덮습니다
+                edge = math.radians(46)
+                fringe_end = HEAD_Z - 0.035
+                if a <= edge:
+                    return fringe_end + 0.15 * (1 - (a / edge) ** 0.55)
+                # 옆·뒤 끝선 (한 곡선): 귀 앞 구레나룻에서 목덜미로 내려가고, 귀 자리(93도)만 둥근 아치로 올라가 귀가 드러납니다
+                d = math.degrees(a)
+                line = HEAD_Z - 0.06 - 0.095 * smooth(100, 175, d) + 0.095 * math.exp(-(((d - 93) / 11) ** 2))
+                temple = 0.045 * math.exp(-(((d - 62) / 7) ** 2))  # 앞머리 끝이 바깥으로 말려 올라가 관자놀이가 살짝 보임
+                t = smooth(46, 70, d)
+                return fringe_end + (line - fringe_end) * t + temple
+            elif style == "sidepart":
+                col = turn * seg
+                if abs(col) <= 25:
+                    pts = SIDEPART_BANG
+                    for i in range(1, len(pts) - 2):
+                        (c0, h0), (c1, h1) = pts[i], pts[i + 1]
+                        if c0 <= col <= c1:
+                            # 캣멀롬 곡선: 앞뒤 점의 기울기를 이어받아 꺾임 없이 한 곡선으로 지나갑니다
+                            t = (col - c0) / (c1 - c0)
+                            m0 = (h1 - pts[i - 1][1]) / (c1 - pts[i - 1][0]) * (c1 - c0)
+                            m1 = (pts[i + 2][1] - h0) / (pts[i + 2][0] - c0) * (c1 - c0)
+                            h = (h0 * (2 * t**3 - 3 * t**2 + 1) + m0 * (t**3 - 2 * t**2 + t)
+                                 + h1 * (-2 * t**3 + 3 * t**2) + m1 * (t**3 - t**2))
+                            # 넓은 쪽 앞머리 끝에 도톰한 가닥 3개 느낌만 살짝 (뾰족하지 않게 둥근 물결)
+                            if SIDEPART_COL + 4 < col < 23:
+                                x = (col - (SIDEPART_COL + 4)) / (23 - (SIDEPART_COL + 4))
+                                h -= 0.01 * abs(math.sin(math.pi * x * 3))
+                            return HEAD_Z + h
+                behind_ear = smooth(math.radians(92), math.radians(128), a)
+                nape = smooth(math.radians(128), math.radians(180), a)
+                return HEAD_Z - 0.04 - 0.1 * behind_ear - 0.022 * nape
             elif style == "curly":
                 # 뽀글 머리: 이마 위에서 둥근 뽀글 덩어리들이 물결처럼 이어지고, 옆은 귀 위쪽을 덮고, 뒤는 목덜미 위에서 끝납니다
                 bang = HEAD_Z + 0.105 - 0.022 * locks(turn * CURLY_LUMPS + 0.5) - 0.02 * sweep**2
@@ -716,7 +770,7 @@ def build_hair(parent, kind, material):
             return (head + 0.14) * RX / hx  # 0.14 ≈ (두께 0.03 + 틈 0.008) ÷ 머리 반지름
         if style in ("long", "curtain", "straight", "seethrough", "wavy_long"):  # 곧게 떨어집니다
             return 1 - 0.1 * min(1.0, d / 0.33) ** 2
-        if base in ("zigzag", "spiky", "curly"):  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
+        if base in ("zigzag", "spiky", "curly", "midpart"):  # 바가지처럼 벌어지지 않고 뒤통수의 둥근 모양을 따라 목덜미로 좁아집니다
             return math.sqrt(max(0.0, 1 - (d / (RZ * 1.1)) ** 2))
         return 1 - 0.13 * min(1.0, d / 0.175) ** 2  # 머리에 붙어 내려갑니다
 
@@ -770,6 +824,8 @@ def build_hair(parent, kind, material):
         phi = 2 * math.pi * k / seg - math.pi
         dx, dy = math.sin(phi), -math.cos(phi)
         hy = RY * (1.08 if dy < 0 else 1.13)  # 뒤통수는 조금 더 볼록하게
+        if style == "midpart" and dy < 0:
+            hy = RY * 1.13  # 앞머리가 이마 앞으로 살짝 나옵니다 (옆모습 사진)
         z_end = end_height(phi)
         col = []
         for j in range(1, rows + 1):
@@ -783,6 +839,17 @@ def build_hair(parent, kind, material):
                 # (sin을 1.5제곱: 가르마 바로 옆에서는 천천히 부풀어, 가르마가 깊게 패인 주름처럼 보이지 않습니다)
                 puff = math.sin(math.pi * min(1.0, a / math.radians(70))) ** 1.5 * smooth(-0.12, 0.02, z - HEAD_Z)
                 r *= 1 + 0.075 * puff
+            if style == "midpart":
+                # 커튼 앞머리 볼륨: 가르마 양옆이 도톰하게 부풀고(가르마 자리는 그대로라 얕은 골), 앞머리 끝 쪽은 바깥으로 C자로 말립니다
+                a = abs(phi)
+                puff = math.sin(math.pi * min(1.0, a / math.radians(80))) ** 1.5 * smooth(-0.1, 0.03, z - HEAD_Z)
+                curl = math.exp(-(((a - math.radians(48)) / math.radians(16)) ** 2)) * smooth(0.07, 0.0, z - z_end)
+                r *= 1 + 0.07 * puff + 0.022 * curl
+            if style == "sidepart":
+                # 뿌리 볼륨: 가르마 바로 옆 넓은 쪽 앞머리를 살짝 바깥으로 띄워, 쓸어 넘긴 앞머리가 봉긋해 보이게 합니다
+                c = phi / (2 * math.pi) * seg  # 💡 col은 이 반복문에서 점 목록 이름이라 c로 씁니다
+                lift = math.exp(-(((c - (SIDEPART_COL + 9)) / 10) ** 2)) * smooth(-0.06, 0.06, z - HEAD_Z)
+                r *= 1 + 0.06 * lift
             if style == "wavy_bun" and z < HEAD_Z:
                 r = tuck_to_head(r, z, z_end, phi, dx, dy, hy)
             if curly:
@@ -825,6 +892,19 @@ def build_hair(parent, kind, material):
             if v.co.z > HEAD_Z + 0.08 and v.co.y < 0.12:
                 fade = smooth(0.12, -0.05, v.co.y) * smooth(0.08, 0.16, v.co.z - HEAD_Z)
                 v.co.z -= fade * 0.006 * math.exp(-(((v.co.x - part_x) / 0.014) ** 2))
+    elif style == "midpart":
+        # 정수리: 가르마 양옆을 봉긋하게, 한가운데는 얕은 선으로 (wavy와 같은 방식, 깊게 파면 쪼개져 보입니다)
+        for v in bm.verts:
+            if v.co.z > HEAD_Z + 0.05 and v.co.y < 0.14:
+                fade = smooth(0.14, 0.0, v.co.y) * smooth(0.05, 0.2, v.co.z - HEAD_Z)
+                v.co.z += fade * (0.015 * math.sin(math.pi * min(1.0, abs(v.co.x) / 0.22)) ** 1.5 - 0.006 * math.exp(-((v.co.x / 0.015) ** 2)))
+    elif style == "sidepart":
+        # 가르마 선: 앞머리 가르마 자리에서 정수리 뒤쪽까지 얕고 가는 골을 냅니다 (깊게 파면 머리가 쪼개져 보입니다)
+        part_x = math.sin(2 * math.pi * SIDEPART_COL / 128) * hx
+        for v in bm.verts:
+            if v.co.z > HEAD_Z + 0.08 and v.co.y < 0.1:
+                fade = smooth(0.1, -0.08, v.co.y) * smooth(0.08, 0.15, v.co.z - HEAD_Z)
+                v.co.z -= fade * 0.007 * math.exp(-(((v.co.x - part_x) / 0.013) ** 2))
     elif style in ("bun", "wavy_bun"):
         # 정수리의 동그란 똥머리
         add_ellipsoid(bm, (0, 0.06, z_top + 0.035), (0.1, 0.095, 0.08), seg=20, rings=12)
