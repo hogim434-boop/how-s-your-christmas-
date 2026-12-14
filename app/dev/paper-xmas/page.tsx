@@ -8,10 +8,13 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { XmasPaper, type XmasKey } from "@/components/letters/premium/papers";
 import { devToolsEnabled } from "@/lib/auth/next";
+import { LocaleProvider } from "@/components/LocaleProvider";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 const SAMPLE = "メリークリスマス！\n今年もたくさん遊んでくれてありがとう。\n来年も一緒にいろんな所に行こうね。";
+// ?lang=ko 로 열면 한국어 예문으로 보여 줍니다 (12.11 매거진 홍보용 캡처)
+const SAMPLE_KO = "메리 크리스마스!\n올해도 같이 놀아 줘서 고마워.\n내년에도 함께 여기저기 놀러 가자.";
 const LIST: { key: XmasKey; label: string }[] = [
   { key: "santa", label: "① サンタの夜空" },
   { key: "musicbox", label: "② オルゴールツリー（押す）" },
@@ -40,16 +43,19 @@ async function PreviewContent({ searchParams }: { searchParams: SearchParams }) 
   if (!devToolsEnabled()) redirect("/");
   // ?only=santa 처럼 하나만 볼 수도 있습니다
   const only = typeof query.only === "string" ? query.only : undefined;
+  const ko = query.lang === "ko";
   const list = only ? LIST.filter((p) => p.key === only) : LIST;
   return (
+    <LocaleProvider linkLocale={ko ? "ko" : "ja"} linkFirst>
     <main className="flex min-h-dvh flex-col items-center gap-8 bg-[#1b2444] px-5 py-10">
       {list.map((p) => (
         <section key={p.key} className="flex w-full flex-col items-center gap-2">
           <p className="text-xs text-white/70">{p.label}</p>
-          <XmasPaper paper={p.key} senderName="ゆい" content={SAMPLE} />
+          <XmasPaper paper={p.key} senderName={ko ? "지우" : "ゆい"} content={ko ? SAMPLE_KO : SAMPLE} />
         </section>
       ))}
     </main>
+    </LocaleProvider>
   );
 }
 

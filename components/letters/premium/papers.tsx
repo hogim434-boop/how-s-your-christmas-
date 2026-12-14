@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { PremiumPaperKey } from "@/lib/letters/papers";
+import { useMessages } from "@/i18n/LocaleContext";
 import { DECOR2, LOOK2, XMAS2_KEYFRAMES, type Xmas2Key } from "./decor2";
 import { Glitter, LightsDecor, PenguinDecor, PP_KEYFRAMES, PREMIUM_LOOK, Sheen, Snowfall, useTapHint } from "./effects";
 
@@ -104,6 +105,8 @@ export function PremiumDecor({ paper }: { paper: PremiumPaperKey }) {
 export function XmasPaper({ paper, senderName, content }: { paper: XmasKey; senderName: string; content: string }) {
   const look = LOOK[paper];
   const Decor = DECOR[paper];
+  // 서명은 화면 언어에 맞춥니다 (ゆいより / 지우 드림)
+  const { letterFrom } = useMessages();
   return (
     <article
       className="relative flex min-h-[500px] w-full max-w-[340px] flex-col overflow-hidden rounded-[20px] shadow-[0_14px_40px_rgba(8,12,30,0.35)]"
@@ -121,7 +124,7 @@ export function XmasPaper({ paper, senderName, content }: { paper: XmasKey; send
         {content}
       </p>
       <p className="pointer-events-none relative pt-3 text-right text-[15px] font-semibold" style={{ color: look.accentInk }}>
-        {senderName}より
+        {letterFrom.replace("{name}", senderName)}
       </p>
     </article>
   );
