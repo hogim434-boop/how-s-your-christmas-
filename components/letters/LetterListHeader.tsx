@@ -9,7 +9,7 @@ import type { Locale } from "@/i18n/messages";
 import { UI_COLORS } from "@/lib/village/theme";
 
 /** 빈 칸 글 */
-const EMPTY_TEXT: Record<Locale, string> = { ja: "まだありません", ko: "아직 없어요", en: "None yet", zh: "还没有" };
+const EMPTY_TEXT: Record<Locale, string> = { ja: "まだありません", ko: "아직 없어요", en: "None yet", zh: "还没有", "zh-TW": "還沒有" };
 
 interface LetterListHeaderProps {
   title: string;

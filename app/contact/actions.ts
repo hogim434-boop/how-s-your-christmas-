@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { submitContact, type SubmitContactResult } from "@/lib/contact/send";
 import { clientIpFrom, hashGuestClient } from "@/lib/clientHash";
-import { parseLocale } from "@/i18n/messages";
+import { isChinese, parseLocale } from "@/i18n/messages";
 
 export async function submitContactAction(input: {
   category: string;
@@ -21,11 +21,13 @@ export async function submitContactAction(input: {
   const clientHash = hashGuestClient(clientIpFrom(h), h.get("user-agent") ?? "");
   // 누가 보냈는지는 브라우저가 보낸 값이 아니라 서버의 로그인 정보로만 정합니다 (로그인 안 했으면 null)
   const userId = await getCurrentUserId().catch(() => null);
+  const locale = parseLocale(input.locale) ?? "ja";
   return submitContact({
     category: String(input.category),
     message: String(input.message),
     replyEmail: String(input.replyEmail ?? ""),
-    locale: parseLocale(input.locale) ?? "ja",
+    // 데이터베이스는 중국어를 "zh" 하나로만 받습니다(마이그레이션 43). 번체도 zh로 저장합니다 (12.14)
+    locale: isChinese(locale) ? "zh" : locale,
     userId,
     clientHash,
   });

@@ -11,6 +11,7 @@
 
 import "server-only";
 import Stripe from "stripe";
+import type { Locale } from "@/i18n/messages";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** 파는 물건 이름 (데이터베이스 purchases.product 와 같은 값) */
@@ -84,7 +85,7 @@ export async function recordPurchase(session: Stripe.Checkout.Session): Promise<
 export async function createCheckout(input: {
   product: Product;
   userId: string;
-  locale: "ja" | "ko" | "en" | "zh";
+  locale: Locale;
   back: string;
   paidParam: string;
   cancelUrl: string;

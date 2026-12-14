@@ -11,7 +11,7 @@
 //    기능이 바뀌면(예: 카카오·LINE 알림 보내기 시작) 이 글도 함께 고쳐야 합니다.
 // ⚠️ 법률 자문을 받은 글이 아닙니다. 정식 운영 전에 전문가 확인을 권합니다.
 
-import type { Locale } from "./messages";
+import { isChinese, type Locale } from "./messages";
 import { withJaBreaks } from "./jaLineBreak";
 import { CONTACT_PATH, OPERATOR } from "@/lib/legal";
 
@@ -29,12 +29,12 @@ export type LegalDoc = {
   sections: LegalSection[];
 };
 
-/** 약관 본문이 있는 언어. 중국어(zh)는 약관 본문을 따로 번역하지 않고 영어판을 보여 줍니다 (12.14 사용자 결정) */
-export type DocLocale = Exclude<Locale, "zh">;
+/** 약관 본문이 있는 언어. 중국어(간체·번체)는 약관 본문을 따로 번역하지 않고 영어판을 보여 줍니다 (12.14 사용자 결정) */
+export type DocLocale = Exclude<Locale, "zh" | "zh-TW">;
 
 /** 약관 본문·운영자 이름처럼 "법률 문서용 글자"를 고를 때 쓰는 언어. 중국어 화면이면 영어 */
 export function docLocale(locale: Locale): DocLocale {
-  return locale === "zh" ? "en" : locale;
+  return isChinese(locale) ? "en" : locale;
 }
 
 /** 비어 있는 운영자 정보는 "준비 중"으로 보여 줍니다 */
@@ -566,7 +566,7 @@ function privacyEn(): LegalDoc {
  */
 export function legalDocs(locale: Locale): { terms: LegalDoc; privacy: LegalDoc } {
   // 중국어 화면도 약관 본문은 영어판 (docLocale)
-  if (locale === "en" || locale === "zh") return { terms: termsEn(), privacy: privacyEn() };
+  if (locale === "en" || isChinese(locale)) return { terms: termsEn(), privacy: privacyEn() };
   return locale === "ko" ? { terms: termsKo(), privacy: privacyKo() } : { terms: withJaBreaks(termsJa()), privacy: withJaBreaks(privacyJa()) };
 }
 
@@ -769,6 +769,55 @@ const LEGAL_UI = {
       failed: "发送失败，请稍后再试",
     },
   },
+  // 중국어 번체·대만 (12.14). 간체와 같이 약관 본문은 영어판
+  "zh-TW": {
+    terms: "服務條款",
+    privacy: "隱私權政策",
+    contact: "聯絡我們",
+    tokushoho: "法律聲明",
+    menuTerms: "條款與隱私權",
+    back: "返回",
+    updated: "最後更新：{date}",
+    toc: "目錄",
+    operatorTitle: "營運者資訊",
+    operatorName: "名稱",
+    operatorRep: "開發者",
+    operatorLead: "共同代表",
+    operatorEmail: "電子郵件",
+    effective: "生效日期：{date}",
+    enforceTerms: "本條款自{date}起生效。",
+    enforcePrivacy: "本政策自{date}起生效。",
+    backToTop: "回到頂端",
+    sentStamp: "已送出",
+    creditsHeading: "素材致謝",
+    creditsIntro: "本服務使用了以下創作者公開分享的素材。",
+    creditChanges: "修改內容：{changes}",
+    contactIntro: "問題回報、意見回饋、刪除帳號等，都可以在這裡告訴我們。",
+    contactCategory: "類型",
+    contactCategories: { bug: "問題", idea: "建議", account: "帳號", other: "其他" },
+    contactCategoryHints: { bug: "無法使用或顯示異常", idea: "如果能這樣就更好了", account: "登入或刪除資料", other: "其他事項" },
+    contactReplyNote: "留下電子郵件的話，我們看過後會用郵件回覆你。",
+    contactDirect: "也可以直接寄信給我們",
+    contactMessage: "內容",
+    contactMessagePlaceholder: "請盡量寫詳細一點（使用的裝置、瀏覽器等）",
+    contactEmail: "回覆用電子郵件（選填）",
+    contactEmailHint: "需要回覆時再填寫。我們只會用來回覆你的訊息。",
+    contactAgree: "送出後，你填寫的內容會依照{privacy}儲存。",
+    contactSend: "送出",
+    contactSending: "傳送中…",
+    contactSentTitle: "已送出",
+    contactSentDesc: "謝謝你的來信！我們會仔細查看。",
+    contactSendAnother: "再寫一則",
+    contactHome: "回到首頁",
+    contactErrors: {
+      empty: "請填寫內容",
+      too_long: "內容最多2000字",
+      bad_email: "請確認電子郵件地址",
+      invalid: "請確認填寫的內容",
+      rate_limited: "短時間內傳送次數過多，請稍後再試",
+      failed: "傳送失敗，請稍後再試",
+    },
+  },
 } as const;
 
 /** 약관 화면 문구 한 묶음의 모양 (글자 값이 아니라 "어떤 키가 있는지"만 봅니다) */
@@ -791,7 +840,7 @@ const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July
 export function legalDate(date: string, locale: Locale): string {
   const [y, m, d] = date.split("-").map(Number);
   if (locale === "en") return `${EN_MONTHS[m - 1]} ${d}, ${y}`;
-  if (locale === "zh") return `${y}年${m}月${d}日`;
+  if (isChinese(locale)) return `${y}年${m}月${d}日`;
   return locale === "ja" ? `${y}年${m}月${d}日` : `${y}년 ${m}월 ${d}일`;
 }
 

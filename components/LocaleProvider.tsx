@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { DEFAULT_LOCALE, htmlLang, parseLocale, type Locale } from "@/i18n/messages";
+import { DEFAULT_LOCALE, htmlLang, localeFromLanguageTag, type Locale } from "@/i18n/messages";
 import { hasSavedLocale, LOCALE_CHANGE_EVENT, loadLocale, saveLocale } from "@/lib/village/preferences";
 
 /**
@@ -32,10 +32,10 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** 휴대폰·브라우저의 언어 설정 중 이 서비스가 지원하는 첫 언어 (ko-KR → ko). 없으면 null */
+/** 휴대폰·브라우저의 언어 설정 중 이 서비스가 지원하는 첫 언어 (ko-KR → ko, zh-TW → 번체). 없으면 null */
 function deviceLocale(): Locale | null {
   for (const tag of navigator.languages ?? [navigator.language]) {
-    const found = parseLocale(tag.slice(0, 2).toLowerCase());
+    const found = localeFromLanguageTag(tag);
     if (found) return found;
   }
   return null;

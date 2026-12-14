@@ -7,12 +7,18 @@ import type { PremiumPaperKey } from "@/lib/letters/papers";
 import { withJaBreaks } from "./jaLineBreak";
 import { en } from "./messagesEn";
 import { zh } from "./messagesZh";
+import { zhTw } from "./messagesZhTw";
 
-/** 지원하는 언어: ja(일본어), ko(한국어), en(영어, 12.4 추가), zh(중국어 간체, 12.14 추가) */
-export type Locale = "ja" | "ko" | "en" | "zh";
+/** 지원하는 언어: ja(일본어), ko(한국어), en(영어, 12.4 추가), zh(중국어 간체, 12.14 추가), zh-TW(중국어 번체·대만, 12.14 추가) */
+export type Locale = "ja" | "ko" | "en" | "zh-TW" | "zh";
 
-/** 지원하는 언어 목록. 언어 고르기 버튼이 이 순서대로 보여 줍니다 */
-export const LOCALES: readonly Locale[] = ["ja", "ko", "en", "zh"];
+/** 지원하는 언어 목록. 버튼에 보이는 칸은 i18n/languageChoices.ts가 정합니다 */
+export const LOCALES: readonly Locale[] = ["ja", "ko", "en", "zh-TW", "zh"];
+
+/** 중국어(간체·번체) 화면인지 */
+export function isChinese(locale: Locale): locale is "zh" | "zh-TW" {
+  return locale === "zh" || locale === "zh-TW";
+}
 
 /** 문구 사전의 모양(키 목록). 두 언어 모두 이 모양을 똑같이 지켜야 합니다. */
 export type Messages = {
@@ -1565,7 +1571,7 @@ const messages = {
     guestLevelUpOther: "{name}님의 집이 Lv.{lv}가 되었어요!",
   },
 } satisfies Record<"ja" | "ko", Messages>;
-// 영어(en)·중국어(zh)는 messagesEn.ts·messagesZh.ts에서 따로 Messages 모양 검사를 받습니다 (satisfies Messages)
+// 영어(en)·중국어(zh·zh-TW)는 messagesEn.ts·messagesZh.ts·messagesZhTw.ts에서 따로 Messages 모양 검사를 받습니다 (satisfies Messages)
 
 /**
  * 기본 언어. 언어를 고르는 방식은 아직 정해지지 않았습니다(로드맵 D-17).
@@ -1574,14 +1580,15 @@ const messages = {
 export const DEFAULT_LOCALE: Locale = "ja";
 
 /** 언어 고르기 버튼에 쓰는 이름 (각 언어를 그 언어로 표기) */
-export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어", en: "English", zh: "中文" };
+export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어", en: "English", "zh-TW": "繁體中文", zh: "简体中文" };
 
 /**
- * <html lang>·lang 속성에 적을 언어 표시. 중국어는 "간체"임을 알려 줘야(zh-Hans)
- * 브라우저가 일본식 한자 모양이 아니라 중국 간체 글꼴을 고릅니다 (12.14)
+ * <html lang>·lang 속성에 적을 언어 표시. 중국어는 간체(zh-Hans)인지 번체(zh-Hant)인지 알려 줘야
+ * 브라우저가 일본식 한자 모양이 아니라 알맞은 중국어 글꼴을 고릅니다 (12.14)
  */
 export function htmlLang(locale: Locale): string {
-  return locale === "zh" ? "zh-Hans" : locale;
+  if (locale === "zh") return "zh-Hans";
+  return locale === "zh-TW" ? "zh-Hant-TW" : locale;
 }
 
 /**
@@ -1589,7 +1596,7 @@ export function htmlLang(locale: Locale): string {
  * 일본어는 말마디 경계에 보이지 않는 줄바꿈 자리(\u200B)를 넣어 둡니다. → 아이폰에서도 "グルー/プ"처럼 낱말 중간이 잘리지 않습니다.
  * (자세한 이유는 i18n/jaLineBreak.ts. 한국어는 띄어쓰기 + CSS keep-all로 이미 해결되어 그대로 씁니다)
  */
-const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko, en, zh };
+const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko, en, zh, "zh-TW": zhTw };
 
 /** 원하는 언어의 문구 묶음을 꺼냅니다. 예: getMessages("ko").tagline */
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
@@ -1603,6 +1610,7 @@ export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
 export function getPlainMessages(locale: Locale = DEFAULT_LOCALE): Messages {
   if (locale === "en") return en;
   if (locale === "zh") return zh;
+  if (locale === "zh-TW") return zhTw;
   return messages[locale];
 }
 
@@ -1612,6 +1620,20 @@ export function getPlainMessages(locale: Locale = DEFAULT_LOCALE): Messages {
  */
 export function parseLocale(value: unknown): Locale | null {
   return LOCALES.includes(value as Locale) ? (value as Locale) : null;
+}
+
+/**
+ * 휴대폰·브라우저의 언어 표시(예: "ko-KR")를 우리 언어로 바꿉니다. 지원하지 않으면 null.
+ * 중국어는 지역·글자 표시를 보고 나눕니다 (12.14)
+ *  - 번체: zh-Hant*, 대만(zh-TW), 홍콩(zh-HK), 마카오(zh-MO)
+ *  - 간체: 그 밖의 중국어 (zh, zh-CN, zh-SG, zh-Hans*)
+ * 💡 글자 표시(Hant·Hans)가 있으면 지역보다 먼저 봅니다. 예: zh-Hans-HK → 간체
+ */
+export function localeFromLanguageTag(tag: string): Locale | null {
+  const parts = tag.toLowerCase().split("-");
+  if (parts[0] !== "zh") return parseLocale(parts[0]);
+  if (parts.includes("hans")) return "zh";
+  return parts.some((p) => p === "hant" || p === "tw" || p === "hk" || p === "mo") ? "zh-TW" : "zh";
 }
 
 /**

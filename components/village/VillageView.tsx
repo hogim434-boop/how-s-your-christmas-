@@ -218,6 +218,7 @@ const HOUSE_UP_TEXT: Record<Locale, { away: string; live: string }> = {
   ko: { away: "없는 동안 내 집이 레벨 업했어요", live: "편지가 와서 내 집이 레벨 업했어요" },
   en: { away: "Your house leveled up while you were away", live: "New letter! Your house leveled up" },
   zh: { away: "你不在的时候，你的家升级了", live: "收到新的信，你的家升级了！" },
+  "zh-TW": { away: "你不在的時候，你的家升級了", live: "收到新的信，你的家升級了！" },
 };
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk, paperSales }: VillageViewProps) {

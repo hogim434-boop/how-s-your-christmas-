@@ -18,7 +18,8 @@ import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { INSTAGRAM_URL } from "@/lib/links";
 import { CONTACT_PATH, TERMS_PATH } from "@/lib/legal";
 import { legalUi } from "@/i18n/legal";
-import { htmlLang, LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
+import { LanguageRow } from "@/components/LanguageRow";
+import type { Locale } from "@/i18n/messages";
 import { SKY_MODES, UI_COLORS, type SkyMode } from "@/lib/village/theme";
 import type { NewsCategory, NewsItem } from "@/lib/news/updates";
 import { NewsBanner } from "./NewsBanner";
@@ -193,15 +194,7 @@ export function MenuSheet({
               <Languages className="size-5 shrink-0" style={{ color: UI_COLORS.muted }} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{labels.language}</span>
             </div>
-            <SegmentedControl
-              compact
-              fill
-              ariaLabel={labels.language}
-              value={locale}
-              onChange={onLocaleChange}
-              // 각 언어 이름은 그 언어의 글꼴로 보이게 lang을 붙입니다
-              options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: htmlLang(l) }))}
-            />
+            <LanguageRow ariaLabel={labels.language} locale={locale} onChange={onLocaleChange} />
           </div>
           {onOpenVillageName && (
             <>

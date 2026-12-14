@@ -56,5 +56,7 @@ describe("legalDate", () => {
     expect(legalDocs("zh")).toEqual(legalDocs("en"));
     expect(legalUi("zh").terms).toBe("服务条款");
     expect(legalDate("2026-12-04", "zh")).toBe("2026年12月4日");
+    expect(legalDocs("zh-TW")).toEqual(legalDocs("en"));
+    expect(legalUi("zh-TW").terms).toBe("服務條款");
   });
 });

@@ -27,7 +27,7 @@ import Image from "next/image";
 import Overlay from "@/components/overlay/Overlay";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/styles";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
-import type { Locale } from "@/i18n/messages";
+import { isChinese, type Locale } from "@/i18n/messages";
 import { UI_COLORS } from "@/lib/village/theme";
 import { Sentences } from "@/components/ui/Sentences";
 
@@ -101,6 +101,16 @@ const STORY_STEP: Record<Locale, { friends: { title: string; desc: string }; cou
       desc: "在菜单的「升级我的家」里把链接发到快拍，朋友们也能给你写信。信越多，家就越漂亮（问答的回答不计入）",
     },
   },
+  "zh-TW": {
+    friends: {
+      title: "也向小鎮以外的朋友收信",
+      desc: "從選單的「升級我的家」把連結發到限時動態，小鎮以外的朋友也能寫信給你。信越多，你的家就越漂亮",
+    },
+    couple: {
+      title: "也向小鎮以外的朋友收信",
+      desc: "從選單的「升級我的家」把連結發到限時動態，朋友們也能寫信給你。信越多，家就越漂亮（問答的回答不計入）",
+    },
+  },
 };
 
 export function HowToPlay({ open, onClose, kind = "friends", onInvite, onLater }: HowToPlayProps) {
@@ -127,7 +137,7 @@ function HowToSteps({
   const t = useMessages();
   const locale = useContext(LocaleContext);
   // 그림 언어: 영어·중국어 그림은 아직 찍지 않아서, 그 화면에서는 일본어 그림을 씁니다 (12.4, 12.14)
-  const imageLocale = locale === "en" || locale === "zh" ? "ja" : locale;
+  const imageLocale = locale === "en" || isChinese(locale) ? "ja" : locale;
   // 지금 보고 있는 단계 (0부터 시작)
   const [step, setStep] = useState(0);
 

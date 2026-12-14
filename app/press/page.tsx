@@ -106,6 +106,22 @@ const TEXT: Record<Locale, PressText> = {
     contactTitle: "联系我们",
     contactBody: "采访与合作咨询",
   },
+  "zh-TW": {
+    title: "服務介紹",
+    tagline: "和朋友、另一半一起打造的3D聖誕小鎮",
+    lead: "把信投進彼此的信箱，12月25日一起拆開。",
+    features: [
+      ["信在25日開啟", "聖誕節前偷偷寫好，當天一起拆開。"],
+      ["和另一半互答問題", "想著對方作答，25日一起看兩個人的回答。"],
+      ["信越多，小鎮越漂亮", "聖誕樹和小屋會一步步裝飾起來。"],
+      ["不用安裝，免費使用", "用 LINE、Google 或 Kakao 馬上開始。"],
+    ],
+    gallery: "小鎮風景",
+    screens: "畫面預覽",
+    cta: "立即建立小鎮",
+    contactTitle: "聯絡我們",
+    contactBody: "採訪與合作洽詢",
+  },
 };
 
 /** 마을 풍경 사진 (모든 언어 공통) */
