@@ -14,7 +14,7 @@
 //    그래서 모양은 style 속성으로 직접 정합니다.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { DEFAULT_LOCALE, getMessages } from "@/i18n/messages";
+import { DEFAULT_LOCALE, getMessages, htmlLang } from "@/i18n/messages";
 import { loadLocale } from "@/lib/village/preferences";
 import { readSession, writeSession } from "@/lib/storage";
 
@@ -77,7 +77,7 @@ export default function GlobalError({ error }: { error: unknown }) {
   }, [error, willAutoReload]);
 
   return (
-    <html lang={locale}>
+    <html lang={htmlLang(locale)}>
       <head>
         <title>{t.appName}</title>
       </head>

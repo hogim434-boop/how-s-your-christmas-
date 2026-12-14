@@ -29,8 +29,16 @@ export type LegalDoc = {
   sections: LegalSection[];
 };
 
+/** 약관 본문이 있는 언어. 중국어(zh)는 약관 본문을 따로 번역하지 않고 영어판을 보여 줍니다 (12.14 사용자 결정) */
+export type DocLocale = Exclude<Locale, "zh">;
+
+/** 약관 본문·운영자 이름처럼 "법률 문서용 글자"를 고를 때 쓰는 언어. 중국어 화면이면 영어 */
+export function docLocale(locale: Locale): DocLocale {
+  return locale === "zh" ? "en" : locale;
+}
+
 /** 비어 있는 운영자 정보는 "준비 중"으로 보여 줍니다 */
-function filled(value: string, locale: Locale): string {
+function filled(value: string, locale: DocLocale): string {
   return value.trim() || { ja: "（準備中）", ko: "(준비 중)", en: "(to be announced)" }[locale];
 }
 
@@ -38,7 +46,7 @@ function filled(value: string, locale: Locale): string {
  * 문의처 줄: 운영(상호·대표) + 메일 + 문의하기 페이지
  * privacy가 true면 한국 개인정보보호법의 "개인정보 보호책임자" 줄을 더합니다 (연락받을 한 명, lib/legal.ts의 privacyOfficer)
  */
-function contactLines(locale: Locale, privacy = false): string[] {
+function contactLines(locale: DocLocale, privacy = false): string[] {
   const rep = OPERATOR.representative[locale];
   const officer = OPERATOR.privacyOfficer[locale];
   // 공동 대표가 있으면 "공동 대표: 김호, 이원효 / 개발자: 김호" (일본어: "共同代表：邦光仁、イ・ウォンヒョ／開発：邦光仁")
@@ -557,7 +565,8 @@ function privacyEn(): LegalDoc {
  * 💡 일본어는 말마디 경계에 보이지 않는 줄바꿈 자리를 넣습니다 (i18n/jaLineBreak.ts, 아이폰에서 낱말 중간이 잘리지 않게)
  */
 export function legalDocs(locale: Locale): { terms: LegalDoc; privacy: LegalDoc } {
-  if (locale === "en") return { terms: termsEn(), privacy: privacyEn() };
+  // 중국어 화면도 약관 본문은 영어판 (docLocale)
+  if (locale === "en" || locale === "zh") return { terms: termsEn(), privacy: privacyEn() };
   return locale === "ko" ? { terms: termsKo(), privacy: privacyKo() } : { terms: withJaBreaks(termsJa()), privacy: withJaBreaks(privacyJa()) };
 }
 
@@ -711,6 +720,55 @@ const LEGAL_UI = {
       failed: "Couldn't send your message. Please try again later",
     },
   },
+  // 중국어 간체 (12.14). 버튼·문의하기 화면 문구만 중국어이고, 약관 본문은 영어판을 보여 줍니다
+  zh: {
+    terms: "服务条款",
+    privacy: "隐私政策",
+    contact: "联系我们",
+    tokushoho: "法律声明",
+    menuTerms: "条款与隐私",
+    back: "返回",
+    updated: "最后更新：{date}",
+    toc: "目录",
+    operatorTitle: "运营方",
+    operatorName: "名称",
+    operatorRep: "开发者",
+    operatorLead: "共同代表",
+    operatorEmail: "邮箱",
+    effective: "生效日期：{date}",
+    enforceTerms: "本条款自{date}起生效。",
+    enforcePrivacy: "本政策自{date}起生效。",
+    backToTop: "回到顶部",
+    sentStamp: "已发送",
+    creditsHeading: "素材致谢",
+    creditsIntro: "本服务使用了以下创作者慷慨分享的素材。",
+    creditChanges: "改动：{changes}",
+    contactIntro: "问题反馈、意见建议、账号注销申请等，都可以在这里告诉我们。",
+    contactCategory: "类型",
+    contactCategories: { bug: "问题", idea: "建议", account: "账号", other: "其他" },
+    contactCategoryHints: { bug: "无法使用或显示异常", idea: "如果能这样就更好了", account: "登录或删除数据", other: "其他事项" },
+    contactReplyNote: "留下邮箱的话，我们看过后会通过邮件回复你。",
+    contactDirect: "也可以直接给我们发邮件",
+    contactMessage: "内容",
+    contactMessagePlaceholder: "请尽量写得详细一些（使用的设备、浏览器等）",
+    contactEmail: "回复用邮箱（选填）",
+    contactEmailHint: "需要回复时再填写。我们只会用它来回复你的留言。",
+    contactAgree: "发送后，你填写的内容将按照{privacy}进行保存。",
+    contactSend: "发送",
+    contactSending: "发送中…",
+    contactSentTitle: "已发送",
+    contactSentDesc: "感谢你的留言！我们会认真查看。",
+    contactSendAnother: "再发一条",
+    contactHome: "回到首页",
+    contactErrors: {
+      empty: "请填写内容",
+      too_long: "内容最多2000字",
+      bad_email: "请检查邮箱地址",
+      invalid: "请检查填写的内容",
+      rate_limited: "短时间内发送次数过多，请稍后再试",
+      failed: "发送失败，请稍后再试",
+    },
+  },
 } as const;
 
 /** 약관 화면 문구 한 묶음의 모양 (글자 값이 아니라 "어떤 키가 있는지"만 봅니다) */
@@ -733,6 +791,7 @@ const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July
 export function legalDate(date: string, locale: Locale): string {
   const [y, m, d] = date.split("-").map(Number);
   if (locale === "en") return `${EN_MONTHS[m - 1]} ${d}, ${y}`;
+  if (locale === "zh") return `${y}年${m}月${d}日`;
   return locale === "ja" ? `${y}年${m}月${d}日` : `${y}년 ${m}월 ${d}일`;
 }
 

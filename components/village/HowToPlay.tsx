@@ -91,6 +91,16 @@ const STORY_STEP: Record<Locale, { friends: { title: string; desc: string }; cou
       desc: "Share your link on your Story from “Upgrade my house” in the menu. More letters, fancier house (question answers don't count)",
     },
   },
+  zh: {
+    friends: {
+      title: "也向小镇以外的朋友收信",
+      desc: "在菜单的「升级我的家」里把链接发到快拍，小镇以外的朋友也能给你写信。信越多，你的家就越漂亮",
+    },
+    couple: {
+      title: "也向小镇以外的朋友收信",
+      desc: "在菜单的「升级我的家」里把链接发到快拍，朋友们也能给你写信。信越多，家就越漂亮（问答的回答不计入）",
+    },
+  },
 };
 
 export function HowToPlay({ open, onClose, kind = "friends", onInvite, onLater }: HowToPlayProps) {
@@ -116,8 +126,8 @@ function HowToSteps({
 }) {
   const t = useMessages();
   const locale = useContext(LocaleContext);
-  // 그림 언어: 영어 그림은 아직 찍지 않아서, 영어 화면에서는 일본어 그림을 씁니다 (12.4)
-  const imageLocale = locale === "en" ? "ja" : locale;
+  // 그림 언어: 영어·중국어 그림은 아직 찍지 않아서, 그 화면에서는 일본어 그림을 씁니다 (12.4, 12.14)
+  const imageLocale = locale === "en" || locale === "zh" ? "ja" : locale;
   // 지금 보고 있는 단계 (0부터 시작)
   const [step, setStep] = useState(0);
 

@@ -51,4 +51,10 @@ describe("legalDate", () => {
     expect(legalDate("2026-12-04", "ja")).toBe("2026年12月4日");
     expect(legalDate("2026-12-04", "en")).toBe("December 4, 2026");
   });
+
+  it("중국어 화면: 약관 본문은 영어판, 버튼·날짜는 중국어", () => {
+    expect(legalDocs("zh")).toEqual(legalDocs("en"));
+    expect(legalUi("zh").terms).toBe("服务条款");
+    expect(legalDate("2026-12-04", "zh")).toBe("2026年12月4日");
+  });
 });

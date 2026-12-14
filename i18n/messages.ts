@@ -6,12 +6,13 @@
 import type { PremiumPaperKey } from "@/lib/letters/papers";
 import { withJaBreaks } from "./jaLineBreak";
 import { en } from "./messagesEn";
+import { zh } from "./messagesZh";
 
-/** 지원하는 언어: ja(일본어), ko(한국어), en(영어, 12.4 추가) */
-export type Locale = "ja" | "ko" | "en";
+/** 지원하는 언어: ja(일본어), ko(한국어), en(영어, 12.4 추가), zh(중국어 간체, 12.14 추가) */
+export type Locale = "ja" | "ko" | "en" | "zh";
 
 /** 지원하는 언어 목록. 언어 고르기 버튼이 이 순서대로 보여 줍니다 */
-export const LOCALES: readonly Locale[] = ["ja", "ko", "en"];
+export const LOCALES: readonly Locale[] = ["ja", "ko", "en", "zh"];
 
 /** 문구 사전의 모양(키 목록). 두 언어 모두 이 모양을 똑같이 지켜야 합니다. */
 export type Messages = {
@@ -1564,7 +1565,7 @@ const messages = {
     guestLevelUpOther: "{name}님의 집이 Lv.{lv}가 되었어요!",
   },
 } satisfies Record<"ja" | "ko", Messages>;
-// 영어(en)는 messagesEn.ts에서 따로 Messages 모양 검사를 받습니다 (satisfies Messages)
+// 영어(en)·중국어(zh)는 messagesEn.ts·messagesZh.ts에서 따로 Messages 모양 검사를 받습니다 (satisfies Messages)
 
 /**
  * 기본 언어. 언어를 고르는 방식은 아직 정해지지 않았습니다(로드맵 D-17).
@@ -1573,14 +1574,22 @@ const messages = {
 export const DEFAULT_LOCALE: Locale = "ja";
 
 /** 언어 고르기 버튼에 쓰는 이름 (각 언어를 그 언어로 표기) */
-export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어", en: "English" };
+export const LOCALE_NAMES: Record<Locale, string> = { ja: "日本語", ko: "한국어", en: "English", zh: "中文" };
+
+/**
+ * <html lang>·lang 속성에 적을 언어 표시. 중국어는 "간체"임을 알려 줘야(zh-Hans)
+ * 브라우저가 일본식 한자 모양이 아니라 중국 간체 글꼴을 고릅니다 (12.14)
+ */
+export function htmlLang(locale: Locale): string {
+  return locale === "zh" ? "zh-Hans" : locale;
+}
 
 /**
  * 화면에 보여 줄 문구 묶음 (12.3)
  * 일본어는 말마디 경계에 보이지 않는 줄바꿈 자리(\u200B)를 넣어 둡니다. → 아이폰에서도 "グルー/プ"처럼 낱말 중간이 잘리지 않습니다.
  * (자세한 이유는 i18n/jaLineBreak.ts. 한국어는 띄어쓰기 + CSS keep-all로 이미 해결되어 그대로 씁니다)
  */
-const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko, en };
+const displayMessages: Record<Locale, Messages> = { ja: withJaBreaks(messages.ja), ko: messages.ko, en, zh };
 
 /** 원하는 언어의 문구 묶음을 꺼냅니다. 예: getMessages("ko").tagline */
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
@@ -1592,7 +1601,9 @@ export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
  * 화면 밖으로 나가는 글자(링크 미리보기 제목·설명 등)에 씁니다. 보이지 않는 글자가 섞이면 검색·복사에서 엉뚱해질 수 있기 때문입니다.
  */
 export function getPlainMessages(locale: Locale = DEFAULT_LOCALE): Messages {
-  return locale === "en" ? en : messages[locale];
+  if (locale === "en") return en;
+  if (locale === "zh") return zh;
+  return messages[locale];
 }
 
 /**

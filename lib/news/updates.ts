@@ -96,6 +96,10 @@ export const NEWS: NewsItem[] = [
         title: "You can now add a\u00a0pet!",
         body: "Pick a pet in the Wardrobe and it will follow you around the\u00a0village. The puppy is ready to join you\u00a0now.\nMore pets like kittens and bunnies, plus pet accessories, are coming\u00a0soon. Stay\u00a0tuned!",
       },
+      zh: {
+        title: "宠物功能上线啦！",
+        body: "在换装里选一只宠物，它就会陪你在小镇里散步。首位伙伴是小狗！\n后续还会陆续上线小猫、小兔等新宠物和宠物配饰，敬请期待！",
+      },
     },
     // 아침 마을, 트리 앞에서 캐릭터 왼쪽에 강아지가 선 실제 화면 (꾸미기 화면을 넓게 찍어 자름, 12.11 시안 A 아침 버전). 글자가 없어 세 언어 같은 사진
     images: [{ src: "/news/2026-12-11-pets.jpg", width: 960, height: 540 }],
@@ -122,6 +126,10 @@ export const NEWS: NewsItem[] = [
         title: "20 new Christmas stationery designs",
         body: "Limited-edition Christmas stationery with special effects is here!\nUnlock them all to use every design.\nSend a letter on limited stationery to someone special today!",
       },
+      zh: {
+        title: "新增20款圣诞信纸",
+        body: "带特效的圣诞限定信纸登场！\n解锁后即可使用全部信纸。\n用限定信纸给重要的人写封信吧！",
+      },
     },
     // 바로 보이는 3종(오르골 트리·스노우볼·산타의 밤하늘) + 실루엣 5장. 숨긴 17종은 실루엣으로만 보여 줍니다 (앱 화면과 같게)
     // 사진 속 편지지는 /dev/paper-xmas 견본을 찍은 것이고, 글자가 없어서 세 언어 모두 같은 사진을 씁니다
@@ -146,6 +154,10 @@ export const NEWS: NewsItem[] = [
       en: {
         title: "You can now upgrade your house",
         body: "Your house gets fancier with every letter you receive.\nShare your link so friends outside your village can write to you too.",
+      },
+      zh: {
+        title: "小屋升级功能上线",
+        body: "每收到一封信，你的家就会升级。\n把链接分享出去，小镇以外的朋友也能给你写信。",
       },
     },
     // 집은 2단계(イルミネーションが輝く家)까지만 보여 줍니다 (뒤 단계는 스포하지 않기, 12.5 사용자 요청). 저녁 하늘

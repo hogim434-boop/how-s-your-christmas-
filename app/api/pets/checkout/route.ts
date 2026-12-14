@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { returnPath?: unknown; locale?: unknown } | null;
   const returnPath = typeof body?.returnPath === "string" ? body.returnPath : "";
   if (!RETURN_PATH.test(returnPath)) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
-  const locale = body?.locale === "ko" || body?.locale === "en" ? body.locale : "ja";
+  const locale = body?.locale === "ko" || body?.locale === "en" || body?.locale === "zh" ? body.locale : "ja";
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();

@@ -10,7 +10,7 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/messages";
 import { useLegalLocale } from "@/components/legal/LegalPage";
-import { legalDate } from "@/i18n/legal";
+import { docLocale, legalDate, type DocLocale } from "@/i18n/legal";
 import { CONTACT_PATH, OPERATOR, POLICY_UPDATED, PRIVACY_PATH, SELLER, TERMS_PATH } from "@/lib/legal";
 
 /** 약관 화면과 같은 휴대폰 기본 글꼴 */
@@ -24,7 +24,7 @@ type Row = { label: string; value: string };
 type Text = { title: string; note: string; updated: string; back: string; terms: string; privacy: string; contact: string; rows: Row[] };
 
 /** 언어별 표 내용 (법이 일본 법이라 일본어가 기준이고, 한국어·영어는 같은 내용을 옮긴 것입니다) */
-function tokushohoText(locale: Locale): Text {
+function tokushohoText(locale: DocLocale): Text {
   const name = SELLER.name[locale];
   const email = OPERATOR.email;
   if (locale === "ko") {
@@ -116,7 +116,8 @@ function tokushohoText(locale: Locale): Text {
 
 export function TokushohoPage() {
   const locale = useLegalLocale();
-  const t = tokushohoText(locale);
+  // 중국어 화면은 영어판 표를 보여 줍니다 (법률 문서는 영어판, 12.14 사용자 결정)
+  const t = tokushohoText(docLocale(locale));
   return (
     <div className="min-h-dvh w-full bg-white" style={{ color: DOC.text, fontFamily: DOC_FONT }}>
       <main className="mx-auto w-full max-w-2xl px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -125,7 +126,7 @@ export function TokushohoPage() {
         </Link>
         <h1 className="mt-2 text-[22px] font-bold leading-snug tracking-tight">{t.title}</h1>
         <p className="mt-1.5 text-[13px]" style={{ color: DOC.muted }}>
-          {t.updated.replace("{date}", legalDate(POLICY_UPDATED, locale))}
+          {t.updated.replace("{date}", legalDate(POLICY_UPDATED, docLocale(locale)))}
         </p>
         <p className="mt-6 text-[14.5px] leading-[1.8]" style={{ color: DOC.body }}>
           {t.note}

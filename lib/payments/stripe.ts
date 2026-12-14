@@ -84,7 +84,7 @@ export async function recordPurchase(session: Stripe.Checkout.Session): Promise<
 export async function createCheckout(input: {
   product: Product;
   userId: string;
-  locale: "ja" | "ko" | "en";
+  locale: "ja" | "ko" | "en" | "zh";
   back: string;
   paidParam: string;
   cancelUrl: string;

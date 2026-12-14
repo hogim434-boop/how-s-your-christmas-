@@ -110,7 +110,7 @@ import { DEFAULT_PARTS, loadCharacterParts, partsFromSeed, saveCharacterParts } 
 import { PET_KEYS, isPetKey } from "@/lib/character/pets";
 import type { CharacterParts } from "@/types/domain";
 import { MAX_DECOR_LEVEL } from "@/lib/decor/decorTable";
-import { countText, getMessages, type Locale } from "@/i18n/messages";
+import { countText, getMessages, htmlLang, type Locale } from "@/i18n/messages";
 import { LocaleContext } from "@/i18n/LocaleContext";
 import { loadCapacityAsked, loadIntroSeen, loadLocale, loadNewsSeen, loadSeen, loadSky, saveCapacityAsked, saveIntroSeen, saveLocale, saveNewsSeen, saveSeen, saveSky } from "@/lib/village/preferences";
 import { NEWS } from "@/lib/news/updates";
@@ -217,6 +217,7 @@ const HOUSE_UP_TEXT: Record<Locale, { away: string; live: string }> = {
   ja: { away: "留守の間に、家がレベルアップしました", live: "手紙が届いて、家がレベルアップ！" },
   ko: { away: "없는 동안 내 집이 레벨 업했어요", live: "편지가 와서 내 집이 레벨 업했어요" },
   en: { away: "Your house leveled up while you were away", live: "New letter! Your house leveled up" },
+  zh: { away: "你不在的时候，你的家升级了", live: "收到新的信，你的家升级了！" },
 };
 
 export default function VillageView({ id, options, village: realVillage, level, treeView, notice, liveWalk, paperSales }: VillageViewProps) {
@@ -240,7 +241,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
   }, []);
   // 페이지 전체의 언어 표시(<html lang>)도 맞춰 둡니다 (화면 읽기 도구·글꼴 선택에 쓰임)
   useEffect(() => {
-    document.documentElement.lang = locale;
+    document.documentElement.lang = htmlLang(locale);
   }, [locale]);
   // 연습용 마을의 가짜 데이터 (진짜 마을이면 쓰지 않습니다)
   const dummyVillage = useMemo(() => {

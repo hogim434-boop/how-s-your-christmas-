@@ -1,6 +1,6 @@
 // 문구 사전 검사: 숫자 문구 도우미(countText)와, 세 언어의 자리표시자({name} 등)가 서로 맞는지 확인합니다.
 import { describe, expect, it } from "vitest";
-import { countText, getMessages, getPlainMessages, LOCALES, parseLocale } from "./messages";
+import { countText, getMessages, getPlainMessages, htmlLang, LOCALES, parseLocale } from "./messages";
 
 describe("countText (숫자 문구)", () => {
   it("영어는 1개일 때와 여러 개일 때 다른 말을 고른다", () => {
@@ -19,6 +19,12 @@ describe("언어 목록", () => {
   it("영어 주소(?lang=en)도 알아듣고, 모르는 언어는 null", () => {
     expect(parseLocale("en")).toBe("en");
     expect(parseLocale("fr")).toBeNull();
+  });
+
+  it("중국어 주소(?lang=zh)도 알아듣고, html lang은 간체(zh-Hans)로 적는다", () => {
+    expect(parseLocale("zh")).toBe("zh");
+    expect(htmlLang("zh")).toBe("zh-Hans");
+    expect(htmlLang("ja")).toBe("ja");
   });
 });
 
@@ -48,6 +54,13 @@ describe("세 언어 문구 맞추기", () => {
       for (const key of Object.keys(ja)) expect(placeholders(other[key]), key).toBe(placeholders(ja[key]));
     });
   }
+
+  it("중국어 문구에는 영어식 단수·복수 표시(|)나 일본어 가나가 섞이지 않는다", () => {
+    for (const [key, text] of Object.entries(flatten(getPlainMessages("zh")))) {
+      expect(text, key).not.toContain("|");
+      expect(text, key).not.toMatch(/[\u3040-\u30ff]/);
+    }
+  });
 
   it("영어 문구에는 일본어용 보이지 않는 줄바꿈 표시가 섞이지 않는다", () => {
     expect(JSON.stringify(getMessages("en"))).not.toContain("​");

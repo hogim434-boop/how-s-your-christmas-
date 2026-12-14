@@ -10,7 +10,7 @@ import { TokushohoPage } from "@/components/legal/TokushohoPage";
 import { DEFAULT_LOCALE } from "@/i18n/messages";
 import { localeFromQuery } from "@/i18n/shareMetadata";
 
-const TITLES = { ja: "特定商取引法に基づく表記", ko: "특정상거래법에 따른 표기", en: "Legal Notice" } as const;
+const TITLES = { ja: "特定商取引法に基づく表記", ko: "특정상거래법에 따른 표기", en: "Legal Notice", zh: "法律声明" } as const;
 
 export async function generateMetadata({ searchParams }: PageProps<"/tokushoho">): Promise<Metadata> {
   const locale = localeFromQuery((await searchParams).lang) ?? DEFAULT_LOCALE;

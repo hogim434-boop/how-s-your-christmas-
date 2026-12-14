@@ -1,6 +1,6 @@
 "use client";
 
-// 화면 언어를 고르는 버튼 묶음입니다. "日本語 | 한국어 | English" 세 칸이 처음부터 나란히 보입니다.
+// 화면 언어를 고르는 버튼 묶음입니다. "日本語 | 한국어 | English | 中文" 네 칸이 처음부터 나란히 보입니다.
 // (11.27 로그인 화면 오른쪽 위에 지구본 버튼으로 시작 → 12.1 사용자 요청으로 두 칸 토글로 변경)
 // 💡 왜 바꿨나요? 지구본 버튼은 지금 언어(예: 日本語)만 보여서, 한국 사람은 그게 언어 버튼인지 알기 어려웠습니다.
 //    두 언어 이름을 다 보여 주면 누구나 자기 언어를 바로 찾아 누를 수 있습니다.
@@ -17,7 +17,7 @@
 import { useContext } from "react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { LocaleContext, useMessages } from "@/i18n/LocaleContext";
-import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
+import { htmlLang, LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/messages";
 import { saveLocale } from "@/lib/village/preferences";
 
 /** 밤하늘 위 바탕: 밤하늘색을 살짝 비치게 (로그인 화면의 안내 상자와 같은 색) */
@@ -42,7 +42,7 @@ export function LanguageButton({ tone = "dark", className = "" }: { tone?: "dark
           value={locale}
           onChange={choose}
           // lang: 언어 이름을 그 언어의 글꼴로 보이게 합니다
-          options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: l }))}
+          options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: htmlLang(l) }))}
         />
       </div>
     );
@@ -63,7 +63,7 @@ export function LanguageButton({ tone = "dark", className = "" }: { tone?: "dark
             type="button"
             role="radio"
             aria-checked={selected}
-            lang={l}
+            lang={htmlLang(l)}
             onClick={() => choose(l)}
             // 「한국어」는 세 글자만 담은 작은 글꼴 조각을 먼저 씁니다 (app/layout.tsx의 koLangName, 12.8)
             style={l === "ko" ? { fontFamily: "var(--font-ko-label), var(--font-ja), var(--font-ko), var(--font-sans), sans-serif" } : undefined}

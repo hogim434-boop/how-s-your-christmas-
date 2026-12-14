@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ChevronLeft } from "lucide-react";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { legalDate, legalDocs, legalUi, type LegalDoc } from "@/i18n/legal";
+import { docLocale, legalDate, legalDocs, legalUi, type LegalDoc } from "@/i18n/legal";
 import { CONTACT_PATH, CREDITS, OPERATOR, POLICY_UPDATED, PRIVACY_PATH, TERMS_PATH, TOKUSHOHO_PATH } from "@/lib/legal";
 
 export type LegalKind = "terms" | "privacy" | "contact";
@@ -325,8 +325,8 @@ function OperatorInfo() {
   const rows = [
     { label: ui.operatorName, value: OPERATOR.businessName },
     // 공동 대표는 그 언어에 이름이 있을 때만 (지금은 한국어·일본어)
-    ...(OPERATOR.operatorLead[locale] ? [{ label: ui.operatorLead, value: OPERATOR.operatorLead[locale] }] : []),
-    { label: ui.operatorRep, value: OPERATOR.representative[locale] },
+    ...(OPERATOR.operatorLead[docLocale(locale)] ? [{ label: ui.operatorLead, value: OPERATOR.operatorLead[docLocale(locale)] }] : []),
+    { label: ui.operatorRep, value: OPERATOR.representative[docLocale(locale)] },
   ];
   return (
     <section className="mt-12" aria-labelledby="legal-operator">
@@ -383,8 +383,8 @@ function Credits() {
               </a>
             </p>
             <p className="text-[12.5px]" style={{ color: DOC.muted }}>
-              {c.usedFor[locale]}
-              {c.changes && <> / {ui.creditChanges.replace("{changes}", c.changes[locale])}</>}
+              {c.usedFor[docLocale(locale)]}
+              {c.changes && <> / {ui.creditChanges.replace("{changes}", c.changes[docLocale(locale)])}</>}
             </p>
           </li>
         ))}

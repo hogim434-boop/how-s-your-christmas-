@@ -18,7 +18,7 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display } from "next/font/google";
-import { DEFAULT_LOCALE, type Locale } from "@/i18n/messages";
+import { DEFAULT_LOCALE, htmlLang, type Locale } from "@/i18n/messages";
 import { localeFromQuery } from "@/i18n/shareMetadata";
 import { DawnScene } from "./DawnScene";
 import "./press.css";
@@ -90,6 +90,22 @@ const TEXT: Record<Locale, PressText> = {
     contactTitle: "Contact",
     contactBody: "Press and partnerships",
   },
+  zh: {
+    title: "服务介绍",
+    tagline: "和朋友、另一半一起打造的3D圣诞小镇",
+    lead: "把信投进彼此的信箱，12月25日一起拆开。",
+    features: [
+      ["信在25日开启", "圣诞节前悄悄写好，当天一起拆开。"],
+      ["和另一半互答问题", "想着对方作答，25日一起看两个人的回答。"],
+      ["信越多，小镇越漂亮", "圣诞树和小屋会一步步被装饰起来。"],
+      ["无需安装，免费使用", "用 Google、LINE 或 Kakao 马上开始。"],
+    ],
+    gallery: "小镇风景",
+    screens: "界面预览",
+    cta: "立即创建小镇",
+    contactTitle: "联系我们",
+    contactBody: "采访与合作咨询",
+  },
 };
 
 /** 마을 풍경 사진 (모든 언어 공통) */
@@ -130,7 +146,7 @@ function PressBody({ locale }: { locale: Locale }) {
   // 기능 4개를 이야기 순서대로 나눠 씁니다 (TEXT의 순서: 25일 개봉, 커플 질문지, 마을 꾸미기, 무료)
   const [openOn25, couple, decorate, free] = t.features;
   return (
-    <main lang={locale} className="press-page">
+    <main lang={htmlLang(locale)} className="press-page">
       {/* 1. 이브 밤: 화면을 가득 채운 마을 */}
       <section className="press-hero">
         <picture>

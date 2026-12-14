@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { LocaleContext } from "@/i18n/LocaleContext";
-import { DEFAULT_LOCALE, parseLocale, type Locale } from "@/i18n/messages";
+import { DEFAULT_LOCALE, htmlLang, parseLocale, type Locale } from "@/i18n/messages";
 import { hasSavedLocale, LOCALE_CHANGE_EVENT, loadLocale, saveLocale } from "@/lib/village/preferences";
 
 /**
@@ -80,7 +80,7 @@ export function LocaleProvider({
 
   // 페이지 전체의 언어 표시(<html lang>)도 맞춰 둡니다 (화면 읽기 도구·글꼴 선택에 쓰임)
   useEffect(() => {
-    document.documentElement.lang = locale;
+    document.documentElement.lang = htmlLang(locale);
   }, [locale]);
 
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;

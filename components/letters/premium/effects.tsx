@@ -594,7 +594,7 @@ export const PP_KEYFRAMES = `
 
 /** 편지지 안의 "눌러 보세요" 안내 글자 (편지지를 쓰는·읽는 사람의 화면 언어로)
  *  12.10: 흔들기·열기·울리기·듣기로 나뉘어 있던 문구를 모두 "눌러 보세요" 하나로 통일 */
-const TAP_HINT = { ja: "押してみて", ko: "눌러 보세요", en: "Tap me" } as const;
+const TAP_HINT = { ja: "押してみて", ko: "눌러 보세요", en: "Tap me", zh: "点点看" } as const;
 
 export function useTapHint() {
   return TAP_HINT[useContext(LocaleContext)];
