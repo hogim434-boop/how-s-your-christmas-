@@ -228,6 +228,68 @@ export function createChibi(scene: THREE.Object3D, parts: CharacterParts, offset
   return { mesh, swing, spread, glow, blend: 0, stride: 0, breath: offset };
 }
 
+/** 모양마다 차렷 자세의 손 자리(모델 좌표). 처음 물을 때 한 번만 계산합니다 */
+const handCache = new WeakMap<THREE.BufferGeometry, [THREE.Vector3, THREE.Vector3]>();
+const HAND_TURN = new THREE.Matrix3();
+const HAND_SIDE = new THREE.Matrix3();
+
+/** 팔(limb 1·2)의 점 중 어깨에서 가장 먼 쪽(손끝 부근)의 평균 자리 */
+function restHands(geometry: THREE.BufferGeometry): [THREE.Vector3, THREE.Vector3] {
+  let hands = handCache.get(geometry);
+  if (hands) return hands;
+  const pos = geometry.attributes.position;
+  const limb = geometry.attributes.aLimb;
+  const out: THREE.Vector3[] = [];
+  for (const which of [1, 2]) {
+    const pivot = new THREE.Vector3(...PIVOTS[which]);
+    const p = new THREE.Vector3();
+    let max = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.round(limb.getW(i)) !== which) continue;
+      max = Math.max(max, p.fromBufferAttribute(pos, i).distanceTo(pivot));
+    }
+    const sum = new THREE.Vector3();
+    let n = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.round(limb.getW(i)) !== which) continue;
+      p.fromBufferAttribute(pos, i);
+      if (p.distanceTo(pivot) >= max * 0.85) {
+        sum.add(p);
+        n++;
+      }
+    }
+    out.push(n ? sum.divideScalar(n) : pivot);
+  }
+  hands = [out[0], out[1]];
+  handCache.set(geometry, hands);
+  return hands;
+}
+
+/**
+ * 지금 자세의 손 자리를 마을 좌표로 구해 out에 넣습니다. side: 1 = 왼손, 2 = 오른손.
+ * 셰이더(SWING_POSITION)와 똑같은 회전을 자바스크립트로 한 번 더 계산합니다. 촬영 모드의 「손으로 편지 넣기」에서만 씁니다.
+ * 💡 캐릭터를 옮기고 자세를 바꾼 "뒤"에 부르세요 (그 자리로 바로 계산하도록 위치 행렬을 새로 고칩니다)
+ */
+export function chibiHandWorld(chibi: Chibi, side: 1 | 2, out: THREE.Vector3) {
+  const rest = restHands(chibi.mesh.geometry)[side - 1];
+  const pivot = PIVOTS[side];
+  const angle = side === 1 ? chibi.swing.x : chibi.swing.y;
+  const sideAngle = side === 1 ? chibi.spread.x : chibi.spread.y;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const sc = Math.cos(sideAngle);
+  const ss = Math.sin(sideAngle);
+  // set()은 행 순서로 적습니다 (셰이더의 mat3는 열 순서라 같은 행렬을 뒤집어 적은 모양)
+  HAND_SIDE.set(sc, -ss, 0, ss, sc, 0, 0, 0, 1);
+  HAND_TURN.set(1, 0, 0, 0, c, -s, 0, s, c);
+  out.set(rest.x - pivot[0], rest.y - pivot[1], rest.z - pivot[2]).applyMatrix3(HAND_TURN).applyMatrix3(HAND_SIDE);
+  out.x += pivot[0];
+  out.y += pivot[1];
+  out.z += pivot[2];
+  chibi.mesh.updateWorldMatrix(true, false);
+  return chibi.mesh.localToWorld(out);
+}
+
 /** 낮·밤에 맞춰 캐릭터가 스스로 밝히는 정도를 정합니다 (밤에만 밝힙니다) */
 export function setChibiNight(chibi: Chibi, night: boolean) {
   chibi.glow.value = night ? CHIBI_NIGHT_GLOW : 0;

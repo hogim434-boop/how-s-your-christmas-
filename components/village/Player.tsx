@@ -20,7 +20,7 @@ import { createWalker, planRoute, stepWalker } from "@/lib/village/walker";
 import { useWalkTarget, type WalkStore } from "@/lib/village/walkStore";
 import { DRESS_FACING, PLAYER_OBJECT_NAME } from "./FollowCamera";
 import type { CharacterParts } from "@/types/domain";
-import { CHIBI_MODEL_URL, animateChibi, createChibi, disposeChibi, setChibiNight } from "./chibiModel";
+import { CHIBI_MODEL_URL, animateChibi, chibiHandWorld, createChibi, disposeChibi, setChibiNight } from "./chibiModel";
 import { useNight } from "./nightContext";
 import { softDot } from "./particles";
 import { EMOTE_EFFECT_HEIGHT, placeEmoteBursts, placeEmoteEffect } from "./EmoteEffects";
@@ -29,9 +29,12 @@ import type { CharacterScreen } from "@/lib/village/emoteWheel";
 import { shootState, shootTime } from "@/lib/trailer/shootState";
 import { buildCurvePath, pointAt, walkProgress, type CurvePath } from "@/lib/trailer/curveWalk";
 import { WALK_SPEED } from "@/lib/village/walker";
+import { POST_SECONDS, POST_TURN, postHop, postPose, postStandPoint, postTurn } from "@/lib/trailer/letterPost";
 
 /** 효과 자리 계산용 임시 좌표 (매 장면 새로 만들지 않게 하나를 재사용합니다) */
 const EFFECT_POINT = new THREE.Vector3();
+/** 손 자리 계산용 임시 좌표 (촬영 모드의 손으로 편지 넣기) */
+const HAND_R = new THREE.Vector3();
 /** 캐릭터가 화면 어디에 보이는지 계산용 임시 좌표 */
 const SCREEN_POINT = new THREE.Vector3();
 /** 머리 꼭대기 높이 (발에서부터). 머리 위 감정표현 배지와 꽃잎 메뉴 자리에 씁니다 */
@@ -202,6 +205,25 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
     }
   };
 
+  /**
+   * 우체통 앞의 정해진 자리(postStandPoint)에 서서 우체통을 봅니다. 걷던 중이면 멈춥니다.
+   * 봉투를 꺼내며 오른쪽 어깨가 우체통 쪽으로 가게 POST_TURN만큼 천천히 몸을 틉니다 (머리가 우체통에 박히지 않게)
+   * 💡 발이 미끄러지지 않도록 자리는 내내 그대로이고, 손이 구멍에 닿는 건 자세(숙이기·내딛기)로 합니다
+   */
+  const standAtMailbox = (g: THREE.Group, post: NonNullable<typeof shootState.post>, t: number) => {
+    const w = walker.current;
+    const spot = postStandPoint(post.mailbox[0], post.mailbox[2], post.facing[0], post.facing[1], post.slotFront);
+    w.rotY = spot.rotY + POST_TURN * postTurn(t);
+    w.route = [];
+    w.x = spot.x;
+    w.z = spot.z;
+    shootState.walk = null;
+    setWalking(false);
+    g.rotation.y = w.rotY;
+    g.position.set(w.x, heightAt(w.x, w.z), w.z);
+    store.setPos(w.x, w.z);
+  };
+
   /** 꾸미기 중: 카메라 쪽(DRESS_FACING)으로 각도의 가장 짧은 길로 천천히 돕니다 */
   const faceCamera = (g: THREE.Group, delta: number) => {
     const w = walker.current;
@@ -221,11 +243,22 @@ export function Player({ parts, store, slots, houseLevels, boundsRadius, heightA
       emoteSeq.current = entry.seq;
       startEmote();
     }
-    const emote = emoteStore ? currentEmotePose(emoteStore, MY_EMOTE_ID, performance.now()) : null;
+    // 촬영 모드의 손으로 편지 넣기(lib/trailer/letterPost.ts): 우체통 앞에 서서 우체통을 보고, 감정표현 대신 그 자세를 씁니다
+    // 💡 평소 화면에서는 shootState.post가 늘 비어 있어 아무 일도 하지 않습니다
+    const post = shootState.post;
+    const postT = post ? shootTime() - post.at : -1;
+    const posting = post !== null && postT >= 0 && postT < POST_SECONDS;
+    if (post && posting) standAtMailbox(g, post, postT);
+    const emote = post && posting ? postPose(postT, postHop(post.slotY)) : emoteStore ? currentEmotePose(emoteStore, MY_EMOTE_ID, performance.now()) : null;
     // 팔다리 동작 (서 있을 때도 숨 쉬듯 조금 움직이므로 매 장면 부릅니다). 감정표현 중이면 그 자세를 섞습니다
     animateChibi(chibi, delta, walking.current, emote, strideScale.current);
     move(g, delta);
     if (dressing) faceCamera(g, delta);
+    if (posting) {
+      // 봉투(LetterPost.tsx)가 따라갈 오른손 자리
+      chibiHandWorld(chibi, 2, HAND_R);
+      shootState.postHands = [HAND_R.x, HAND_R.y, HAND_R.z];
+    }
     // 감정표현 효과를 머리 위로 옮깁니다. 캐릭터를 옮긴 "뒤"에 해야 한 장면씩 늦게 따라오지 않습니다
     if (emoteStore) {
       EFFECT_POINT.set(g.position.x, g.position.y + EMOTE_EFFECT_HEIGHT, g.position.z);

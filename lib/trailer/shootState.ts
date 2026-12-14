@@ -18,7 +18,14 @@ export const shootState: {
   drop: { mailbox: Vec3; toward: [number, number]; at: number } | null;
   /** 곡선 걷기(학생회 스토리): 내 캐릭터가 지금 자리에서 points를 지나 seconds초 동안 걸어감. at = 시작 시간(초). 없으면 null */
   walk: { points: Point[]; at: number; seconds: number } | null;
-} = { start: null, fly: null, letter: null, drop: null, walk: null };
+  /**
+   * 손으로 우체통 구멍에 편지 넣기(12.7, lib/trailer/letterPost.ts): 우체통 자리, 우체통 앞면이 보는 방향, 편지 구멍 높이·앞면까지 거리(마을 칸), 시작한 시간(초).
+   * 내 캐릭터(Player.tsx)가 우체통 앞에 서서 동작하고, 봉투(LetterPost.tsx)가 손을 따라갑니다. 없으면 null
+   */
+  post: { mailbox: Vec3; facing: [number, number]; slotY: number; slotFront: number; at: number } | null;
+  /** 지금 장면의 두 손 가운데 자리 (Player.tsx가 적고 LetterPost.tsx가 읽음) */
+  postHands: Vec3 | null;
+} = { start: null, fly: null, letter: null, drop: null, walk: null, post: null, postHands: null };
 
 /** 촬영이 시작된 뒤 흐른 시간(초). 시작 전이면 0 */
 export function shootTime(): number {
@@ -32,4 +39,6 @@ export function resetShootState() {
   shootState.letter = null;
   shootState.drop = null;
   shootState.walk = null;
+  shootState.post = null;
+  shootState.postHands = null;
 }
