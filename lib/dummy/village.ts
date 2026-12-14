@@ -160,11 +160,17 @@ export type DummyOptions = {
   pet?: string;
   /** 개발용: 가짜 주민들에게 펫을 종류별로 돌아가며 붙입니다 (?pets=1) */
   pets?: boolean;
+  /**
+   * 개발용: 받은 가짜 편지의 편지지 (12.11 유료 편지지 전용 봉투 확인용)
+   *  - ?paper=santa 처럼 편지지 이름: 모든 편지가 그 편지지
+   *  - ?paper=premium: 유료 편지지 20종을 편지마다 돌아가며
+   */
+  paper?: string;
 };
 
 /** 개발용 옵션(가짜 주민·FPS 표시·장식 슬라이더·날짜 바꾸기)을 모두 끕니다. 운영에서 진짜 마을을 열 때 씁니다 */
 export function withoutDevOptions(options: DummyOptions): DummyOptions {
-  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined, cap: undefined, bubble: false, bubbleAfterSend: false, bubbleLag: undefined, bubbleOld: false, pet: undefined, pets: false };
+  return { ...options, dev: false, ghosts: 0, ghostwalk: false, ghostemote: false, ghostaccept: 0, fps: false, classic: false, date: undefined, shoot: undefined, lang: undefined, guest: undefined, cap: undefined, bubble: false, bubbleAfterSend: false, bubbleLag: undefined, bubbleOld: false, pet: undefined, pets: false, paper: undefined };
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -204,6 +210,7 @@ export function parseDummyOptions(params: SearchParams): DummyOptions {
     bubbleAfterSend: first(params.bubble) === "send",
     pet: first(params.pet) || undefined,
     pets: first(params.pets) === "1",
+    paper: first(params.paper) || undefined,
     bubbleLag: clamp(num(params.lag, 300), 0, 5000),
     bubbleOld: first(params.old) === "1",
   };

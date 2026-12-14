@@ -1117,9 +1117,9 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 이 화면에서 방금 열어 본 편지의 "처음 연 시각" (편지 번호 → 시각). 서버가 준 목록 위에 덧씌웁니다
   const [openedHere, setOpenedHere] = useState<Record<string, string>>({});
   const received = useMemo(() => {
-    const base = realVillage ? realVillage.receivedLetters : receivedLetters(dummyVillage, locked);
+    const base = realVillage ? realVillage.receivedLetters : receivedLetters(dummyVillage, locked, options.paper);
     return Object.entries(openedHere).reduce((list, [letterId, at]) => markOpenedInList(list, letterId, at), base);
-  }, [realVillage, dummyVillage, locked, openedHere]);
+  }, [realVillage, dummyVillage, locked, openedHere, options.paper]);
 
   // 받은 편지 줄을 눌렀을 때: 읽기 창을 엽니다. 처음 여는 편지면 개봉 연출을 보여 주고 "열어 봤음"으로 기록합니다
   const handleLetterRead = useCallback(

@@ -3,7 +3,7 @@
 // 진짜 마을의 편지는 데이터베이스에 저장합니다 → lib/letters/store.ts (Task 009). 편지의 모양은 두 쪽이 같습니다(lib/letters/types.ts).
 
 import { readStorageJson, writeStorage } from "@/lib/storage";
-import { DEFAULT_PAPER, toPaperKey, type PaperKey } from "@/lib/letters/papers";
+import { DEFAULT_PAPER, PREMIUM_PAPER_KEYS, toPaperKey, type PaperKey } from "@/lib/letters/papers";
 import type { ReceivedLetter, SentLetter } from "@/lib/letters/types";
 import type { DummyVillage } from "./village";
 
@@ -20,15 +20,18 @@ export function initialSentLetters(village: DummyVillage): SentLetter[] {
 /**
  * 받은 편지 목록 (가짜): 나 말고 짝수 번째 주민들이 보냈다고 가정합니다.
  * locked가 true면 "몇 통인지"만 알 수 있고, 보낸 사람과 내용은 null입니다.
+ * paper(개발용 ?paper=): 편지지 이름이면 모든 편지가 그 편지지, "premium"이면 유료 20종을 돌아가며. 없으면 눈(snow)
  */
-export function receivedLetters(village: DummyVillage, locked: boolean): ReceivedLetter[] {
+export function receivedLetters(village: DummyVillage, locked: boolean, paper?: string): ReceivedLetter[] {
+  const paperAt = (i: number): PaperKey =>
+    paper === "premium" ? PREMIUM_PAPER_KEYS[i % PREMIUM_PAPER_KEYS.length] : paper ? toPaperKey(paper) : "snow";
   return village.residents
     .filter((r, i) => !r.isMe && i % 2 === 0)
-    .map((r) => ({
+    .map((r, i) => ({
       id: `from-${r.id}`,
       senderName: locked ? null : r.name,
       content: locked ? null : SAMPLE_RECEIVED,
-      paper: locked ? null : "snow",
+      paper: locked ? null : paperAt(i),
       // 연습용 편지는 늘 "아직 안 연 편지"로 시작합니다 (새로고침하면 개봉 연출을 다시 볼 수 있음)
       openedAt: null,
     }));
