@@ -52,7 +52,7 @@ export function shouldEscape(kind: InAppKind, currentUrl: string, triedBefore: b
 // ───────────────────────── 인스타·X·TikTok (12.6) ─────────────────────────
 
 /** 공식 "바깥으로 열기" 방법이 없는 앱 */
-export type InAppSource = "instagram" | "x" | "tiktok";
+export type InAppSource = "instagram" | "x" | "tiktok" | "facebook";
 
 /** X의 링크 단축 주소(t.co)·x.com에서 왔는지 */
 const X_REFERRER = /^https?:\/\/(t\.co|x\.com|twitter\.com|mobile\.x\.com|mobile\.twitter\.com)(\/|$)/i;
@@ -62,7 +62,7 @@ const TIKTOK_REFERRER = /^https?:\/\/([a-z0-9-]+\.)?tiktok\.com(\/|$)/i;
 /**
  * 인스타·X·TikTok 안의 브라우저로 보이는지 알아냅니다. 아니면 null.
  * 이름표(userAgent)에 앱 이름을 안 붙일 때가 있어서 여러 단서를 함께 봅니다.
- *  - 이름표: 인스타 "Instagram", TikTok "musical_ly"·"BytedanceWebview", X "Twitter"
+ *  - 이름표: 인스타 "Instagram", TikTok "musical_ly"·"BytedanceWebview", X "Twitter", Facebook "FBAN"·"FBAV" (12.14)
  *  - 광고 추적값: TikTok 광고 ttclid, X 광고 twclid (광고를 눌러 오면 주소에 붙음)
  *  - 어디서 왔는지(referrer): t.co·x.com, tiktok.com
  * 라인·카카오톡 안이면 null (그곳은 공식 방법이 있어서 따로 처리합니다).
@@ -72,6 +72,7 @@ export function detectInAppSource(userAgent: string, search: string, referrer: s
   if (/\bInstagram\b/.test(userAgent)) return "instagram";
   if (/musical_ly|BytedanceWebview|\bTikTok\b/i.test(userAgent)) return "tiktok";
   if (/Twitter/i.test(userAgent)) return "x";
+  if (/\bFBA[NV]\//.test(userAgent)) return "facebook";
   const params = new URLSearchParams(search);
   if (params.has("ttclid")) return "tiktok";
   if (params.has("twclid")) return "x";
@@ -82,7 +83,7 @@ export function detectInAppSource(userAgent: string, search: string, referrer: s
 
 /** 이번 방문(탭)에서 알아낸 앱을 기억하는 이름. 광고 추적값·referrer는 첫 페이지에만 있어서 기억해 둡니다 */
 const SOURCE_KEY = "hyc.inAppSource";
-const SOURCES: readonly string[] = ["instagram", "x", "tiktok"];
+const SOURCES: readonly string[] = ["instagram", "x", "tiktok", "facebook"];
 
 /**
  * (브라우저에서만) 지금 인스타·X·TikTok 안인지 알려 줍니다.

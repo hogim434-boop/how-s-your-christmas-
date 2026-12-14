@@ -14,6 +14,10 @@ const TIKTOK_IOS =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_37.5.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/ja Region/JP BytedanceWebview/d8a21c6";
 const TIKTOK_ANDROID =
   "Mozilla/5.0 (Linux; Android 14; SO-51D Build/68.1.A.2.98; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0 Mobile Safari/537.36 trill_370504 JsSdk/1.0 NetType/WIFI Channel/googleplay AppName/trill app_version/37.5.4 ByteLocale/ja Region/JP BytedanceWebview/d8a21c6";
+const FACEBOOK_IOS =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/24B156 Safari/604.1 [FBAN/FBIOS;FBAV/590.1.0.69.143;FBDV/iPhone16,1]";
+const FACEBOOK_ANDROID =
+  "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/158.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/589.0.0.103.55;IABMV/1;]";
 const SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 
@@ -53,6 +57,8 @@ describe("detectInAppSource", () => {
     expect(detectInAppSource(INSTAGRAM_ANDROID, "", "")).toBe("instagram");
     expect(detectInAppSource(TIKTOK_IOS, "", "")).toBe("tiktok");
     expect(detectInAppSource(TIKTOK_ANDROID, "", "")).toBe("tiktok");
+    expect(detectInAppSource(FACEBOOK_IOS, "", "")).toBe("facebook");
+    expect(detectInAppSource(FACEBOOK_ANDROID, "", "")).toBe("facebook");
     expect(detectInAppSource(`${SAFARI} Twitter for iPhone/10.70`, "", "")).toBe("x");
   });
 
