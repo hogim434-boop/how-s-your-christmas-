@@ -54,7 +54,8 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             // 보통 크기는 44px(손가락으로 누르기 편한 최소 크기), 작은 크기는 36px
             className={
-              (compact ? "min-h-9 px-3 text-[13px]" : "min-h-11 px-2 text-sm") +
+              // fill(줄을 꽉 채움)일 때는 칸 너비가 이미 정해져 있어서 옆 여백을 줄입니다 → 좁은 폰(320px)에서 4칸이어도 글자가 칸 밖으로 안 나감 (12.14)
+              (compact ? `min-h-9 ${fill ? "px-1" : "px-3"} text-[13px]` : "min-h-11 px-2 text-sm") +
               " flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition-all " +
               (selected ? "bg-white shadow-[0_1px_4px_rgba(20,26,54,0.14)]" : "")
             }
