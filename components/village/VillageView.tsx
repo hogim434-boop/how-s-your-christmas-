@@ -128,6 +128,8 @@ import { TrailerCamera } from "./trailer/TrailerCamera";
 import { FlyingLetter } from "./trailer/FlyingLetter";
 import { ShootDirector, type ShootActions } from "./trailer/ShootDirector";
 import { LetterDrop } from "./trailer/LetterDrop";
+import { LetterPost } from "./trailer/LetterPost";
+import { postSlot } from "@/lib/trailer/letterPost";
 import { PhotoProps } from "./trailer/PhotoProps";
 
 /**
@@ -245,12 +247,24 @@ export default function VillageView({ id, options, village: realVillage, level, 
   // 연습용 마을의 가짜 데이터 (진짜 마을이면 쓰지 않습니다)
   const dummyVillage = useMemo(() => {
     if (!clip) return getDummyVillage({ id, n: options.n, level: options.level, couple: options.couple, guest: options.guest, cap: options.cap });
-    const shot = getDummyVillage({ id, n: SHOOT_RESIDENTS, level: clip.level, names: clip.names ?? SHOOT_NAMES[shootLang] });
+    // 커플 클립(clip.couple)은 둘만 사는 커플 마을 (하트 우체통)
+    const shot = getDummyVillage({
+      id,
+      // 클립이 6채보다 많은 집을 정했으면 그만큼 (X 광고 사진의 8채 마을, 12.12)
+      n: clip.couple ? 2 : Math.max(SHOOT_RESIDENTS, clip.residents ?? 0),
+      level: clip.level,
+      names: clip.names ?? SHOOT_NAMES[shootLang],
+      couple: clip.couple,
+    });
     return {
       ...shot,
       name: clip.villageName ?? shot.name,
-      // 클립이 정한 내 집 단계 (나 = 0번 주민, 다른 집은 0단계)
-      guestLevels: clip.myHouse === undefined ? shot.guestLevels : { [shot.residents[0].id]: clip.myHouse },
+      // 클립이 정한 집 단계: 집마다(houseLevels) 또는 내 집만(myHouse, 나 = 0번 주민, 다른 집은 0단계)
+      guestLevels: clip.houseLevels
+        ? Object.fromEntries(shot.residents.map((r, i) => [r.id, clip.houseLevels?.[i] ?? 0]))
+        : clip.myHouse === undefined
+          ? shot.guestLevels
+          : { [shot.residents[0].id]: clip.myHouse },
     };
   }, [id, options.n, options.level, options.couple, options.guest, options.cap, clip, shootLang]);
   // 진짜 마을(서버가 데이터베이스에서 읽어 준 값)이 있으면 그것을, 없으면 가짜 마을을 그립니다.
@@ -769,11 +783,12 @@ export default function VillageView({ id, options, village: realVillage, level, 
       const other = raised.map((r) => ({ ...r, name: village.residents.find((v) => v.id === r.userId)?.name })).find((r) => r.name);
       // 내 집: 작은 토스트 대신 위쪽 배너 + 가운데 폭죽 (12.4 사용자 요청: 놓치기 쉬움)
       if (mine) {
-        setRevisit({ kind: "house", to: mine.level, live: true });
+        // 촬영 클립이 배너를 끄라고 하면 가운데 폭죽만 (티저 2)
+        if (!clip?.noHouseBanner) setRevisit({ kind: "house", to: mine.level, live: true });
         setHouseUp((prevUp) => ({ id: (prevUp?.id ?? 0) + 1, level: mine.level }));
       } else if (other?.name) showToast(t.guestLevelUpOther.replace("{name}", other.name).replace("{lv}", String(other.level)));
     },
-    [me?.id, village.residents, showToast, t.guestLevelUpOther],
+    [me?.id, village.residents, showToast, t.guestLevelUpOther, clip?.noHouseBanner],
   );
   const refreshProgress = useCallback(async () => {
     const call = ++progressCall.current;
@@ -1595,6 +1610,20 @@ export default function VillageView({ id, options, village: realVillage, level, 
               const len = Math.hypot(m.x, m.z) || 1;
               shootState.drop = { mailbox: [m.x, 0, m.z], toward: [-m.x / len, -m.z / len], at: shootTime() };
             },
+            postLetter: (i) => {
+              const m = slots[i]?.mailbox;
+              if (!m) return;
+              // 우체통 앞면(편지 구멍)은 광장 가운데(트리) 쪽을 봅니다
+              const len = Math.hypot(m.x, m.z) || 1;
+              const slot = postSlot(village.kind === "couple");
+              shootState.post = {
+                mailbox: [m.x, 0, m.z],
+                facing: [-m.x / len, -m.z / len],
+                slotY: slot.y,
+                slotFront: slot.front,
+                at: shootTime(),
+              };
+            },
             markSent: (i) => {
               const resident = village.residents[i];
               if (resident) setShootSent((prev) => (prev.includes(resident.id) ? prev : [...prev, resident.id]));
@@ -1611,9 +1640,10 @@ export default function VillageView({ id, options, village: realVillage, level, 
             setResidents: (n) => setShootResidents(Math.max(1, Math.min(SHOOT_RESIDENTS, Math.round(n)))),
             // 정원 창을 건너뛰고 초대 창을 바로 엽니다
             openInvite: () => setOverlay({ kind: "invite" }),
+            pickOrnament: handleOrnamentPick,
           }
         : null,
-    [clip, walkStore, village.residents, handleMailboxSelect, slots, myGuestLevel, greetStore],
+    [clip, walkStore, village.residents, village.kind, handleMailboxSelect, slots, myGuestLevel, greetStore, handleOrnamentPick],
   );
   const trailerScene = useMemo(
     () => (clip ? {
@@ -1622,6 +1652,7 @@ export default function VillageView({ id, options, village: realVillage, level, 
               <>
                 <FlyingLetter />
                 <LetterDrop />
+                <LetterPost />
                 <PhotoProps />
               </>
             ),
@@ -1814,11 +1845,14 @@ export default function VillageView({ id, options, village: realVillage, level, 
               onDone={clearLevelUp}
             />
             {/* 내 집 레벨이 오른 순간: 같은 작은 폭죽 + "Lv.n!" + 집 이름 (트리 단계가 동시에 오르면 그쪽을 먼저) */}
+            {/* 💡 촬영 클립이 levelUpDrop을 주면 그만큼 아래로 내려서 보여 줍니다 (티저 2, 12.7) */}
             {!decorUp && (
-              <LevelUpEffect
-                data={houseUp && { id: houseUp.id, title: `Lv.${houseUp.level}!`, label: "", names: t.guestLevelNames[houseUp.level] ?? "" }}
-                onDone={clearHouseUp}
-              />
+              <div style={clip?.levelUpDrop ? { marginTop: clip.levelUpDrop } : undefined}>
+                <LevelUpEffect
+                  data={houseUp && { id: houseUp.id, title: `Lv.${houseUp.level}!`, label: "", names: t.guestLevelNames[houseUp.level] ?? "" }}
+                  onDone={clearHouseUp}
+                />
+              </div>
             )}
             {/* 개발용: ?fps=1 이면 초당 장면 수 표시 */}
             {options.fps && <FpsMeter note={options.ghosts > 0 ? `ghosts ${options.ghosts}` : undefined} />}

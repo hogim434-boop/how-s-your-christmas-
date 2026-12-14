@@ -25,12 +25,14 @@ export type ShootActions = Pick<
   | "openCustomize"
   | "flyLetter"
   | "dropLetter"
+  | "postLetter"
   | "markSent"
   | "raiseHouse"
   | "showHouseRevisit"
   | "acceptGreet"
   | "setResidents"
   | "openInvite"
+  | "pickOrnament"
 >;
 
 interface ShootDirectorProps {
@@ -167,6 +169,7 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       openCustomize: () => actionsRef.current.openCustomize(),
       flyLetter: (i) => actionsRef.current.flyLetter(i),
       dropLetter: (i) => actionsRef.current.dropLetter(i),
+      postLetter: (i) => actionsRef.current.postLetter(i),
       markSent: (i) => actionsRef.current.markSent(i),
       raiseHouse: (v) => actionsRef.current.raiseHouse(v),
       showHouseRevisit: () => actionsRef.current.showHouseRevisit(),
@@ -174,6 +177,8 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
       setResidents: (n) => actionsRef.current.setResidents(n),
       openInvite: () => actionsRef.current.openInvite(),
       ringText: (text) => void ringAt(findByText(text)),
+      ringAt: (x, y) => setRings((prev) => [...prev, { id: ++ringId, x: x * window.innerWidth, y: y * window.innerHeight, at: shootTime() }]),
+      pickOrnament: (slot) => actionsRef.current.pickOrnament(slot),
       tapText: (text) => tapElement(findByText(text)),
       type: (text, seconds) => {
         if (seconds <= 0) {
@@ -288,5 +293,6 @@ export function ShootDirector({ clip, lang, actions, loading }: ShootDirectorPro
     // 클립이 바뀔 때만 처음부터 다시 준비합니다
   }, [clip, lang]);
 
-  return <TapRings rings={rings} />;
+  // hideTapRings: 누른 자리 동그라미를 그리지 않음 (편집에서 그 장면 앞부분을 쓸 때, 12.8)
+  return clip.hideTapRings ? null : <TapRings rings={rings} />;
 }
