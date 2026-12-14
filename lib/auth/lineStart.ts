@@ -4,11 +4,11 @@
 //  - /auth/line/liff  : X 광고로 와서 LINE 앱 안(LIFF)으로 열렸을 때 (lib/auth/liff.ts)
 
 import "server-only";
-import { randomBytes } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { appOrigin } from "./finish";
 import { lineChannel } from "./line";
-import { LINE_STATE_COOKIE, LINE_STATE_MAX_AGE, encodeLineState, stateWithInvite } from "./lineState";
+import { LINE_STATE_COOKIE, LINE_STATE_MAX_AGE, encodeLineState } from "./lineState";
+import { newLoginState } from "./loginState";
 import { LINE_CALLBACK_PATH, buildLineAuthorizeUrl } from "./lineUrls";
 import { safeInviteCode, safeNextPath } from "./next";
 import { draftFinishPath, inviteJoinPath, parseDraft, parsePartsParam } from "@/lib/start/draft";
@@ -34,10 +34,9 @@ export function prepareLineLogin(request: NextRequest): PreparedLineLogin | null
   const channel = lineChannel();
   if (!channel) return null;
 
-  // randomBytes: 예측할 수 없는 무작위 값 (Math.random은 예측될 수 있어 보안용으로 쓰지 않습니다)
   // state 뒤에 초대 코드를 붙여 둡니다: 로그인 도중 브라우저가 바뀌어도 초대 코드를 잃지 않게 (lib/auth/lineState.ts)
-  const state = stateWithInvite(randomBytes(24).toString("base64url"), invite);
-  const nonce = randomBytes(24).toString("base64url");
+  // (12.14) state에 서버 서명을 넣어, 쿠키가 없는 탭으로 돌아와도 확인할 수 있게 합니다 (lib/auth/signedState.ts)
+  const { state, nonce } = newLoginState("line", invite);
   const origin = appOrigin(request);
   return {
     url: buildLineAuthorizeUrl({ channelId: channel.id, redirectUri: `${origin}${LINE_CALLBACK_PATH}`, state, nonce }),
