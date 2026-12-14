@@ -22,12 +22,17 @@
 //   --hq              고화질: 화면을 2배 크기로 그린 뒤 줄여서 저장 (앱이 3D를 최대 2배 해상도로만 그려서,
 //                     보통 방식은 실제로 작게 그린 것을 늘린 화면이 됩니다. 이 옵션은 4K로 그려 1080p로 줄입니다)
 //   --4k              진짜 4K: --hq처럼 크게 그리되 줄이지 않고 그대로 저장 (세로면 2160×3840)
+//   --phone-ui        (--4k와 함께) 폰 크기 화면을 배율 6으로 찍어, 이름표·감정표현·알림이 폰에서 보는 것과 같은 비율로 나오게 (12.7)
+//                     (없으면 폰보다 3배 넓은 화면으로 찍혀 화면 요소가 1/3 크기로 작게 보입니다)
 //   --ratio 2:3       원하는 비율로 찍기 (세로형이면 가로 1080, 가로형이면 세로 1080 기준. 파일 이름 끝에 _2x3처럼 붙음)
 //   --square          정사각형(1:1, 1080×1080)으로 찍기 (X 광고 1:1 조합용. 파일 이름 끝에 _1x1이 붙음)
 //   --landscape       가로 화면(16:9, 1920×1080)으로 찍기 (X 광고용. 파일 이름 끝에 _16x9가 붙음)
 //   --cam '{"pos":[x,y,z],"look":[x,y,z],"fov":40}'   클립표 대신 이 고정 카메라로 찍기 (구도 시험용)
 //   --suffix 이름     파일 이름 끝에 붙일 말 (예: _cam2)
 //   --seed 7          가짜 주민이 걷는 길을 바꿔 찍기 (파일 이름 끝에 _s7이 붙음)
+//   --level 10        사진 클립(P01~P04)의 트리 장식 단계 (0~10, 기본 6). 다시 빌드하지 않아도 됩니다
+//   --houses 5,3,0,4  사진 클립의 집마다 단계 (주민 번호 순서, 0~5). 집 업그레이드 사진용
+//   --photo '{"__photoStart":{"x":0,"z":9}}'   사진 전용 설정(window.__photo…)을 한꺼번에 넣기 (lib/trailer/clips.ts 참고)
 
 const path = require("path");
 const fs = require("fs");
@@ -42,7 +47,7 @@ const flag = (name, fallback) => {
   return i >= 0 ? argv[i + 1] : fallback;
 };
 const has = (name) => argv.includes(`--${name}`);
-const valueFlags = new Set(["--lang", "--fps", "--base", "--out", "--stills", "--seed", "--cam", "--suffix", "--ratio"]);
+const valueFlags = new Set(["--lang", "--fps", "--base", "--out", "--stills", "--seed", "--cam", "--suffix", "--ratio", "--level", "--houses", "--photo"]);
 const ids = argv.filter((a, i) => !a.startsWith("--") && !valueFlags.has(argv[i - 1]));
 const preview = has("preview");
 const langs = flag("lang", "ko").split(",");
@@ -52,6 +57,9 @@ const base = flag("base", "http://localhost:3300");
 const out = flag("out", path.join(os.homedir(), "Movies/hyc-reels", preview ? "preview" : "clips"));
 const seed = flag("seed", "");
 const cam = flag("cam", "");
+const photoLevel = flag("level", "");
+const photoHouses = flag("houses", "");
+const photoExtra = flag("photo", "");
 const suffix = flag("suffix", "");
 const stills = (flag("stills", "") || "").split(",").filter(Boolean).map(Number);
 // 화면 크기: 휴대폰 크기(360×640)로 그리고 배율로 해상도를 정합니다 (3배 = 1080×1920)
@@ -99,12 +107,18 @@ function pagePath(id, lang) {
 }
 
 async function openClip(browser, id, lang) {
-  const context = hq
+  const context = k4 && has("phone-ui")
+    ? await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 6, reducedMotion: "no-preference" })
+    : hq
     ? await browser.newContext({ viewport: { width: VIEWPORT.width * 3, height: VIEWPORT.height * 3 }, deviceScaleFactor: 2, reducedMotion: "no-preference" })
     : await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, reducedMotion: "no-preference" });
   const page = await context.newPage();
   await page.addInitScript({ path: path.join(__dirname, "time-shim.js") });
   if (cam) await page.addInitScript((c) => (window.__shootCam = JSON.parse(c)), cam);
+  // 사진 클립은 페이지를 열 때 window.__photoLevel 을 읽어 트리 단계를 정합니다
+  if (photoLevel) await page.addInitScript((l) => (window.__photoLevel = Number(l)), photoLevel);
+  if (photoHouses) await page.addInitScript((h) => (window.__photoHouses = h.split(",").map(Number)), photoHouses);
+  if (photoExtra) await page.addInitScript((j) => Object.assign(window, JSON.parse(j)), photoExtra);
   page.on("pageerror", (e) => console.log(`  [화면 오류] ${e.message.slice(0, 200)}`));
   // 촬영 중 페이지가 다른 주소로 바뀌면 알려 줍니다 (원인 찾기용)
   page.on("framenavigated", (f) => f === page.mainFrame() && console.log(`  [주소 바뀜] ${f.url()}`));
