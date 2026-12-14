@@ -193,18 +193,18 @@ python3 scripts/trailer/school-story.py
 ## 사용법 영상 1편 「村を作って友達を招待」 (12.6 추가)
 
 구성: `docs/marketing/howto-series.md`. 클립표는 `lib/trailer/clips.ts`의 `HOWTO1_CLIPS`(HT1a~HT1c), 마을 만들기 화면(K1)은
-`components/guest/GuestShootDirector.tsx`의 `CREATE_CLIPS`, 편집은 `scripts/trailer/howto-1.py`예요. **일본어판**만 만들었어요.
+`components/guest/GuestShootDirector.tsx`의 `CREATE_CLIPS`, 편집은 `scripts/trailer/howto.py 1`이에요. **일본어판**만 만들었어요.
 
 ```bash
 export NODE_PATH=~/Movies/hyc-reels/tools/node_modules
 PORT=3320 bash scripts/trailer/build-server.sh ~/Movies/hyc-reels/shoot-app-ht   # 다른 창에서 (이 서버를 계속 켜 둠)
 # 빠른 확인
 node scripts/trailer/shoot.cjs K1 HT1a HT1b HT1c --preview --lang ja --base http://localhost:3320 --out ~/Movies/hyc-reels/howto-1/preview
-python3 scripts/trailer/howto-1.py --preview
+python3 scripts/trailer/howto.py 1 --preview
 # 최종
 node scripts/trailer/shoot.cjs K1 HT1a HT1b HT1c --hq --lang ja --base http://localhost:3320 --out ~/Movies/hyc-reels/howto-1/clips
 SET=howto1 node scripts/trailer/render-captions.cjs          # 글자 → ~/Movies/hyc-reels/howto-1/captions
-python3 scripts/trailer/howto-1.py --music ~/Movies/hyc-reels/school-story/music/leberch-christmas-440431.mp3
+python3 scripts/trailer/howto.py 1 --music ~/Movies/hyc-reels/school-story/music/leberch-christmas-440431.mp3
 ```
 
 **새로 생긴 촬영 기능**
@@ -215,3 +215,29 @@ python3 scripts/trailer/howto-1.py --music ~/Movies/hyc-reels/school-story/music
 - `api.tapShape`: 옷 칸이 목록의 화면 밖이면 0.45초 동안 옆으로 넘긴 뒤 누름
 - 클립 `hideTopBar`: 앱 화면을 보이면서 위쪽 막대만 빼서, 그 자리에 영상 글자를 얹음
 - 글자: `render-captions.cjs`에 `SET=howto1` 묶음 추가 (일본어 글꼴 Zen Maru Gothic, 카드마다 높이 `y`)
+
+⚠️ 앱 화면이 나오는 클립(K1·HT1a·HT1b·HT2a·HT2c)은 `--hq` 없이 찍으세요. `--hq`는 화면을 3배 크기로 펼쳐 그려서 창·버튼이 컴퓨터 화면처럼 작게 나와요.
+3D만 나오는 클립(HT1c)만 `--hq`로 찍어요.
+
+## 사용법 영상 2편 「手紙でツリーが育つ」 (12.6 추가)
+
+클립표는 `lib/trailer/clips.ts`의 `HOWTO2_CLIPS`. 학생회 스토리와 **느낌만** 같고 구도는 모두 새로 찍었어요 (그 클립을 그대로 쓰지 않음).
+
+```bash
+B="--lang ja --base http://localhost:3320 --out ~/Movies/hyc-reels/howto-2/clips"
+node scripts/trailer/shoot.cjs HT2a HT2c $B            # 앱 화면이 나오는 클립 (--hq 없이)
+node scripts/trailer/shoot.cjs HT2b HT2g HT2e --hq $B  # 3D만 나오는 클립
+SET=howto2 node scripts/trailer/render-captions.cjs
+python3 scripts/trailer/howto.py 2 --music ~/Movies/hyc-reels/school-story/music/leberch-christmas-440431.mp3
+```
+
+| 클립 | 내용 |
+|---|---|
+| HT2a 편지 쓰기 | 친구 우체통을 왼쪽 앞에서 다가가며 → 말풍선 버튼 → 편지 창 → 보내기 |
+| HT2b 편지 날기 | 편지가 트리 꼭대기로. 우체통 옆에서 크게 돌아 왼쪽 앞에서 올려다봄 |
+| HT2g 트리 자라기 | 트리 전체가 보이는 정면에서 옆으로 미끄러짐 (집 4·5번 사이 틈에서만), 2.75초에 100% |
+| HT2c 장식 바꾸기 | 장식(분홍 양말)을 눌러 → ボール → 色 → 빨강 → 決定 |
+| HT2e 엔딩 | 100% 마을, 왼쪽 앞 낮은 곳에서 크레인처럼 오름. 뒤 3초는 로고 자리 |
+
+- `api.pickOrnament(slot)`: 트리 장식을 누른 것처럼 장식 바꾸기 창을 엶 / `api.ringAt(x, y)`: 화면 비율 자리에 손가락 동그라미만 (카메라를 바꾸면 자리를 다시 맞춰야 함)
+- 💡 캐릭터는 걸어온 방향을 보고 섭니다. HT2a는 "우체통과 카메라 사이" 쪽으로 돌려 세워 얼굴이 3/4쯤 보이게 했어요 (`HT2_FACE`)
