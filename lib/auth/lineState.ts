@@ -29,12 +29,50 @@ export function stateWithInvite(random: string, invite: string | null): string {
   return invite ? `${random}${invite}` : random;
 }
 
+/** 초대 코드 규칙(영문·숫자·-·_ 1~64자). lib/auth/next.ts의 safeInviteCode와 같은 규칙 */
+const INVITE = /^[A-Za-z0-9_-]{1,64}$/;
+/** 옷 한 줄(girl.wavy.brown...)의 모양: 영문·숫자·-·_ 낱말 13~14개를 점으로 이은 것 (lib/start/draft.ts의 partsParam) */
+const PARTS = /^[A-Za-z0-9_-]{1,64}(\.[A-Za-z0-9_-]{1,64}){12,13}$/;
+/** 초대받은 사람이 옷을 입히고 로그인할 때의 "돌아갈 주소" 모양: /invite/코드/join?p=옷 */
+const JOIN_NEXT = /^\/invite\/([A-Za-z0-9_-]{1,64})\/join\?p=([A-Za-z0-9_.-]+)$/;
+
+/**
+ * state 뒤에 초대 코드와 "로그인 전에 고른 옷"까지 붙입니다. (12.14)
+ *
+ * 💡 왜 옷까지? 쿠키가 없는 탭으로 돌아오면 쿠키에 맡겨 둔 돌아갈 주소(옷이 들어 있음)를 잃어,
+ *    마을에 들어간 뒤 옷을 다시 골라야 했습니다. 초대 코드처럼 state에 실어 두면 탭이 바뀌어도 남습니다.
+ * 모양: 무작위 32글자 + 초대 코드 + "." + 옷 한 줄 (초대 코드에는 점이 없어서 첫 점이 경계)
+ * 옷이 없거나 돌아갈 주소가 이 초대의 입주 주소가 아니면 초대 코드만 붙입니다 (예전 모양 그대로).
+ */
+export function stateTail(invite: string | null, next: string | null): string {
+  if (!invite) return "";
+  const join = next ? JOIN_NEXT.exec(next) : null;
+  const parts = join && join[1] === invite ? join[2] : null;
+  return parts && PARTS.test(parts) ? `${invite}.${parts}` : invite;
+}
+
+/** state의 뒤쪽(무작위 32글자 다음)을 초대 코드와 옷으로 나눕니다 */
+function splitTail(state: string | null): { invite: string; parts: string | null } | null {
+  if (!state || state.length <= STATE_RANDOM_LENGTH) return null;
+  const tail = state.slice(STATE_RANDOM_LENGTH);
+  const dot = tail.indexOf(".");
+  const invite = dot === -1 ? tail : tail.slice(0, dot);
+  if (!INVITE.test(invite)) return null;
+  if (dot === -1) return { invite, parts: null };
+  const parts = tail.slice(dot + 1);
+  // 옷 모양이 이상하면 state 전체를 믿지 않습니다
+  return PARTS.test(parts) ? { invite, parts } : null;
+}
+
 /** 로그인 서비스가 돌려준 state에서 초대 코드를 꺼냅니다. 없거나 모양이 이상하면 null */
 export function inviteFromState(state: string | null): string | null {
-  if (!state || state.length <= STATE_RANDOM_LENGTH) return null;
-  const invite = state.slice(STATE_RANDOM_LENGTH);
-  // 초대 코드 규칙(영문·숫자·-·_ 1~64자)에 맞을 때만 씁니다 (lib/auth/next.ts의 safeInviteCode와 같은 규칙)
-  return /^[A-Za-z0-9_-]{1,64}$/.test(invite) ? invite : null;
+  return splitTail(state)?.invite ?? null;
+}
+
+/** state에 옷이 실려 있으면, 그 옷을 저장하며 입주하는 주소를 돌려줍니다 (/invite/코드/join?p=옷). 없으면 null */
+export function nextFromState(state: string | null): string | null {
+  const tail = splitTail(state);
+  return tail?.parts ? `/invite/${tail.invite}/join?p=${tail.parts}` : null;
 }
 
 /** 쿠키에 넣을 글자로 바꾸기 */

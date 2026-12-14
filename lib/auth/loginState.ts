@@ -3,7 +3,7 @@
 
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { decodeLineState, inviteFromState, stateWithInvite } from "./lineState";
+import { decodeLineState, inviteFromState, nextFromState, stateTail } from "./lineState";
 import { newSignedRandom, nonceForState, verifySignedState, type LoginProviderKey } from "./signedState";
 
 /**
@@ -15,13 +15,17 @@ function stateSecret(): string | null {
   return base ? createHmac("sha256", base).update("hyc-login-state-v1").digest("base64url") : null;
 }
 
-/** 로그인을 시작할 때: state와 nonce를 만듭니다 */
-export function newLoginState(provider: LoginProviderKey, invite: string | null): { state: string; nonce: string } {
+/**
+ * 로그인을 시작할 때: state와 nonce를 만듭니다.
+ * state 뒤에는 초대 코드와, 초대받은 사람이 로그인 전에 고른 옷(next에 들어 있음)을 붙여 둡니다 (lineState.ts의 stateTail)
+ */
+export function newLoginState(provider: LoginProviderKey, invite: string | null, next: string | null): { state: string; nonce: string } {
+  const tail = stateTail(invite, next);
   const secret = stateSecret();
   if (!secret) {
-    return { state: stateWithInvite(randomBytes(24).toString("base64url"), invite), nonce: randomBytes(24).toString("base64url") };
+    return { state: randomBytes(24).toString("base64url") + tail, nonce: randomBytes(24).toString("base64url") };
   }
-  const state = stateWithInvite(newSignedRandom(secret, provider, invite, Date.now() / 1000), invite);
+  const state = newSignedRandom(secret, provider, tail, Date.now() / 1000) + tail;
   return { state, nonce: nonceForState(secret, state) };
 }
 
@@ -52,5 +56,6 @@ export function checkLoginState(provider: LoginProviderKey, cookie: string | und
   }
   const secret = stateSecret();
   if (!secret || !verifySignedState(secret, provider, state, Date.now() / 1000)) return null;
-  return { nonce: nonceForState(secret, state), next: null, invite: inviteFromState(state), cookieless: true };
+  // 옷이 실려 있으면 그 옷으로 입주하는 주소를 돌아갈 곳으로 씁니다
+  return { nonce: nonceForState(secret, state), next: nextFromState(state), invite: inviteFromState(state), cookieless: true };
 }

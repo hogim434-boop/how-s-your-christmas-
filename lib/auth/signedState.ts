@@ -12,7 +12,7 @@
 //
 // ⚠️ 쿠키가 있으면 예전처럼 쿠키와 비교합니다(더 엄격). 서명 확인은 쿠키가 없을 때만 쓰는 두 번째 길입니다.
 //    쿠키 없는 길에서는 "이 브라우저가 시작한 로그인인지"까지는 알 수 없습니다(서버가 만든 state인지만 확인).
-//    그리고 쿠키에 맡겨 둔 "돌아갈 주소"(고른 옷 등)는 잃습니다. 초대 코드는 state 뒤에 붙어 있어 남습니다.
+//    쿠키에 맡겨 둔 "돌아갈 주소"는 잃지만, 초대 코드와 초대받은 사람이 고른 옷은 state 뒤에 붙어 있어 남습니다.
 //
 // 길이·글자 종류는 예전 state와 같습니다 (32글자, 영문·숫자·-·_) → 초대 코드를 붙이고 떼는 lineState.ts 규칙 그대로.
 
@@ -38,28 +38,31 @@ function encodeTime(nowSeconds: number): string {
   return Math.floor(nowSeconds).toString(36).padStart(TIME_LENGTH, "0").slice(-TIME_LENGTH);
 }
 
-function sign(secret: string, provider: LoginProviderKey, head: string, invite: string): string {
-  return hmac(secret, `state:${provider}:${head}:${invite}`).slice(0, SIGNATURE_LENGTH);
+function sign(secret: string, provider: LoginProviderKey, head: string, tail: string): string {
+  return hmac(secret, `state:${provider}:${head}:${tail}`).slice(0, SIGNATURE_LENGTH);
 }
 
 /**
- * 서명이 든 무작위 32글자를 만듭니다. 뒤에 초대 코드를 붙여(stateWithInvite) state로 씁니다.
- * 초대 코드도 서명에 넣으므로, 남이 초대 코드만 바꿔치기하면 서명이 맞지 않습니다.
+ * 서명이 든 무작위 32글자를 만듭니다. 뒤에 tail(초대 코드, 또는 초대 코드.옷 — lineState.ts의 stateTail)을 붙여 state로 씁니다.
+ * tail도 서명에 넣으므로, 남이 초대 코드나 옷만 바꿔치기하면 서명이 맞지 않습니다.
  */
-export function newSignedRandom(secret: string, provider: LoginProviderKey, invite: string | null, nowSeconds: number): string {
+export function newSignedRandom(secret: string, provider: LoginProviderKey, tail: string | null, nowSeconds: number): string {
   const head = encodeTime(nowSeconds) + randomBytes(8).toString("base64url").slice(0, RANDOM_LENGTH);
-  return head + sign(secret, provider, head, invite ?? "");
+  return head + sign(secret, provider, head, tail ?? "");
 }
 
 /** 돌아온 state가 "우리 서버가 이 로그인 수단으로, 10분 안에 만든 것"인지 확인합니다 */
 export function verifySignedState(secret: string, provider: LoginProviderKey, state: string, nowSeconds: number): boolean {
-  if (!/^[A-Za-z0-9_-]+$/.test(state) || state.length < SIGNED_RANDOM_LENGTH) return false;
+  // 점(.)은 초대 코드와 옷 사이, 옷 낱말 사이에만 쓰입니다
+  if (!/^[A-Za-z0-9_.-]+$/.test(state) || state.length < SIGNED_RANDOM_LENGTH) return false;
   const head = state.slice(0, TIME_LENGTH + RANDOM_LENGTH);
   const signature = state.slice(TIME_LENGTH + RANDOM_LENGTH, SIGNED_RANDOM_LENGTH);
-  const invite = state.slice(SIGNED_RANDOM_LENGTH);
-  const expected = sign(secret, provider, head, invite);
+  const tail = state.slice(SIGNED_RANDOM_LENGTH);
+  const expected = sign(secret, provider, head, tail);
   // timingSafeEqual: 걸리는 시간으로 서명을 짐작할 수 없게 하는 비교
-  if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return false;
+  const given = Buffer.from(signature);
+  const wanted = Buffer.from(expected);
+  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return false;
   const madeAt = Number.parseInt(head.slice(0, TIME_LENGTH), 36);
   const age = Math.floor(nowSeconds) - madeAt;
   // 서버 시계가 조금 어긋나도 되게 1분 여유

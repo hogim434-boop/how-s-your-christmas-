@@ -1,6 +1,6 @@
 // 서명 든 로그인 state 테스트: 쿠키 없이도 "우리 서버가 방금 만든 state"인지 확인할 수 있는지 (12.14)
 import { describe, expect, it } from "vitest";
-import { inviteFromState, stateWithInvite } from "./lineState";
+import { inviteFromState, nextFromState, stateTail, stateWithInvite } from "./lineState";
 import { newSignedRandom, nonceForState, SIGNED_RANDOM_LENGTH, SIGNED_STATE_MAX_AGE, verifySignedState } from "./signedState";
 
 const SECRET = "test-secret";
@@ -56,5 +56,43 @@ describe("서명 든 state", () => {
     expect(nonceForState(SECRET, a)).toBe(nonceForState(SECRET, a));
     expect(nonceForState(SECRET, a)).not.toBe(nonceForState(SECRET, b));
     expect(nonceForState(SECRET, a)).toHaveLength(32);
+  });
+});
+
+// 쿠키가 없는 탭으로 돌아와도, 초대받은 사람이 로그인 전에 고른 옷을 잃지 않는지 (12.14)
+describe("state에 실은 옷", () => {
+  const parts = "girl.wavy.brown.cardigan.pink.skirt.navy.mitten.red.muffler.cream.boots.brown";
+  const next = `/invite/Ab_3-x/join?p=${parts}`;
+
+  it("옷을 붙였다가 꺼내면 같은 입주 주소, 초대 코드도 그대로", () => {
+    const tail = stateTail("Ab_3-x", next);
+    const state = newSignedRandom(SECRET, "line", tail, NOW) + tail;
+    expect(verifySignedState(SECRET, "line", state, NOW)).toBe(true);
+    expect(inviteFromState(state)).toBe("Ab_3-x");
+    expect(nextFromState(state)).toBe(next);
+  });
+
+  it("펫까지 14칸이어도 된다", () => {
+    const tail = stateTail("Ab_3-x", `${next}.dog`);
+    expect(nextFromState("r".repeat(32) + tail)).toBe(`${next}.dog`);
+  });
+
+  it("옷이 없거나, 다른 초대의 주소이거나, 모양이 이상하면 초대 코드만 붙인다", () => {
+    expect(stateTail("Ab_3-x", null)).toBe("Ab_3-x");
+    expect(stateTail("Ab_3-x", "/village/abc")).toBe("Ab_3-x");
+    expect(stateTail("Ab_3-x", `/invite/other/join?p=${parts}`)).toBe("Ab_3-x");
+    expect(stateTail("Ab_3-x", "/invite/Ab_3-x/join?p=girl.wavy")).toBe("Ab_3-x");
+    expect(stateTail(null, next)).toBe("");
+    expect(nextFromState("r".repeat(32) + "Ab_3-x")).toBeNull();
+  });
+
+  it("옷을 바꿔치기하면 서명이 맞지 않는다", () => {
+    const tail = stateTail("Ab_3-x", next);
+    const state = newSignedRandom(SECRET, "line", tail, NOW) + tail;
+    expect(verifySignedState(SECRET, "line", state.replace("girl", "boy"), NOW)).toBe(false);
+  });
+
+  it("옷 모양이 깨진 state에서는 초대 코드도 꺼내지 않는다", () => {
+    expect(inviteFromState("r".repeat(32) + "Ab_3-x.girl..wavy")).toBeNull();
   });
 });
