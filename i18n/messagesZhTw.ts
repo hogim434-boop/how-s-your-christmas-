@@ -278,6 +278,7 @@ export const zhTw = {
   continueWithGoogle: "使用 Google 帳號登入",
   otherContinueMethods: "其他登入方式",
   homeSceneBubble: "我在小鎮等你！",
+  inviteBubble: "我在「{name}」等你！",
   startLoginTitle: "登入後進入小鎮",
   startBack: "返回",
   googleInAppHint: "在這個 App 裡無法使用 Google 登入。請點「…」，用瀏覽器開啟這個頁面",

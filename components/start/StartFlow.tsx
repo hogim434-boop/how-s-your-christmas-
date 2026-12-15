@@ -217,15 +217,9 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
   // 단계 칸에 붙일 움직임 (key={step}이 바뀌면 칸이 새로 그려져 움직임이 처음부터 나옵니다)
   const stepIn = direction ? STEP_IN[direction] : "";
 
-  // 초대 모드: 어느 마을에 초대받았는지 (첫 화면의 초대 표시와 같은 금빛 알약)
-  const invitePill = invite && (
-    <p
-      className="relative mx-auto max-w-full break-words rounded-full border px-5 py-2 text-center text-sm font-semibold backdrop-blur-md"
-      style={{ backgroundColor: "rgba(20, 26, 54, 0.55)", borderColor: "#f0d9a466", color: "#f0d9a4" }}
-    >
-      {t.invitedTo.replace("{name}", invite.villageName)}
-    </p>
-  );
+  // 초대 모드: 어느 마을에 초대받았는지는 캐릭터 머리 위 흰 말풍선으로 알려 줍니다
+  // (예전 금빛 알약이 캐릭터 얼굴을 가려 거슬린다는 사용자 의견, 12.15)
+  const sceneBubble = invite ? t.inviteBubble.replace("{name}", invite.villageName) : t.homeSceneBubble;
 
   return (
     <div className="relative flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
@@ -239,7 +233,8 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
           parts={step === "dress" && petPreview ? petPreview : parts}
           label={t.customize}
           wave={step === "login"}
-          bubble={t.homeSceneBubble}
+          bubble={sceneBubble}
+          alwaysBubble={!!invite}
         />
       )}
       {/* ② 옷 입히기 (12.10 E2): 10단계 트리 앞에 선 내 캐릭터 + 위에 얹은 고르기 화면 (위 줄·초대 표시도 고르기 화면이 그립니다) */}
@@ -270,7 +265,6 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
             }
             // 언어 고르기는 ①·③ 단계에만 둡니다 (② 위 줄에 여자/남자와 함께 두면 좁아서 겹침)
             topRight={<span aria-hidden="true" className="size-11" />}
-            notice={invitePill}
             footer={
               // (12.9) 초대 모드: 이미 이 마을 주민인데 로그인이 풀린 브라우저로 링크를 다시 연 사람 → 옷 입히기를 건너뛰고 로그인
               invite && (
@@ -311,9 +305,6 @@ export function StartFlow({ signedIn, invite }: StartFlowProps) {
         <LanguageButton tone="dark" />
       </div>
       )}
-
-      {/* 초대 모드: 어느 마을에 초대받았는지 (② 옷 입히기에서는 고르기 화면 위쪽에 보임) */}
-      {step !== "dress" && invitePill}
 
       {/* 로그인 실패·취소 뒤 돌아왔을 때의 안내 (12.9). 로그인 단계에서만 */}
       {step === "login" && authError && (

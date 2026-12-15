@@ -278,6 +278,7 @@ export const zh = {
   continueWithGoogle: "使用 Google 账号登录",
   otherContinueMethods: "其他登录方式",
   homeSceneBubble: "我在小镇等你！",
+  inviteBubble: "我在「{name}」等你！",
   startLoginTitle: "登录后进入小镇",
   startBack: "返回",
   googleInAppHint: "在这个 App 内无法使用 Google 登录。请点击「…」，用浏览器打开本页面",

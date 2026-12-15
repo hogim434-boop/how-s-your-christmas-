@@ -282,6 +282,7 @@ export const en = {
   continueWithGoogle: "Continue with Google",
   otherContinueMethods: "Other ways to continue",
   homeSceneBubble: "I'll be waiting in the village!",
+  inviteBubble: "I'll be waiting in “{name}”!",
   startLoginTitle: "Log in to enter your village",
   startBack: "Back",
   googleInAppHint: "Google sign-in doesn't work inside this app. Tap “…” and open this page in your browser",

@@ -336,6 +336,8 @@ interface StartDressSceneProps {
   wave?: boolean;
   /** 손을 흔들 때 머리 위 말풍선 (「村で待ってるね！」) */
   bubble?: string;
+  /** true면 손을 흔들지 않을 때(② 옷 입히기)도 말풍선을 보여 줍니다 (초대받은 사람에게 어느 마을인지 알려 줄 때, 12.15) */
+  alwaysBubble?: boolean;
 }
 
 export function StartDressScene({
@@ -343,6 +345,7 @@ export function StartDressScene({
   label,
   wave = false,
   bubble,
+  alwaysBubble = false,
 }: StartDressSceneProps) {
   const [spot, setSpot] = useState<BubbleSpot | null>(null);
   // 사진 칸의 크기를 재서, 사진과 3D 카메라를 놓을 자리를 정합니다 (화면을 돌리거나 Safari 주소창이 접힐 때도 다시 잼)
@@ -425,12 +428,13 @@ export function StartDressScene({
         </div>
 
         {/* ③ 머리 위 말풍선: 로그인을 "가입"이 아니라 "이 아이의 부탁 들어주기"로 느끼게 (12.8, 예전 로그인 장면과 같은 모양) */}
-        {wave && bubble && spot && (
+        {/* 초대받은 사람은 ②·③ 모두 "어느 마을에서 기다리는지" 말풍선을 봅니다 (예전 금색 초대 알약을 대신함, 12.15) */}
+        {(wave || alwaysBubble) && bubble && spot && (
           <div
             className="absolute -translate-x-1/2 -translate-y-full"
             style={{ left: spot.x, top: Math.max(spot.y, BUBBLE_MIN_Y) }}
           >
-            <div className="relative whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-bold text-[#1c2550] shadow-[0_4px_14px_rgba(0,0,0,0.3)] motion-safe:animate-[start-rise_450ms_cubic-bezier(0.2,0.8,0.2,1)_600ms_backwards]">
+            <div className="relative w-max max-w-[min(80vw,20rem)] text-balance break-words rounded-[18px] bg-white px-3.5 py-1.5 text-center text-[13px] font-bold text-[#1c2550] shadow-[0_4px_14px_rgba(0,0,0,0.3)] motion-safe:animate-[start-rise_450ms_cubic-bezier(0.2,0.8,0.2,1)_600ms_backwards]">
               {bubble}
               {/* 말풍선 꼬리 */}
               <span className="absolute left-1/2 top-full size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white" />

@@ -334,6 +334,8 @@ export type Messages = {
   otherContinueMethods: string;
   /** 마을 만들기 마지막 단계에서 손 흔드는 내 캐릭터의 말풍선 (12.8) */
   homeSceneBubble: string;
+  /** 초대받은 사람에게 캐릭터가 하는 말 (금색 초대 알약 대신, 12.15) */
+  inviteBubble: string;
   /** 옷 입히기를 마친 뒤 로그인 단계의 제목 (12.7) */
   startLoginTitle: string;
   /** 만들기 단계의 뒤로 가기 버튼 이름 (화면 읽기 도구용, 12.7) */
@@ -874,6 +876,7 @@ const messages = {
     continueWithGoogle: "Googleで続ける",
     otherContinueMethods: "他の方法で続ける",
     homeSceneBubble: "村で待ってるね！",
+    inviteBubble: "「{name}」で待ってるね！",
     startLoginTitle: "ログインして村へ",
     startBack: "戻る",
     googleInAppHint: "アプリ内ではGoogleログインが使えません。画面の「…」からブラウザで開いてください",
@@ -1358,6 +1361,7 @@ const messages = {
     continueWithGoogle: "Google로 계속하기",
     otherContinueMethods: "다른 방법으로 계속하기",
     homeSceneBubble: "마을에서 기다리고 있을게!",
+    inviteBubble: "{name}에서 기다리고 있을게!",
     startLoginTitle: "로그인하고 마을로",
     startBack: "뒤로",
     googleInAppHint: "앱 안에서는 Google 로그인을 쓸 수 없어요. 화면의 「…」에서 브라우저로 열어 주세요",
